@@ -3,7 +3,6 @@
 import { useState, type ReactNode } from "react";
 import { Instrument_Sans, Mr_Dafoe } from "next/font/google";
 import { ArrowUp, ArrowUpRight, Trophy } from "lucide-react";
-import { PlatformIcon } from "@/components/icons";
 import {
   resolveAccentColor,
   accentRootStyle,
@@ -30,7 +29,7 @@ import {
   hasNonHeroSocialProfiles,
   CustomSectionItems,
   ContactChips,
-  visibleSocialProfiles,
+  ProfileLinksSection,
   ProjectActions,
   PROJECT_CARD,
   PROJECT_CARD_BODY,
@@ -39,7 +38,7 @@ import {
   getSectionLabels,
 } from "../shared";
 import { TemplateProjectPreview } from "@/components/template-project-preview";
-import { formatDateRange, getPlatformIcon, sortExperiencesNewestFirst } from "../utils";
+import { formatDateRange, sortExperiencesNewestFirst } from "../utils";
 import {
   GitHubContributionHeatmap,
   parseContributionCalendar,
@@ -373,9 +372,11 @@ export function VignetteTemplate({ data }: { data: PortfolioData }) {
         <div className={cn(styles.menu, "px-5 @md:px-8")}>
           <CollapsibleList initial={3} buttonClassName={cn(MORE_BUTTON, "mb-6")}>
             {educations.map((edu) => (
-              <article key={edu.id} className={styles.mission}>
+              <article key={edu.id} className={cn(styles.mission, styles.educationRow)}>
                 <p className={cn(styles.status, "text-[var(--vg-cream-3)]")}>
-                  {edu.gpa ? edu.gpa : "Study"}
+                  {edu.startDate || edu.endDate
+                    ? formatDateRange(edu.startDate, edu.endDate)
+                    : "Study"}
                 </p>
                 <div className="min-w-0">
                   <h3 className="text-3xl font-extrabold leading-[0.95] text-[var(--vg-cream)] [overflow-wrap:anywhere]">
@@ -391,11 +392,11 @@ export function VignetteTemplate({ data }: { data: PortfolioData }) {
                     <RichText text={edu.institution} />
                   </p>
                 </div>
-                {(edu.startDate || edu.endDate) && (
+                {edu.gpa ? (
                   <p className="text-sm tabular-nums text-[var(--vg-cream-3)] @2xl:pt-1 @2xl:text-right">
-                    {formatDateRange(edu.startDate, edu.endDate)}
+                    {edu.gpa}
                   </p>
-                )}
+                ) : null}
               </article>
             ))}
           </CollapsibleList>
@@ -567,22 +568,14 @@ export function VignetteTemplate({ data }: { data: PortfolioData }) {
                 <p className="text-4xl font-extrabold leading-none text-white">
                   Contacts
                 </p>
-                <div className="space-y-5">
-                  <div>
-                    <p className="text-[13px] font-semibold text-white">Reach out</p>
-                    <p className="mt-2 text-[13px] leading-snug text-white/70">
-                      Use these links to connect, collaborate, or explore more work.
-                    </p>
-                  </div>
-                  <ContactChips
-                    portfolio={portfolio}
-                    chipClassName="block w-full rounded-2xl border border-white/15 bg-[rgba(12,13,27,0.62)] px-4 py-3 text-sm text-white backdrop-blur-md"
-                  />
-                  <ContactSocialGrid
-                    profiles={socialProfiles}
-                    className="flex w-full min-w-0 rounded-2xl bg-[rgba(12,13,27,0.62)] px-4 py-3 text-sm text-white backdrop-blur-md transition-colors hover:bg-[rgba(12,13,27,0.85)]"
-                  />
-                </div>
+                <ProfileLinksSection
+                  portfolio={portfolio}
+                  profiles={socialProfiles}
+                  chipClassName="block w-full rounded-2xl border border-white/15 bg-[rgba(12,13,27,0.62)] px-4 py-3 text-sm text-white backdrop-blur-md"
+                  pillClassName="flex w-full min-w-0 rounded-2xl bg-[rgba(12,13,27,0.62)] px-4 py-3 text-sm text-white backdrop-blur-md transition-colors hover:bg-[rgba(12,13,27,0.85)]"
+                  titleClassName="text-[13px] font-semibold text-white"
+                  textClassName="text-[13px] leading-snug text-white/70"
+                />
               </div>
             </div>
           </div>
@@ -677,26 +670,32 @@ export function VignetteTemplate({ data }: { data: PortfolioData }) {
                 <RichText text={portfolio.headline} />
               </p>
             )}
-            <div className="mt-5 flex flex-wrap items-center gap-2">
-              {portfolio.contactEmail && (
-                <a
-                  href={`mailto:${portfolio.contactEmail}`}
-                  className="bg-[var(--vg-cream)] px-4 py-2.5 text-sm font-semibold text-[var(--vg-abyss)] transition-colors hover:bg-white"
-                >
-                  Get in touch
-                </a>
-              )}
-              <HeroProfileButtons
-                profiles={socialProfiles}
-                className="block bg-[rgba(12,13,27,0.6)] px-3.5 py-2.5 text-sm font-medium text-white backdrop-blur-md transition-colors hover:bg-[rgba(12,13,27,0.85)]"
+            <div className="mt-5 flex flex-col items-start gap-3">
+              <ContactChips
+                portfolio={portfolio}
+                chipClassName="rounded-none border border-white/20 bg-[rgba(12,13,27,0.6)] px-3 py-1.5 text-sm text-white backdrop-blur-md"
               />
-              {hasNonHeroSocialProfiles(socialProfiles) && (
-                <SocialPills
+              <div className="flex flex-wrap items-center gap-2">
+                {portfolio.contactEmail && (
+                  <a
+                    href={`mailto:${portfolio.contactEmail}`}
+                    className="bg-[var(--vg-cream)] px-4 py-2.5 text-sm font-semibold text-[var(--vg-abyss)] transition-colors hover:bg-white"
+                  >
+                    Get in touch
+                  </a>
+                )}
+                <HeroProfileButtons
                   profiles={socialProfiles}
-                  excludeHeroPlatforms
                   className="block bg-[rgba(12,13,27,0.6)] px-3.5 py-2.5 text-sm font-medium text-white backdrop-blur-md transition-colors hover:bg-[rgba(12,13,27,0.85)]"
                 />
-              )}
+                {hasNonHeroSocialProfiles(socialProfiles) && (
+                  <SocialPills
+                    profiles={socialProfiles}
+                    excludeHeroPlatforms
+                    className="block bg-[rgba(12,13,27,0.6)] px-3.5 py-2.5 text-sm font-medium text-white backdrop-blur-md transition-colors hover:bg-[rgba(12,13,27,0.85)]"
+                  />
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -828,34 +827,3 @@ function StatsMenu({ groups }: { groups: Array<[string, Skill[]]> }) {
   );
 }
 
-function ContactSocialGrid({
-  profiles,
-  className,
-}: {
-  profiles: PortfolioData["socialProfiles"];
-  className: string;
-}) {
-  const visible = visibleSocialProfiles(profiles, { excludeHeroPlatforms: false });
-  if (visible.length === 0) return null;
-
-  return (
-    <div className="grid grid-cols-2 gap-2">
-      {visible.map((profile) => (
-        <a
-          key={`${profile.platform}-${profile.url}`}
-          href={profile.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={cn(className, "odd:last:col-span-2")}
-          data-lf-track="social"
-          data-lf-label={profile.platform}
-        >
-          <span className="inline-flex min-w-0 items-center gap-1.5">
-            <PlatformIcon platform={profile.platform} className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">{getPlatformIcon(profile.platform)}</span>
-          </span>
-        </a>
-      ))}
-    </div>
-  );
-}

@@ -1,8 +1,7 @@
 "use client";
 
-import { useState } from "react";
 import { Schibsted_Grotesk } from "next/font/google";
-import { MapPin, Trophy } from "lucide-react";
+import { Trophy } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { PlatformIcon } from "@/components/icons";
 import { TemplateProjectPreview } from "@/components/template-project-preview";
@@ -28,6 +27,7 @@ import {
   ArticleSourceLabel,
   RichText,
   buildTemplateSections,
+  ContactChips,
   CustomSectionItems,
   DescriptionBlock,
   HERO_TITLE_BASE,
@@ -143,7 +143,37 @@ export function LanternTemplate({ data }: { data: PortfolioData }) {
     experience: experiences.length > 0 ? (
       <section key="experience" id="experience" className="scroll-mt-28">
         <SectionHeading>{labels.experience}</SectionHeading>
-        <ExperienceList experiences={experiences} moreBtn={moreBtn} />
+        <CollapsibleList initial={4} wrapperClassName="flex flex-col gap-3" buttonClassName={moreBtn}>
+          {experiences.map((exp) => (
+            <article key={exp.id} className={cn(softCard, "p-5")}>
+              <h3 className={cn("text-lg font-semibold tracking-[-0.03em]", ink)}>
+                <RichText text={exp.role} />
+              </h3>
+              <p className={cn("mt-1 text-sm", mute)}>
+                <RichText text={exp.company} />
+                {exp.location ? (
+                  <>
+                    {" · "}
+                    <RichText text={exp.location} />
+                  </>
+                ) : null}
+                {formatDateRange(exp.startDate, exp.endDate)
+                  ? ` · ${formatDateRange(exp.startDate, exp.endDate)}`
+                  : ""}
+              </p>
+              {exp.description && (
+                <DescriptionBlock
+                  text={exp.description}
+                  paragraphClassName={cn("mt-3 text-sm leading-7", mute)}
+                  listClassName={cn(
+                    "mt-3 flex flex-col gap-1.5 pl-5 text-sm leading-7",
+                    mute,
+                  )}
+                />
+              )}
+            </article>
+          ))}
+        </CollapsibleList>
       </section>
     ) : null,
 
@@ -226,7 +256,7 @@ export function LanternTemplate({ data }: { data: PortfolioData }) {
                     sourceUrl={project.sourceUrl}
                     label={stripRichTextToPlain(project.title)}
                     projectId={project.id}
-                    liveClassName="rounded-full bg-[#e8e8e8] px-4 py-1.5 text-xs font-semibold text-[#0a0a0a] hover:bg-white"
+                    liveClassName="rounded-full bg-[#e8e8e8] px-4 py-1.5 text-xs font-semibold text-[#0a0a0a] transition-colors hover:bg-white hover:text-[#0a0a0a]"
                     sourceClassName="rounded-full border border-[#303033] bg-transparent px-4 py-1.5 text-xs font-semibold text-[#a1a1aa] hover:border-[var(--lf-accent)] hover:text-[var(--lf-accent)]"
                   />
                 </div>
@@ -457,27 +487,25 @@ export function LanternTemplate({ data }: { data: PortfolioData }) {
               )}
 
               <div className="min-w-0 flex-1 pt-1">
-                <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <h1
-                    className={cn(
-                      HERO_TITLE_BASE,
-                      "text-[1.75rem] font-semibold leading-none tracking-[-0.04em] text-white sm:text-[2rem]",
-                    )}
-                  >
-                    <RichText text={portfolio.title} />
-                  </h1>
-                  {portfolio.location && (
-                    <p className={cn("inline-flex items-center gap-1 text-sm", mute)}>
-                      <MapPin className="size-3.5 shrink-0 opacity-80" aria-hidden />
-                      <span className="min-w-0 [overflow-wrap:anywhere]">{portfolio.location}</span>
-                    </p>
+                <h1
+                  className={cn(
+                    HERO_TITLE_BASE,
+                    "text-[1.75rem] font-semibold leading-none tracking-[-0.04em] text-white sm:text-[2rem]",
                   )}
-                </div>
+                >
+                  <RichText text={portfolio.title} />
+                </h1>
                 {portfolio.headline && (
                   <p className={cn("mt-2 max-w-[36rem] text-[15px] leading-6", mute)}>
                     <RichText text={portfolio.headline} />
                   </p>
                 )}
+                <div className="mt-3">
+                  <ContactChips
+                    portfolio={portfolio}
+                    chipClassName="rounded-full border border-[#303033] bg-[#100f0d] px-3 py-1 text-sm text-[#a1a1aa]"
+                  />
+                </div>
               </div>
             </div>
 
@@ -525,7 +553,7 @@ export function LanternTemplate({ data }: { data: PortfolioData }) {
           </div>
         )}
 
-        {/* Soft closing band + contact pill */}
+        {/* Soft closing band */}
         <div className="mt-16 space-y-8">
           <div
             className={cn(
@@ -547,36 +575,6 @@ export function LanternTemplate({ data }: { data: PortfolioData }) {
               Keep building
             </p>
           </div>
-
-          {(portfolio.contactEmail || portfolio.websiteUrl) && (
-            <div className="flex justify-center">
-              <div className="inline-flex max-w-full flex-col items-center gap-1 rounded-full border border-[#303033] bg-[#100f0d] px-5 py-3 text-center sm:flex-row sm:gap-3">
-                {portfolio.contactEmail && (
-                  <a
-                    href={`mailto:${portfolio.contactEmail}`}
-                    className="max-w-full truncate text-sm text-[#e8e8e8] hover:text-[var(--lf-accent)]"
-                  >
-                    {portfolio.contactEmail}
-                  </a>
-                )}
-                {portfolio.contactEmail && portfolio.websiteUrl && (
-                  <span className="hidden text-[#303033] sm:inline" aria-hidden>
-                    ·
-                  </span>
-                )}
-                {portfolio.websiteUrl && (
-                  <a
-                    href={portfolio.websiteUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="max-w-full truncate text-sm text-[var(--lf-accent)] hover:underline"
-                  >
-                    {portfolio.websiteUrl.replace(/^https?:\/\//, "")}
-                  </a>
-                )}
-              </div>
-            </div>
-          )}
         </div>
       </div>
     </div>
@@ -588,110 +586,5 @@ function SectionHeading({ children }: { children: React.ReactNode }) {
     <h2 className="mb-5 text-[1.65rem] font-semibold tracking-[-0.04em] text-white sm:text-3xl">
       {children}
     </h2>
-  );
-}
-
-function ExperienceList({
-  experiences,
-  moreBtn,
-}: {
-  experiences: PortfolioData["experiences"];
-  moreBtn: string;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <CollapsibleList
-      initial={6}
-      wrapperClassName="grid grid-cols-1 items-start gap-3 @sm:grid-cols-2 @lg:grid-cols-3"
-      buttonClassName={moreBtn}
-    >
-      {experiences.map((exp) => (
-        <ExperienceCard
-          key={exp.id}
-          exp={exp}
-          open={open}
-          onToggle={() => setOpen((value) => !value)}
-        />
-      ))}
-    </CollapsibleList>
-  );
-}
-
-function ExperienceCard({
-  exp,
-  open,
-  onToggle,
-}: {
-  exp: PortfolioData["experiences"][number];
-  open: boolean;
-  onToggle: () => void;
-}) {
-  const current = !exp.endDate;
-  const company = stripRichTextToPlain(exp.company);
-  const initial = company.slice(0, 1).toUpperCase() || "•";
-  const hasDescription = Boolean(exp.description?.trim());
-
-  const toggle = hasDescription ? (
-    <button
-      type="button"
-      onClick={onToggle}
-      className="shrink-0 cursor-pointer text-xs font-medium text-[#a1a1aa] transition-colors hover:text-[var(--lf-accent)]"
-    >
-      {open ? "Show less" : "Show more"}
-    </button>
-  ) : null;
-
-  return (
-    <article
-      className={cn(
-        softCard,
-        "flex min-w-0 flex-col self-start p-4 transition-colors hover:border-[color-mix(in_srgb,var(--lf-accent)_40%,#303033)]",
-      )}
-    >
-      <div className="flex min-w-0 items-start gap-3">
-        <div
-          className="grid size-11 shrink-0 place-items-center rounded-lg border border-[#303033] bg-[#0a0a0a] text-sm font-semibold text-[var(--lf-accent)]"
-          aria-hidden
-        >
-          {initial}
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className={cn("truncate text-[15px] font-semibold tracking-[-0.02em]", ink)}>
-              <RichText text={exp.company} />
-            </h3>
-            {current && (
-              <Badge
-                variant="outline"
-                className="h-auto rounded-full border-emerald-500/35 bg-emerald-500/15 px-2 py-0 text-[10px] font-semibold tracking-normal text-emerald-300"
-              >
-                Now
-              </Badge>
-            )}
-          </div>
-
-          {open && hasDescription ? (
-            <>
-              <p className={cn("mt-0.5 truncate text-sm", mute)}>
-                <RichText text={exp.role} />
-              </p>
-              <DescriptionBlock
-                text={exp.description}
-                paragraphClassName={cn("mt-3 text-sm leading-6", mute)}
-                listClassName={cn("mt-3 flex flex-col gap-1.5 pl-5 text-sm leading-6", mute)}
-              />
-              {toggle ? <div className="mt-3 flex justify-end">{toggle}</div> : null}
-            </>
-          ) : (
-            <div className="mt-0.5 flex items-baseline justify-between gap-3">
-              <p className={cn("min-w-0 truncate text-sm", mute)}>
-                <RichText text={exp.role} />
-              </p>
-              {toggle}
-            </div>
-          )}
-        </div>
-      </div>
-    </article>
   );
 }

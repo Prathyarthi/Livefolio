@@ -385,6 +385,10 @@
     gap: 1.75rem;
     align-items: start;
   }
+
+  .educationRow {
+    grid-template-columns: 9.5rem minmax(0, 1fr) auto;
+  }
 }
 
 .status {

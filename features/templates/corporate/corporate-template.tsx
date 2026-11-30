@@ -16,6 +16,7 @@ import { Separator } from "@/components/ui/separator";
 import {
   RichText,
   buildTemplateSections,
+  ContactChips,
   CustomSectionItems,
   DescriptionBlock,
   TechChip,
@@ -447,7 +448,10 @@ export function CorporateTemplate({ data }: { data: PortfolioData }) {
             </div>
 
             <div className="flex min-w-0 flex-col gap-4 @lg:items-start">
-              <HeroContactLine portfolio={portfolio} />
+              <ContactChips
+                portfolio={portfolio}
+                chipClassName="rounded-none border border-white/15 bg-white/[0.04] px-2.5 py-1 text-sm text-[#c8ced8]"
+              />
               <HeroProfileButtons
                 profiles={socialProfiles}
                 className="rounded-none border-0 bg-transparent px-0 py-0 text-sm text-[#f4f5f7] underline-offset-4 hover:bg-transparent hover:text-white hover:underline"
@@ -511,46 +515,6 @@ function SectionHeading({ children }: { children: React.ReactNode }) {
   );
 }
 
-function HeroContactLine({ portfolio }: { portfolio: PortfolioData["portfolio"] }) {
-  const items = [
-    portfolio.location ? { key: "location", label: portfolio.location } : null,
-    portfolio.contactEmail
-      ? { key: "email", label: portfolio.contactEmail, href: `mailto:${portfolio.contactEmail}` }
-      : null,
-    portfolio.phone ? { key: "phone", label: portfolio.phone, href: `tel:${portfolio.phone}` } : null,
-    portfolio.websiteUrl
-      ? {
-          key: "website",
-          label: portfolio.websiteUrl.replace(/^https?:\/\//, ""),
-          href: portfolio.websiteUrl,
-        }
-      : null,
-  ].filter(Boolean) as Array<{ key: string; label: string; href?: string }>;
-
-  if (items.length === 0) return null;
-
-  return (
-    <div className="flex min-w-0 flex-col gap-1.5 text-sm leading-6 text-[#c8ced8]">
-      {items.map((item) =>
-        item.href ? (
-          <a
-            key={item.key}
-            href={item.href}
-            target={item.href.startsWith("http") ? "_blank" : undefined}
-            rel={item.href.startsWith("http") ? "noopener noreferrer" : undefined}
-            className="max-w-full [overflow-wrap:anywhere] underline-offset-4 hover:text-white hover:underline"
-          >
-            {item.label}
-          </a>
-        ) : (
-          <span key={item.key} className="max-w-full [overflow-wrap:anywhere]">
-            {item.label}
-          </span>
-        ),
-      )}
-    </div>
-  );
-}
 
 function formatArticleDate(date: string | null) {
   if (!date) return null;

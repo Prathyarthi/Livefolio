@@ -35,6 +35,7 @@ import {
   CustomSectionItems,
   DescriptionBlock,
   HeroProfileButtons,
+  ProfileLinksSection,
   ProjectActions,
   SocialPills,
   TechChip,
@@ -356,29 +357,14 @@ export default function DeveloperTemplate({ data }: { data: PortfolioData }) {
     profiles: hasProfiles ? (
       <SectionFrame key="profiles" id="profiles" command="cat profiles.json" title={customTitle("profiles")}>
         <div className={cn("rounded-sm border p-5", shellPanel)}>
-          <p className={cn("text-sm", mono, shellText)}>connect</p>
-          <p className={cn("mt-2 max-w-[36rem] text-sm leading-6", bodyCopy)}>
-            Open the profiles below to verify identity, code, and contact details.
-          </p>
-          <div className="mt-5 flex flex-col gap-4">
-            <ContactChips portfolio={portfolio} chipClassName={chipClass} />
-            {extraSocials.length > 0 ? (
-              <div className="flex flex-wrap gap-2">
-                {extraSocials.map((profile) => (
-                  <a
-                    key={`${profile.platform}-${profile.url}`}
-                    href={profile.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={cn(chipClass, "transition-colors hover:border-[var(--lf-accent)]/35 hover:text-[#d7e0c8]")}
-                  >
-                    {getPlatformIcon(profile.platform)}
-                    {profile.username ? <span className={shellFaint}> / {profile.username}</span> : null}
-                  </a>
-                ))}
-              </div>
-            ) : null}
-          </div>
+          <ProfileLinksSection
+            portfolio={portfolio}
+            profiles={socialProfiles}
+            chipClassName={chipClass}
+            pillClassName={cn(chipClass, "transition-colors hover:border-[var(--lf-accent)]/35 hover:text-[#d7e0c8]")}
+            titleClassName={cn(mono, shellText)}
+            textClassName={bodyCopy}
+          />
         </div>
       </SectionFrame>
     ) : null,
@@ -557,31 +543,8 @@ export default function DeveloperTemplate({ data }: { data: PortfolioData }) {
               <aside className="min-w-0">
                 <div className={cn("rounded-sm border p-4", "border-[#d7e0c8]/10 bg-[#080a08]/45")}>
                   <p className={cn("text-xs", mono, shellFaint)}>identity</p>
-                  <div className="mt-3 flex flex-col gap-2 text-sm">
-                    {portfolio.location ? (
-                      <p className={bodyCopy}>
-                        <span className={cn(mono, shellFaint)}>loc:</span> {portfolio.location}
-                      </p>
-                    ) : null}
-                    {portfolio.contactEmail ? (
-                      <a
-                        href={`mailto:${portfolio.contactEmail}`}
-                        className={cn(bodyCopy, "underline-offset-4 hover:text-[#d7e0c8] hover:underline")}
-                      >
-                        <span className={cn(mono, shellFaint)}>mail:</span> {portfolio.contactEmail}
-                      </a>
-                    ) : null}
-                    {portfolio.websiteUrl ? (
-                      <a
-                        href={portfolio.websiteUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={cn(bodyCopy, "underline-offset-4 hover:text-[#d7e0c8] hover:underline")}
-                      >
-                        <span className={cn(mono, shellFaint)}>web:</span>{" "}
-                        {portfolio.websiteUrl.replace(/^https?:\/\//, "")}
-                      </a>
-                    ) : null}
+                  <div className="mt-3">
+                    <ContactChips portfolio={portfolio} chipClassName={chipClass} />
                   </div>
                   <div className="mt-5 flex flex-col gap-3">
                     <HeroProfileButtons
