@@ -3,7 +3,7 @@ import { resolveAccentColor, accentRootStyle } from "@/features/templates/templa
 import { stripRichTextToPlain } from "@/lib/rich-text";
 import type { PortfolioData } from "../types";
 import { getTemplateSectionLayout } from "../section-layouts";
-import { resolveSectionLayout, type ReorderableSectionKey } from "../section-order";
+import { resolveSectionLayout } from "../section-order";
 import { cn } from "@/lib/utils";
 import {
   GitHubContributionHeatmap,
@@ -113,8 +113,6 @@ export function BentoTemplate({ data }: { data: PortfolioData }) {
     getTemplateSectionLayout("bento"),
     portfolio.customization,
   );
-  const slot = (key: ReorderableSectionKey) =>
-    resolved.order.full.indexOf(key) + 1;
 
   return (
     <div
@@ -143,7 +141,6 @@ export function BentoTemplate({ data }: { data: PortfolioData }) {
               tile,
               "relative col-span-1 flex min-w-0 flex-col gap-6 overflow-hidden @md:col-span-2 @lg:col-span-3",
             )}
-            style={{ order: 0 }}
           >
             <div>
               <h1 className="min-w-0 text-balance font-[family-name:var(--font-bento-display)] text-3xl font-semibold tracking-[-0.03em] [overflow-wrap:anywhere] @sm:text-4xl @md:text-5xl @lg:text-6xl">
@@ -168,7 +165,7 @@ export function BentoTemplate({ data }: { data: PortfolioData }) {
           </header>
 
           {portfolio.summary && !resolved.isHidden("about") && (
-            <section id="about" className={cn(tileDark, "col-span-full scroll-mt-24")} style={{ order: slot("about") }}>
+            <section id="about" className={cn(tileDark, "col-span-full scroll-mt-24")}>
               <TileTitle dark>{labels.about}</TileTitle>
               <DescriptionBlock
                 text={portfolio.summary}
@@ -179,7 +176,7 @@ export function BentoTemplate({ data }: { data: PortfolioData }) {
           )}
 
           {hasNonHeroSocialProfiles(socialProfiles) && !resolved.isHidden("profiles") && (
-            <div className={cn(tile, "col-span-1 flex flex-col justify-center @lg:col-span-2")} style={{ order: slot("profiles") }}>
+            <div className={cn(tile, "col-span-1 flex flex-col justify-center @lg:col-span-2")}>
               <TileTitle>{labels.profiles}</TileTitle>
               <SocialPills
                 profiles={socialProfiles}
@@ -194,7 +191,6 @@ export function BentoTemplate({ data }: { data: PortfolioData }) {
             <section
               id="work"
               className={cn(tile, "col-span-1 scroll-mt-24 @md:col-span-3 @lg:col-span-4")}
-              style={{ order: slot("projects") }}
             >
               <TileTitle>{labels.projects}</TileTitle>
               <CollapsibleList
@@ -262,7 +258,6 @@ export function BentoTemplate({ data }: { data: PortfolioData }) {
             <section
               id="experience"
               className={cn(tile, "col-span-1 row-span-2 scroll-mt-24 @md:col-span-2 @lg:col-span-2")}
-              style={{ order: slot("experience") }}
             >
               <TileTitle>{labels.experience}</TileTitle>
               <CollapsibleList
@@ -309,7 +304,7 @@ export function BentoTemplate({ data }: { data: PortfolioData }) {
               className={cn(
                 "col-span-1 overflow-hidden rounded-2xl p-6 text-white @md:col-span-1 @lg:col-span-2 @md:p-7",
               )}
-              style={{ background: "var(--lf-accent)", order: slot("skills") }}
+              style={{ background: "var(--lf-accent)" }}
             >
               <h2 className="mb-5 font-[family-name:var(--font-bento-display)] text-lg font-semibold tracking-tight @md:text-xl">
                 {labels.skills}
@@ -334,7 +329,7 @@ export function BentoTemplate({ data }: { data: PortfolioData }) {
           )}
 
           {educations.length > 0 && !resolved.isHidden("education") && (
-            <section className={cn(tile, "col-span-1 @md:col-span-2 @lg:col-span-2")} style={{ order: slot("education") }}>
+            <section className={cn(tile, "col-span-1 @md:col-span-2 @lg:col-span-2")}>
               <TileTitle>{labels.education}</TileTitle>
               <CollapsibleList
                 initial={4}
@@ -373,7 +368,6 @@ export function BentoTemplate({ data }: { data: PortfolioData }) {
             <section
               id="writing"
               className={cn(tile, "col-span-1 scroll-mt-24 @md:col-span-1 @lg:col-span-2")}
-              style={{ order: slot("articles") }}
             >
               <TileTitle>{labels.articles}</TileTitle>
               <CollapsibleList
@@ -418,7 +412,7 @@ export function BentoTemplate({ data }: { data: PortfolioData }) {
           )}
 
           {contributionCalendar && !resolved.isHidden("github") && (
-            <section className={cn(tileDark, "col-span-1 min-w-0 @md:col-span-3 @lg:col-span-4")} style={{ order: slot("github") }}>
+            <section className={cn(tileDark, "col-span-1 min-w-0 @md:col-span-3 @lg:col-span-4")}>
               <TileTitle dark>{labels.github}</TileTitle>
               <div className="min-w-0">
                 <GitHubContributionHeatmap
@@ -437,7 +431,7 @@ export function BentoTemplate({ data }: { data: PortfolioData }) {
           )}
 
           {certifications.length > 0 && !resolved.isHidden("certifications") && (
-            <section className={cn(tile, "col-span-full")} style={{ order: slot("certifications") }}>
+            <section className={cn(tile, "col-span-full")}>
               <TileTitle>{labels.certifications}</TileTitle>
               <CollapsibleList
                 initial={4}
@@ -473,7 +467,7 @@ export function BentoTemplate({ data }: { data: PortfolioData }) {
           )}
 
           {achievements.length > 0 && !resolved.isHidden("achievements") && (
-            <section className={cn(tile, "col-span-full")} style={{ order: slot("achievements") }}>
+            <section className={cn(tile, "col-span-full")}>
               <TileTitle>{labels.achievements}</TileTitle>
               <CollapsibleList
                 initial={4}
@@ -505,8 +499,8 @@ export function BentoTemplate({ data }: { data: PortfolioData }) {
             </section>
           )}
 
-          {customSections.map((cs, i) => (
-            <section key={cs.id} className={cn(tile, "col-span-1 @md:col-span-2 @lg:col-span-2")} style={{ order: 100 + i }}>
+          {customSections.map((cs) => (
+            <section key={cs.id} className={cn(tile, "col-span-1 @md:col-span-2 @lg:col-span-2")}>
               <TileTitle>{cs.label}</TileTitle>
               <CustomSectionItems
                 items={cs.items}
@@ -519,7 +513,7 @@ export function BentoTemplate({ data }: { data: PortfolioData }) {
           ))}
 
           {data.linkedin && !resolved.isHidden("linkedin") && (
-            <div className={cn(tile, "col-span-1 @md:col-span-3 @lg:col-span-4")} style={{ order: slot("linkedin") }}>
+            <div className={cn(tile, "col-span-1 @md:col-span-3 @lg:col-span-4")}>
               <LinkedInSection
                 data={data.linkedin}
                 heading={<TileTitle>{labels.linkedin}</TileTitle>}
@@ -546,7 +540,6 @@ export function BentoTemplate({ data }: { data: PortfolioData }) {
             <section
               id="profiles"
               className={cn(tile, "col-span-1 scroll-mt-24 @md:col-span-3 @lg:col-span-4")}
-              style={{ order: slot("profiles") }}
             >
               <TileTitle>{labels.profiles}</TileTitle>
               <ProfileLinksSection

@@ -74,42 +74,11 @@ export function BlueprintTemplate({ data }: { data: PortfolioData }) {
     getTemplateSectionLayout("blueprint"),
     portfolio.customization,
   );
-  const numberedSectionKeys = new Set<ReorderableSectionKey>([
-    "about",
-    "projects",
-    "experience",
-    "education",
-    "skills",
-    "certifications",
-    "achievements",
-    "articles",
-    "github",
-  ]);
-  const sectionPresent: Partial<Record<ReorderableSectionKey, boolean>> = {
-    about: Boolean(portfolio.summary),
-    projects: visibleProjects.length > 0,
-    experience: experiences.length > 0,
-    education: educations.length > 0,
-    skills: skills.length > 0,
-    certifications: certifications.length > 0,
-    achievements: achievements.length > 0,
-    articles: articles.length > 0,
-    github: Boolean(contributionCalendar),
-  };
-  const numbered = resolved.order.full.filter(
-    (key) =>
-      numberedSectionKeys.has(key) &&
-      sectionPresent[key] &&
-      !resolved.isHidden(key),
-  );
-  const sectionNumber = (key: ReorderableSectionKey) =>
-    String(numbered.indexOf(key) + 1).padStart(2, "0");
-
 
   const linkedinSection = data.linkedin ? (
     <LinkedInSection
       data={data.linkedin}
-      heading={<SectionHeading number="IN">{labels.linkedin}</SectionHeading>}
+      heading={<SectionHeading>{labels.linkedin}</SectionHeading>}
       classes={{
             aboutList: "space-y-2 pl-6 text-base md:text-lg leading-relaxed text-white/90 marker:text-white",
             aboutParagraph: "text-base md:text-lg leading-relaxed text-white/90",
@@ -132,7 +101,7 @@ export function BlueprintTemplate({ data }: { data: PortfolioData }) {
     about: portfolio.summary ? (
       <section key="about" id="about" className="scroll-mt-32">
 
-            <SectionHeading number={sectionNumber("about")}>{labels.about}</SectionHeading>
+            <SectionHeading>{labels.about}</SectionHeading>
             <div className="border-2 border-white/50 p-8 md:p-12 bg-[#003366]/80 backdrop-blur-sm relative">
               <div className="absolute top-4 right-4 text-[10px] text-white/50 uppercase tracking-widest">
                 SCALE: 1:1
@@ -149,7 +118,7 @@ export function BlueprintTemplate({ data }: { data: PortfolioData }) {
     projects: visibleProjects.length > 0 ? (
       <section key="projects" id="work" className="scroll-mt-32">
 
-            <SectionHeading number={sectionNumber("projects")}>{labels.projects}</SectionHeading>
+            <SectionHeading>{labels.projects}</SectionHeading>
             <CollapsibleList
               initial={4}
               wrapperClassName={cn(PROJECTS_GRID_2, "gap-8")}
@@ -226,7 +195,7 @@ export function BlueprintTemplate({ data }: { data: PortfolioData }) {
     experience: experiences.length > 0 ? (
       <section key="experience" id="experience" className="scroll-mt-32">
 
-              <SectionHeading number={sectionNumber("experience")}>{labels.experience}</SectionHeading>
+              <SectionHeading>{labels.experience}</SectionHeading>
               <CollapsibleList
                 initial={4}
                 wrapperClassName="space-y-8"
@@ -263,7 +232,7 @@ export function BlueprintTemplate({ data }: { data: PortfolioData }) {
     skills: skills.length > 0 ? (
       <section key="skills">
 
-                <SectionHeading number={sectionNumber("skills")}>{labels.skills}</SectionHeading>
+                <SectionHeading>{labels.skills}</SectionHeading>
                 <div className="border-2 border-white/50 p-6 bg-[#003366]/80 backdrop-blur-sm">
                   <div className="space-y-8">
                     {Object.entries(groupedSkills).map(([category, names], idx) => (
@@ -291,7 +260,7 @@ export function BlueprintTemplate({ data }: { data: PortfolioData }) {
     education: educations.length > 0 ? (
       <section key="education">
 
-                <SectionHeading number={sectionNumber("education")}>{labels.education}</SectionHeading>
+                <SectionHeading>{labels.education}</SectionHeading>
                 <CollapsibleList
                   initial={3}
                   wrapperClassName="space-y-6"
@@ -317,7 +286,7 @@ export function BlueprintTemplate({ data }: { data: PortfolioData }) {
     certifications: certifications.length > 0 ? (
       <section key="certifications">
 
-                <SectionHeading number={sectionNumber("certifications")}>{labels.certifications}</SectionHeading>
+                <SectionHeading>{labels.certifications}</SectionHeading>
                 <CollapsibleList
                   initial={4}
                   wrapperClassName="space-y-4"
@@ -351,7 +320,7 @@ export function BlueprintTemplate({ data }: { data: PortfolioData }) {
     achievements: achievements.length > 0 ? (
       <section key="achievements">
 
-                <SectionHeading number={sectionNumber("achievements")}>{labels.achievements}</SectionHeading>
+                <SectionHeading>{labels.achievements}</SectionHeading>
                 <CollapsibleList
                   initial={4}
                   wrapperClassName="space-y-4"
@@ -377,7 +346,7 @@ export function BlueprintTemplate({ data }: { data: PortfolioData }) {
     articles: articles.length > 0 ? (
       <section key="articles" id="writing" className="scroll-mt-32">
 
-            <SectionHeading number={sectionNumber("articles")}>{labels.articles}</SectionHeading>
+            <SectionHeading>{labels.articles}</SectionHeading>
             <CollapsibleList
               initial={4}
               wrapperClassName="grid grid-cols-1 md:grid-cols-3 gap-6"
@@ -435,7 +404,7 @@ export function BlueprintTemplate({ data }: { data: PortfolioData }) {
 
     github: contributionCalendar ? (
       <section key="github" className="scroll-mt-32 min-w-0">
-            <SectionHeading number={sectionNumber("github")}>{labels.github}</SectionHeading>
+            <SectionHeading>{labels.github}</SectionHeading>
             <GitHubContributionHeatmap
               calendar={contributionCalendar}
               profileUrl={githubProfile?.url}
@@ -524,9 +493,9 @@ export function BlueprintTemplate({ data }: { data: PortfolioData }) {
 
         {renderSections(resolved, "full", { ...blocks, linkedin: linkedinSection })}
 
-        {customSections.length > 0 && customSections.map((cs, idx) => (
+        {customSections.length > 0 && customSections.map((cs) => (
           <section key={cs.id} className="scroll-mt-32">
-            <SectionHeading number={String(numbered.length + 1 + idx).padStart(2, "0")}>{cs.label}</SectionHeading>
+            <SectionHeading>{cs.label}</SectionHeading>
             <div className="border-2 border-white/50 p-8 bg-[#003366]/80 backdrop-blur-sm">
               <CustomSectionItems
                 items={cs.items}
@@ -543,10 +512,9 @@ export function BlueprintTemplate({ data }: { data: PortfolioData }) {
   );
 }
 
-function SectionHeading({ children, number }: { children: React.ReactNode, number: string }) {
+function SectionHeading({ children }: { children: React.ReactNode }) {
   return (
     <h2 className="text-base @md:text-lg @lg:text-2xl font-bold flex items-center gap-4 uppercase tracking-widest mb-8">
-      <span className="text-sm font-normal border border-white/50 px-2 py-1">{number}</span>
       {children}
       <span className="h-[2px] grow bg-white/30" />
     </h2>
