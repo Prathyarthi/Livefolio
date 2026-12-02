@@ -51,10 +51,17 @@ export type RankExtras = {
   freshnessAt?: Date | string | null;
   /** Measure freshness at this moment instead of now (applicants: when they applied). */
   freshnessAsOf?: Date | string | null;
+  /** Cosine similarity (0-1) between job and candidate embeddings, when available. */
+  semanticSimilarity?: number | null;
+  /**
+   * Per-term cosine similarity (0-1) of job skills/domains against the candidate's
+   * skills + tech text. Used when literal/synonym match misses a must-have.
+   */
+  semanticTermScores?: Record<string, number> | null;
 };
 
 /** Bump whenever weights or scoring change so logged results can be compared across versions. */
-export const RANKING_VERSION = "field-weighted-v7";
+export const RANKING_VERSION = "field-weighted-v9";
 
 const COMPONENT_WEIGHTS = {
   overlap: 0.45,
@@ -88,28 +95,41 @@ function overlapScore(
   profile: JobSearchProfile,
   reasons: string[],
   matchAny: boolean,
+  semanticTermScores?: Record<string, number> | null,
+  semanticSimilarity?: number | null,
 ): number {
-  const must = matchedTerms(blobs, profile.mustHaves);
-  const nice = matchedTerms(blobs, profile.niceToHaves);
-  const domains = matchedTerms(blobs, profile.domains);
+  const must = matchedTerms(blobs, profile.mustHaves, semanticTermScores);
+  const nice = matchedTerms(blobs, profile.niceToHaves, semanticTermScores);
+  const domains = matchedTerms(blobs, profile.domains, semanticTermScores);
   const responsibilities = matchedTerms(blobs, profile.responsibilities);
   const digestHits = matchedTerms(blobs, tokenize(profile.digest).slice(0, 12));
   const education = profile.education
-    ? matchedTerms(blobs, [profile.education])
+    ? matchedTerms(blobs, [profile.education], semanticTermScores)
     : null;
 
   if (must.hits[0]) {
-    reasons.push(`Must-have: ${must.hits.slice(0, 3).join(", ")}`);
+    const literalMust = must.hits.filter((t) => !must.semanticHits.includes(t));
+    if (literalMust[0]) {
+      reasons.push(`Must-have: ${literalMust.slice(0, 3).join(", ")}`);
+    }
+    if (must.semanticHits[0]) {
+      reasons.push(`Must-have (close): ${must.semanticHits.slice(0, 2).join(", ")}`);
+    }
   } else if (nice.hits[0]) {
     reasons.push(`Matches: ${nice.hits.slice(0, 3).join(", ")}`);
   }
   if (domains.hits[0]) {
-    reasons.push(`Domain: ${domains.hits.slice(0, 2).join(", ")}`);
+    const literalDomains = domains.hits.filter((t) => !domains.semanticHits.includes(t));
+    if (literalDomains[0]) {
+      reasons.push(`Domain: ${literalDomains.slice(0, 2).join(", ")}`);
+    } else if (domains.semanticHits[0]) {
+      reasons.push(`Domain: close to ${domains.semanticHits[0]}`);
+    }
   }
   if (responsibilities.hits[0]) reasons.push(responsibilities.hits[0]!);
 
   // An OR query is satisfied by its strongest term; an AND query or JD needs them all.
-  const mustScore =
+  let mustScore =
     profile.mustHaves.length > 0
       ? must.score
       : matchAny && nice.hits.length > 0
@@ -117,6 +137,19 @@ function overlapScore(
         : digestHits.hits.length > 0
           ? 0.4
           : 0.2;
+
+  // Whole-profile semantic backstop: if must-haves still look empty but the
+  // Livefolio is clearly about the same work, don't zero the skill score.
+  if (
+    profile.mustHaves.length > 0 &&
+    must.hits.length === 0 &&
+    typeof semanticSimilarity === "number" &&
+    semanticSimilarity >= 0.48
+  ) {
+    mustScore = Math.max(mustScore, clamp01((semanticSimilarity - 0.35) / 0.45) * 0.55);
+    reasons.push("Skills: close profile match");
+  }
+
   const core =
     profile.niceToHaves.length === 0
       ? mustScore * 0.9
@@ -169,7 +202,14 @@ function combineRank(
   const snapshot = withLinkedIn(raw);
   const blobs = fieldBlobs(snapshot, extras);
   const reasons: string[] = [];
-  const overlap = overlapScore(blobs, profile, reasons, matchAny);
+  const overlap = overlapScore(
+    blobs,
+    profile,
+    reasons,
+    matchAny,
+    extras?.semanticTermScores,
+    extras?.semanticSimilarity,
+  );
   const fromLinkedIn = linkedInOnlyHits(raw, blobs, profile, extras);
   if (fromLinkedIn[0]) reasons.push(`From LinkedIn: ${fromLinkedIn.slice(0, 2).join(", ")}`);
   // Proof of work stays portfolio-only: LinkedIn text is a claim, not shown work.
@@ -185,7 +225,7 @@ function combineRank(
     },
   );
   const platform = platformScore(snapshot, profile, reasons);
-  const fit = fitScore(snapshot, profile, reasons);
+  const fit = fitScore(snapshot, profile, reasons, extras?.semanticSimilarity);
   const freshness = freshnessScore(extras?.freshnessAt, extras?.freshnessAsOf);
 
   // Roles without a platform signal (sales, ops, product, design…) must still be able to score 100.

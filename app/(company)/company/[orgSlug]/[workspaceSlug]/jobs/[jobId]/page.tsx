@@ -6,9 +6,13 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ExternalLink, Copy } from "lucide-react";
-import { useWorkspace } from "@/features/organization/api/use-organization";
+import {
+  useOrganization,
+  useWorkspace,
+} from "@/features/organization/api/use-organization";
+import { CompanyProfileRequiredBanner } from "@/features/organization/components/company-profile-required-banner";
+import { isCompanyProfileComplete } from "@/features/organization/lib/company-profile";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import {
   useDeleteJob,
   useJob,
@@ -38,10 +42,14 @@ export default function ManageJobPage() {
   const router = useRouter();
   const { data: job, isLoading, error } = useJob(jobId);
   const { data: workspace } = useWorkspace(orgSlug, workspaceSlug);
+  const { data: organization } = useOrganization(orgSlug);
   const updateJob = useUpdateJob(orgSlug);
   const deleteJob = useDeleteJob(orgSlug);
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState<JobRoleFormState | null>(null);
+  const profileComplete = organization
+    ? isCompanyProfileComplete(organization)
+    : true;
 
   useEffect(() => {
     if (job) {
@@ -88,6 +96,24 @@ export default function ManageJobPage() {
   async function setStatus(
     status: "draft" | "published" | "paused" | "closed",
   ) {
+    if (
+      (status === "published" || status === "paused") &&
+      organization &&
+      !isCompanyProfileComplete(organization) &&
+      job?.status !== "published" &&
+      job?.status !== "paused"
+    ) {
+      toast.error(
+        "Finish company details in settings before publishing a job.",
+        {
+          action: {
+            label: "Settings",
+            onClick: () => router.push(`/company/${orgSlug}/settings`),
+          },
+        },
+      );
+      return;
+    }
     try {
       await updateJob.mutateAsync({ id: jobId, data: { status } });
       toast.success(`Job ${JOB_STATUS_LABELS[status]?.toLowerCase() ?? status}`);
@@ -97,6 +123,9 @@ export default function ManageJobPage() {
         typeof err === "object" &&
         "upgradeRequired" in err &&
         (err as { upgradeRequired?: unknown }).upgradeRequired === true;
+      const profileIncomplete =
+        err instanceof Error &&
+        err.message.toLowerCase().includes("company settings");
       toast.error(
         err instanceof Error ? err.message : "Update failed",
         upgradeRequired
@@ -106,7 +135,14 @@ export default function ManageJobPage() {
                 onClick: () => router.push(`/company/${orgSlug}/billing`),
               },
             }
-          : undefined,
+          : profileIncomplete
+            ? {
+                action: {
+                  label: "Settings",
+                  onClick: () => router.push(`/company/${orgSlug}/settings`),
+                },
+              }
+            : undefined,
       );
     }
   }
@@ -146,6 +182,14 @@ export default function ManageJobPage() {
       <Button variant="ghost" size="sm" asChild className="-ml-2">
         <Link href={`/company/${orgSlug}/${workspaceSlug}/jobs`}>← Back to jobs</Link>
       </Button>
+      {organization &&
+      job.status !== "published" &&
+      job.status !== "paused" ? (
+        <CompanyProfileRequiredBanner
+          orgSlug={orgSlug}
+          organization={organization}
+        />
+      ) : null}
       <header className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           <JobStatusBadge status={job.status} label={JOB_STATUS_LABELS[job.status] ?? job.status} />
@@ -168,7 +212,15 @@ export default function ManageJobPage() {
           </Link>
         </Button>
         {job.status !== "published" && (
-          <Button onClick={() => setStatus("published")} disabled={updateJob.isPending}>
+          <Button
+            onClick={() => setStatus("published")}
+            disabled={
+              updateJob.isPending ||
+              (!profileComplete &&
+                job.status !== "published" &&
+                job.status !== "paused")
+            }
+          >
             Publish
           </Button>
         )}
@@ -182,7 +234,10 @@ export default function ManageJobPage() {
           </Button>
         )}
         {job.status === "paused" && (
-          <Button onClick={() => setStatus("published")} disabled={updateJob.isPending}>
+          <Button
+            onClick={() => setStatus("published")}
+            disabled={updateJob.isPending || !profileComplete}
+          >
             Resume
           </Button>
         )}

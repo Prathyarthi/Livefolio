@@ -35,6 +35,7 @@ import { normalizeOAuthEmail } from "@/lib/oauth-users";
 import { domainMatchesWebsite } from "@/features/verification/lib/work-email";
 import { sendOrgInviteEmail } from "@/features/organization/lib/invite-email";
 import { deleteOrgBrandFiles } from "@/features/uploads/server/stored-files";
+import { normalizeCompanySocialLinks } from "@/features/organization/lib/company-profile";
 
 function optionalTrim(value?: string | null) {
   if (value == null) return null;
@@ -577,6 +578,31 @@ export const organization = new Elysia({ prefix: "/organizations" })
             ...(ctx.body.location !== undefined
               ? { location: optionalTrim(ctx.body.location) }
               : {}),
+            ...(ctx.body.email !== undefined
+              ? { email: optionalTrim(ctx.body.email) }
+              : {}),
+            ...(ctx.body.phone !== undefined
+              ? { phone: optionalTrim(ctx.body.phone) }
+              : {}),
+            ...(ctx.body.address !== undefined
+              ? { address: optionalTrim(ctx.body.address) }
+              : {}),
+            ...(ctx.body.industry !== undefined
+              ? { industry: optionalTrim(ctx.body.industry) }
+              : {}),
+            ...(ctx.body.productsServices !== undefined
+              ? { productsServices: optionalTrim(ctx.body.productsServices) }
+              : {}),
+            ...(ctx.body.additionalInfo !== undefined
+              ? { additionalInfo: optionalTrim(ctx.body.additionalInfo) }
+              : {}),
+            ...(ctx.body.socialLinks !== undefined
+              ? {
+                  socialLinks: normalizeCompanySocialLinks(
+                    ctx.body.socialLinks,
+                  ).filter((link) => link.platform && link.url),
+                }
+              : {}),
             ...(ctx.body.logoUrl !== undefined
               ? { logoUrl: optionalTrim(ctx.body.logoUrl) }
               : {}),
@@ -615,6 +641,20 @@ export const organization = new Elysia({ prefix: "/organizations" })
         description: t.Optional(t.Nullable(t.String({ maxLength: 5000 }))),
         websiteUrl: t.Optional(t.Nullable(t.String({ maxLength: 500 }))),
         location: t.Optional(t.Nullable(t.String({ maxLength: 200 }))),
+        email: t.Optional(t.Nullable(t.String({ maxLength: 320 }))),
+        phone: t.Optional(t.Nullable(t.String({ maxLength: 40 }))),
+        address: t.Optional(t.Nullable(t.String({ maxLength: 2000 }))),
+        industry: t.Optional(t.Nullable(t.String({ maxLength: 120 }))),
+        productsServices: t.Optional(t.Nullable(t.String({ maxLength: 5000 }))),
+        additionalInfo: t.Optional(t.Nullable(t.String({ maxLength: 5000 }))),
+        socialLinks: t.Optional(
+          t.Array(
+            t.Object({
+              platform: t.String({ maxLength: 80 }),
+              url: t.String({ maxLength: 500 }),
+            }),
+          ),
+        ),
         logoUrl: t.Optional(t.Nullable(t.String({ maxLength: 500 }))),
         bannerUrl: t.Optional(t.Nullable(t.String({ maxLength: 500 }))),
         brandColor: t.Optional(t.Nullable(t.String({ maxLength: 32 }))),

@@ -17,6 +17,16 @@ import {
 import { proofKindsOf } from "@/features/search/lib/proof";
 import { RANKING_VERSION, rankCandidate } from "@/features/search/lib/rank";
 import { compareRankKeys } from "@/features/search/lib/rank-order";
+import {
+  buildCandidateSkillsText,
+  buildJobEmbeddingText,
+  computeSemanticTermScoresBatch,
+} from "@/features/search/lib/embeddings";
+import {
+  ensureJobEmbedding,
+  ensureOpenToWorkPortfolioEmbeddings,
+  querySimilarOpenToWorkPortfolios,
+} from "@/features/search/server/vector-store";
 import { talentKeywordWhere } from "@/features/talent/lib/search";
 import { refreshJobSearchProfile } from "@/features/jobs/lib/extract-search-profile";
 import { BRIEF_MAX, draftJobFromBrief } from "@/features/agent-hiring/lib/brief";
@@ -117,7 +127,7 @@ export const agentHiring = new Elysia({ prefix: "/agent-hiring" })
       const { org, workspace } = ctxData;
       const job = await prisma.job.findFirst({
         where: { id: ctx.body.jobId, organizationId: org.id, workspaceId: workspace.id },
-        select: { id: true, title: true },
+        select: { id: true, title: true, description: true },
       });
       if (!job) {
         ctx.set.status = 404;
@@ -127,28 +137,85 @@ export const agentHiring = new Elysia({ prefix: "/agent-hiring" })
 
       const talentAllowed = canUseTalentSearch(orgPlanTier(org));
       let sourced: PoolCandidate[] = [];
-      const terms = jobProfile ? [...jobProfile.mustHaves, ...jobProfile.niceToHaves] : [];
-      if (talentAllowed && terms.length > 0) {
-        const keywordWhere = await talentKeywordWhere(terms, true);
-        const rows = keywordWhere
-          ? await prisma.portfolio.findMany({
-              where: {
-                AND: [
-                  { openToWork: true, isPublished: true, slug: { not: null } },
-                  keywordWhere,
-                ],
-              },
-              include: { ...applicationSnapshotInclude, user: { select: { name: true } } },
-              orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
-              take: TALENT_CAP,
-            })
+      const terms = jobProfile
+        ? Array.from(
+            new Set([
+              ...jobProfile.mustHaves,
+              ...jobProfile.niceToHaves,
+              ...jobProfile.domains,
+            ]),
+          )
+        : [];
+      if (talentAllowed && (terms.length > 0 || job.description.trim().length > 0)) {
+        const [keywordWhere, jobVector] = await Promise.all([
+          terms.length > 0 ? talentKeywordWhere(terms, true) : Promise.resolve(null),
+          ensureJobEmbedding(
+            job.id,
+            buildJobEmbeddingText({
+              title: job.title,
+              description: job.description,
+              searchProfile: jobProfile,
+            }),
+          ),
+          ensureOpenToWorkPortfolioEmbeddings(48),
+        ]);
+
+        const vectorSims = jobVector
+          ? await querySimilarOpenToWorkPortfolios(jobVector, 60, 0.3)
+          : new Map<string, number>();
+        const vectorIds = [...vectorSims.keys()];
+
+        const recallClauses = [
+          ...(keywordWhere ? [keywordWhere] : []),
+          ...(vectorIds.length > 0 ? [{ id: { in: vectorIds } }] : []),
+        ];
+
+        const rows =
+          recallClauses.length > 0
+            ? await prisma.portfolio.findMany({
+                where: {
+                  AND: [
+                    { openToWork: true, isPublished: true, slug: { not: null } },
+                    recallClauses.length === 1
+                      ? recallClauses[0]!
+                      : { OR: recallClauses },
+                  ],
+                },
+                include: { ...applicationSnapshotInclude, user: { select: { name: true } } },
+                orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
+                take: TALENT_CAP,
+              })
+            : [];
+        const skillTerms = jobProfile
+          ? [
+              ...jobProfile.mustHaves,
+              ...jobProfile.niceToHaves,
+              ...jobProfile.domains,
+              ...(jobProfile.education ? [jobProfile.education] : []),
+            ]
           : [];
+        const termScores =
+          skillTerms.length > 0
+            ? await computeSemanticTermScoresBatch(
+                skillTerms,
+                rows.map((row) => ({
+                  id: row.id,
+                  skillsText: buildCandidateSkillsText(portfolioToSnapshot(row)),
+                })),
+              )
+            : new Map<string, Record<string, number>>();
+
         sourced = rows
           .map((row) => {
             const snapshot = portfolioToSnapshot(row);
             const rank = rankCandidate(snapshot, {
               jobProfile,
-              extras: { name: row.user.name, freshnessAt: row.updatedAt },
+              extras: {
+                name: row.user.name,
+                freshnessAt: row.updatedAt,
+                semanticSimilarity: vectorSims.get(row.id) ?? null,
+                semanticTermScores: termScores?.get(row.id) ?? null,
+              },
             });
             const candidate: PoolCandidate = {
               userId: row.userId,
@@ -180,7 +247,7 @@ export const agentHiring = new Elysia({ prefix: "/agent-hiring" })
       }
 
       return {
-        job,
+        job: { id: job.id, title: job.title },
         rankingVersion: RANKING_VERSION,
         talentSearch: talentAllowed,
         pools: { applicants: 0, sourced: sourced.length },

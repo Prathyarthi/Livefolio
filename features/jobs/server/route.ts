@@ -22,8 +22,50 @@ import {
   normalizeScreeningQuestionsForSave,
   parseScreeningQuestions,
 } from "@/features/jobs/lib/screening-questions";
+import { companyProfilePublishError } from "@/features/organization/lib/company-profile";
 
 const OPEN_JOB_STATUSES = new Set(["published", "paused"]);
+
+const COMPANY_PROFILE_SELECT = {
+  name: true,
+  description: true,
+  websiteUrl: true,
+  location: true,
+  email: true,
+  phone: true,
+  address: true,
+  industry: true,
+  productsServices: true,
+  socialLinks: true,
+  slug: true,
+} as const;
+
+async function assertCompanyProfileForPublish(organizationId: string) {
+  const org = await prisma.organization.findUnique({
+    where: { id: organizationId },
+    select: COMPANY_PROFILE_SELECT,
+  });
+  if (!org) {
+    return {
+      ok: false as const,
+      status: 404 as const,
+      body: { error: "Organization not found" },
+    };
+  }
+  const error = companyProfilePublishError(org);
+  if (error) {
+    return {
+      ok: false as const,
+      status: 400 as const,
+      body: {
+        error,
+        companyProfileIncomplete: true,
+        settingsPath: `/company/${org.slug}/settings`,
+      },
+    };
+  }
+  return { ok: true as const };
+}
 
 async function assertCanOpenJob(
   organizationId: string,
@@ -386,6 +428,14 @@ export const jobs = new Elysia({ prefix: "/jobs" })
         return { error: "Invalid status" };
       }
 
+      if (OPEN_JOB_STATUSES.has(resolvedStatus)) {
+        const profile = await assertCompanyProfileForPublish(org.id);
+        if (!profile.ok) {
+          ctx.set.status = profile.status;
+          return profile.body;
+        }
+      }
+
       const screeningQuestionsResult = parseScreeningQuestionsBody(
         ctx.body.screeningQuestions,
       );
@@ -548,6 +598,18 @@ export const jobs = new Elysia({ prefix: "/jobs" })
         nextStatus !== undefined &&
         OPEN_JOB_STATUSES.has(nextStatus) &&
         !OPEN_JOB_STATUSES.has(existing.status);
+
+      const publishing =
+        nextStatus === "published" && existing.status !== "published";
+      if (publishing || becomingOpen) {
+        const profile = await assertCompanyProfileForPublish(
+          existing.organizationId,
+        );
+        if (!profile.ok) {
+          ctx.set.status = profile.status;
+          return profile.body;
+        }
+      }
 
       const screeningQuestionsUpdate =
         ctx.body.screeningQuestions !== undefined

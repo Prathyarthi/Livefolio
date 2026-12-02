@@ -344,6 +344,7 @@ export function fitScore(
   snapshot: ApplicationSnapshotData | null | undefined,
   profile: JobSearchProfile,
   reasons: string[],
+  semanticSimilarity?: number | null,
 ): number {
   if (!snapshot) return 0.25;
 
@@ -379,8 +380,21 @@ export function fitScore(
 
   if (profile.domains.length > 0) {
     const hits = profile.domains.filter((d) => blobHasTerm(worldBlob, d));
-    parts.push(hits.length > 0 ? 1 : 0.35);
-    if (hits[0]) reasons.push(`Domain: ${hits[0]}`);
+    if (hits.length > 0) {
+      parts.push(1);
+      reasons.push(`Domain: ${hits[0]}`);
+    } else if (
+      typeof semanticSimilarity === "number" &&
+      Number.isFinite(semanticSimilarity) &&
+      semanticSimilarity >= 0.42
+    ) {
+      // Semantic fallback when wording differs (e.g. "AI consumer apps" vs "AI photo and assistant apps")
+      const scaled = clamp01(0.55 + ((semanticSimilarity - 0.42) / 0.35) * 0.4);
+      parts.push(scaled);
+      reasons.push(`Domain: close to ${profile.domains[0]}`);
+    } else {
+      parts.push(0.35);
+    }
   }
 
   if (profile.education?.trim()) {

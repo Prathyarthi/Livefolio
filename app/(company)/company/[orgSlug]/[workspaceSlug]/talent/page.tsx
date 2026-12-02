@@ -2,7 +2,7 @@
 
 import { ListSkeleton, QueryError,  } from "@/features/organization/components/workspace-ui";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ExternalLink, Lock, Search, Users, X } from "lucide-react";
 import { useOrganization } from "@/features/organization/api/use-organization";
@@ -31,16 +31,18 @@ import { NamedReferences } from "@/features/vouches/components/named-references"
 
 export default function CompanyTalentPage() {
   const params = useParams<{ orgSlug: string; workspaceSlug: string }>();
+  const searchParams = useSearchParams();
   const orgSlug = params.orgSlug;
   const workspaceSlug = params.workspaceSlug;
 
-  const [searchInput, setSearchInput] = useState("");
-  const [q, setQ] = useState("");
-  const [location, setLocation] = useState("");
-  const [skill, setSkill] = useState("");
+  const initialQ = searchParams.get("q")?.trim() ?? "";
+  const [searchInput, setSearchInput] = useState(initialQ);
+  const [q, setQ] = useState(initialQ);
+  const [location, setLocation] = useState(searchParams.get("location")?.trim() ?? "");
+  const [skill, setSkill] = useState(searchParams.get("skill")?.trim() ?? "");
   const [proof, setProof] = useState<ProofKind | undefined>();
   const [experience, setExperience] = useState<string | undefined>();
-  const [jobId, setJobId] = useState("");
+  const [jobId, setJobId] = useState(searchParams.get("jobId")?.trim() ?? "");
   const [sort, setSort] = useState<SearchSort>("relevance");
   const [includeReferences, setIncludeReferences] = useState(false);
   const [page, setPage] = useState(1);

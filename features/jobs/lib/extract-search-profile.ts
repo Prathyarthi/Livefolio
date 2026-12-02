@@ -41,13 +41,19 @@ Rules:
 - github and leetcode gates are true ONLY for hands-on software/engineering roles. Marketing, sales, HR, design, ops: false even if the JD mentions GitHub as a company tool.
 - medium gate is true for writing, DevRel, or content roles.
 - liveUrl gate is true for engineering or design roles where shipped work matters.
-- mustHaves are real requirements (skills, tools, certs, languages). Keep them short.
+- mustHaves and niceToHaves MUST be short, atomic, searchable skill, tool, technology, cert, or domain tokens (1-3 words each, e.g. "Python", "Go", "PostgreSQL", "RAG", "LLMs", "Kubernetes", "MLOps", "AI Platform").
+- NEVER put full sentences, years-of-experience phrases ("6+ years..."), or parenthetical lists ("Heavy backend depth (Python, Go, Node)") in mustHaves or niceToHaves — split lists into separate array items.
 - responsibilities are what the person will do, not fluff.
 - domains are industries or product areas (fintech, B2B SaaS, healthcare).
 - If unsure, use roleFamily "general", confidence below 0.6, and all coding gates false.`;
 
+const SEARCH_PROFILE_EXTRACT_VERSION = "v2";
+
 function sourceHash(source: string): string {
-  return createHash("sha256").update(source).digest("hex").slice(0, 32);
+  return createHash("sha256")
+    .update(`${SEARCH_PROFILE_EXTRACT_VERSION}:${source}`)
+    .digest("hex")
+    .slice(0, 32);
 }
 
 function extractJsonObject(text: string): unknown {
@@ -97,6 +103,10 @@ const jobJdSelect = {
   experienceMin: true,
   department: true,
   searchProfile: true,
+  requirements: {
+    select: { type: true, label: true },
+    orderBy: { sortOrder: "asc" as const },
+  },
 } as const;
 
 export async function refreshJobSearchProfile(jobId: string): Promise<JobSearchProfile> {
@@ -125,6 +135,7 @@ export async function refreshJobSearchProfile(jobId: string): Promise<JobSearchP
     department: job.department
       ? stripRichTextToPlain(job.department)
       : job.department,
+    requirements: job.requirements,
   };
   const hash = sourceHash(jobJdSource(input));
   const existing = parseJobSearchProfile(job.searchProfile);
