@@ -6,7 +6,7 @@ import { siteConfig } from "@/lib/site";
 
 export function Hero() {
   return (
-    <section className="relative overflow-x-clip px-4 pb-10 pt-20 sm:px-6 sm:pb-12 sm:pt-40 md:pb-40 md:pt-40">
+    <section className="relative overflow-x-clip px-4 pb-10 pt-20 sm:px-6 sm:pb-12 sm:pt-40 md:pb-8 md:pt-40">
       {/*
         Wider stage so floating tiles sit beside copy without colliding.
         Inner measure keeps headline readable.

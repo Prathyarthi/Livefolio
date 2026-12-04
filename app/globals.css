@@ -628,7 +628,7 @@ html:not(.dark):not([data-theme="dark"]) .studio-landing {
   background-color: var(--color-brand-secondary);
   color: #ffffff;
   font-size: 0.8em;
-  padding: 0.1em 0.2em;
+  padding: 0px 0.2em;
   margin: 0;
   /* smaller than parent title line-height so bg is not a tall slab */
   line-height: normal;
