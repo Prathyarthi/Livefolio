@@ -1,7 +1,7 @@
 "use client";
 
 import { Schibsted_Grotesk } from "next/font/google";
-import { Trophy } from "lucide-react";
+import { MapPin, Trophy } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { PlatformIcon } from "@/components/icons";
 import { TemplateProjectPreview } from "@/components/template-project-preview";
@@ -487,46 +487,54 @@ export function LanternTemplate({ data }: { data: PortfolioData }) {
               )}
 
               <div className="min-w-0 flex-1 pt-1">
-                <h1
-                  className={cn(
-                    HERO_TITLE_BASE,
-                    "text-[1.75rem] font-semibold leading-none tracking-[-0.04em] text-white sm:text-[2rem]",
-                  )}
-                >
-                  <RichText text={portfolio.title} />
-                </h1>
+                <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                  <h1
+                    className={cn(
+                      HERO_TITLE_BASE,
+                      "text-[1.75rem] font-semibold leading-none tracking-[-0.04em] text-white sm:text-[2rem]",
+                    )}
+                  >
+                    <RichText text={portfolio.title} />
+                  </h1>
+                  {portfolio.location ? (
+                    <span className={cn("inline-flex items-center gap-1.5 text-sm", mute)}>
+                      <MapPin className="size-3.5 shrink-0" aria-hidden />
+                      <RichText text={portfolio.location} />
+                    </span>
+                  ) : null}
+                </div>
                 {portfolio.headline && (
                   <p className={cn("mt-2 max-w-[36rem] text-[15px] leading-6", mute)}>
                     <RichText text={portfolio.headline} />
                   </p>
                 )}
-                <div className="mt-3">
-                  <ContactChips
-                    portfolio={portfolio}
-                    chipClassName="rounded-full border border-[#303033] bg-[#100f0d] px-3 py-1 text-sm text-[#a1a1aa]"
-                  />
-                </div>
               </div>
             </div>
 
-            {socials.length > 0 && (
-              <div className="mt-3 flex flex-wrap gap-2">
-                {socials.map((profile) => (
-                  <a
-                    key={`${profile.platform}-${profile.url}`}
-                    href={profile.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    data-lf-track="social"
-                    data-lf-label={profile.platform}
-                    aria-label={profile.platform}
-                    className="grid size-9 place-items-center rounded-lg border border-[#303033] bg-[#100f0d] text-[#e8e8e8] transition-colors hover:border-[var(--lf-accent)] hover:text-[var(--lf-accent)]"
-                  >
-                    <PlatformIcon platform={profile.platform} className="size-4" />
-                  </a>
-                ))}
-              </div>
-            )}
+            <div className="mt-3 flex flex-col gap-2">
+              <ContactChips
+                portfolio={{ ...portfolio, location: null }}
+                chipClassName="rounded-full border border-[#303033] bg-[#100f0d] px-3 py-1 text-sm text-[#a1a1aa]"
+              />
+              {socials.length > 0 ? (
+                <div className="flex flex-wrap gap-2">
+                  {socials.map((profile) => (
+                    <a
+                      key={`${profile.platform}-${profile.url}`}
+                      href={profile.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-lf-track="social"
+                      data-lf-label={profile.platform}
+                      aria-label={profile.platform}
+                      className="grid size-9 place-items-center rounded-lg border border-[#303033] bg-[#100f0d] text-[#e8e8e8] transition-colors hover:border-[var(--lf-accent)] hover:text-[var(--lf-accent)]"
+                    >
+                      <PlatformIcon platform={profile.platform} className="size-4" />
+                    </a>
+                  ))}
+                </div>
+              ) : null}
+            </div>
           </div>
         </header>
 
