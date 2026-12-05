@@ -1,49 +1,49 @@
 import { describe, expect, test } from "bun:test";
 import {
   inlineRichTextToSafeHtml,
-  repairStrandedEmphasis,
+  repairLegacyEmphasis,
 } from "@/lib/rich-text";
 
-describe("repairStrandedEmphasis", () => {
-  test("reattaches opening *** dropped by the markdown serializer", () => {
-    expect(repairStrandedEmphasis("Co-founder*** and ***CTO***")).toBe(
-      "***Co-founder*** and ***CTO***",
+describe("repairLegacyEmphasis", () => {
+  test("restores a dropped opening bold marker", () => {
+    expect(
+      repairLegacyEmphasis("Hello** there, I am Prathyarthi."),
+    ).toBe("**Hello** there, I am Prathyarthi.");
+  });
+
+  test("restores a dropped opening bold+italic marker", () => {
+    expect(repairLegacyEmphasis("Co-founder*** and CTO")).toBe(
+      "***Co-founder*** and CTO",
     );
   });
 
-  test("leaves already-balanced bold+italic alone", () => {
-    expect(repairStrandedEmphasis("***Co-founder*** and ***CTO***")).toBe(
-      "***Co-founder*** and ***CTO***",
-    );
-  });
-
-  test("leaves underscore/asterisk nested forms alone", () => {
-    expect(repairStrandedEmphasis("**_Co-founder_** and _**CTO**_")).toBe(
-      "**_Co-founder_** and _**CTO**_",
-    );
-  });
-
-  test("leaves literal *** inside inline code and fences", () => {
-    expect(repairStrandedEmphasis("`C++***` and Co-founder***")).toBe(
-      "`C++***` and ***Co-founder***",
-    );
-    expect(repairStrandedEmphasis("```\nWord***\n```")).toBe(
-      "```\nWord***\n```",
+  test("leaves balanced markers and code alone", () => {
+    expect(repairLegacyEmphasis("**Hello** there")).toBe("**Hello** there");
+    expect(repairLegacyEmphasis("**_Co-founder_**")).toBe("**_Co-founder_**");
+    expect(repairLegacyEmphasis("`Hello**` and Hello**")).toBe(
+      "`Hello**` and **Hello**",
     );
   });
 });
 
 describe("inlineRichTextToSafeHtml", () => {
-  test("renders repaired bold+italic on the first word", () => {
-    const html = inlineRichTextToSafeHtml("Co-founder*** and ***CTO***");
-    expect(html).toContain("<em><strong>Co-founder</strong></em>");
-    expect(html).toContain("<em><strong>CTO</strong></em>");
-    expect(html).not.toContain("Co-founder***");
+  test("renders a legacy Hello** sentence as bold", () => {
+    const html = inlineRichTextToSafeHtml(
+      "Hello** there, I am Prathyarthi.",
+    );
+    expect(html).toContain("<strong>Hello</strong>");
+    expect(html).not.toContain("Hello**");
   });
 
-  test("renders underscore-nested bold+italic from the editor", () => {
+  test("renders bold and italic from nested underscore markers", () => {
     const html = inlineRichTextToSafeHtml("**_Co-founder_** and **_CTO_**");
     expect(html).toContain("<strong><em>Co-founder</em></strong>");
     expect(html).toContain("<strong><em>CTO</em></strong>");
+  });
+
+  test("renders already-balanced bold and italic", () => {
+    const html = inlineRichTextToSafeHtml("***Co-founder*** and ***CTO***");
+    expect(html).toContain("<em><strong>Co-founder</strong></em>");
+    expect(html).toContain("<em><strong>CTO</strong></em>");
   });
 });

@@ -10,6 +10,7 @@ import Underline from "@tiptap/extension-underline";
 import Link from "@tiptap/extension-link";
 import Placeholder from "@tiptap/extension-placeholder";
 import { Markdown } from "tiptap-markdown";
+import { repairLegacyEmphasis } from "@/lib/rich-text";
 import {
   Bold,
   Italic,
@@ -427,7 +428,7 @@ export function RichTextEditor({
 
   const editor = useEditor({
     extensions,
-    content: value || "",
+    content: repairLegacyEmphasis(value || ""),
     editable: !disabled,
     immediatelyRender: false,
     editorProps: {
@@ -466,7 +467,7 @@ export function RichTextEditor({
     if (!editor) return;
     const current = getMarkdown(editor);
     if ((value || "") === current) return;
-    editor.commands.setContent(value || "", { emitUpdate: false });
+    editor.commands.setContent(repairLegacyEmphasis(value || ""), { emitUpdate: false });
   }, [editor, value]);
 
   useEffect(() => {
