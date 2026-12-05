@@ -233,7 +233,7 @@ export function LandingNav({
 
   return (
     <header className="glass-nav sticky top-0 z-[100]">
-      <div className="mx-auto flex h-40 max-w-[1200px] items-center gap-3 px-4 sm:gap-4 sm:px-6">
+      <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-3 px-4 sm:gap-4 sm:px-6">
         <Logo className="shrink-0" />
 
         <nav

@@ -22,6 +22,15 @@ describe("repairStrandedEmphasis", () => {
       "**_Co-founder_** and _**CTO**_",
     );
   });
+
+  test("leaves literal *** inside inline code and fences", () => {
+    expect(repairStrandedEmphasis("`C++***` and Co-founder***")).toBe(
+      "`C++***` and ***Co-founder***",
+    );
+    expect(repairStrandedEmphasis("```\nWord***\n```")).toBe(
+      "```\nWord***\n```",
+    );
+  });
 });
 
 describe("inlineRichTextToSafeHtml", () => {

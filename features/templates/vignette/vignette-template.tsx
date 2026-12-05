@@ -170,10 +170,16 @@ function WantedStars({
     const readSections = () =>
       Array.from(main.querySelectorAll<HTMLElement>(":scope > section"));
 
+    const scrollRoot = getScrollParent(main);
+
     const update = () => {
       const sections = readSections();
-      // Band near the top of the viewport — crossing it "clears" a chapter.
-      const marker = window.innerHeight * 0.28;
+      // 28% down the element that actually scrolls, not the browser window.
+      const bounds =
+        scrollRoot instanceof Element ? scrollRoot.getBoundingClientRect() : null;
+      const marker = bounds
+        ? bounds.top + bounds.height * 0.28
+        : window.innerHeight * 0.28;
       let cleared = 0;
       for (let i = 0; i < sections.length; i++) {
         if (sections[i]!.getBoundingClientRect().top <= marker) cleared = i + 1;
@@ -181,27 +187,27 @@ function WantedStars({
       setLevel(toWantedLevel(cleared, sections.length));
     };
 
-    const scrollRoot = getScrollParent(main);
     update();
     scrollRoot.addEventListener("scroll", update, { passive: true });
+    if (scrollRoot !== window) {
+      window.addEventListener("scroll", update, { passive: true });
+    }
     window.addEventListener("resize", update);
     const mo = new MutationObserver(update);
     mo.observe(main, { childList: true });
 
     return () => {
       scrollRoot.removeEventListener("scroll", update);
+      if (scrollRoot !== window) {
+        window.removeEventListener("scroll", update);
+      }
       window.removeEventListener("resize", update);
       mo.disconnect();
     };
   }, [mainRef]);
 
   return (
-    <div
-      className={styles.wanted}
-      role="status"
-      aria-live="polite"
-      aria-label={`Wanted level ${level} of ${WANTED_MAX}`}
-    >
+    <div className={styles.wanted} aria-hidden>
       {Array.from({ length: WANTED_MAX }, (_, i) => (
         <WantedStarIcon key={i} lit={i < level} />
       ))}
@@ -307,14 +313,17 @@ export function VignetteTemplate({ data }: { data: PortfolioData }) {
               aria-hidden
               className="hidden bg-[var(--vg-paper-ink)]/20 @3xl:block"
             />
-            <div className="hidden flex-col gap-8 @3xl:flex" aria-hidden>
+            <div className="hidden flex-col gap-8 @3xl:flex">
               <div className="self-end">
                 <div className={styles.stamp}>
-                  {/* eslint-disable-next-line @next/next/no-img-element -- static template art */}
-                  <img src={portfolio.profileImageUrl || ART.beach} alt="" />
+                  {/* eslint-disable-next-line @next/next/no-img-element -- profile photo or static template art */}
+                  <img
+                    src={portfolio.profileImageUrl || ART.beach}
+                    alt={portfolio.profileImageUrl ? plainTitle : ""}
+                  />
                 </div>
               </div>
-              <div className="mt-auto space-y-7 pb-2">
+              <div className="mt-auto space-y-7 pb-2" aria-hidden>
                 <div className={styles.addressLine} />
                 <div className={cn(styles.addressLine, "w-4/5")} />
                 <div className={cn(styles.addressLine, "w-3/5")} />
@@ -714,34 +723,32 @@ export function VignetteTemplate({ data }: { data: PortfolioData }) {
       )}
       style={accentRootStyle(primaryColor)}
     >
-      <div className="sticky top-0 z-50 h-0">
-        <div
-          className={cn(
-            styles.navScrim,
-            "flex items-center gap-3 px-4 pb-8 pt-3 @md:gap-4 @md:px-6",
-          )}
-        >
-          {navbarEnabled && initials ? (
-            <a
-              href="#vignette-top"
-              aria-label={plainTitle}
-              className={cn(styles.miniMono, "shrink-0 text-3xl")}
-            >
-              {initials}
-            </a>
-          ) : null}
-          {navbarEnabled ? (
+      {navbarEnabled ? (
+        <div className="sticky top-0 z-50 h-0">
+          <div
+            className={cn(
+              styles.navScrim,
+              "flex items-center gap-3 px-4 pb-8 pt-3 @md:gap-4 @md:px-6",
+            )}
+          >
+            {initials ? (
+              <a
+                href="#vignette-top"
+                aria-label={plainTitle}
+                className={cn(styles.miniMono, "shrink-0 text-3xl")}
+              >
+                {initials}
+              </a>
+            ) : null}
             <TemplateNavbar
               items={sections}
               className="min-w-0 flex-1 border-0 bg-transparent backdrop-blur-none @md:flex @md:justify-end"
               linkClassName="px-2.5 py-1.5 text-sm font-medium text-white/75 transition-colors hover:text-white"
             />
-          ) : (
-            <div className="min-w-0 flex-1" />
-          )}
-          <WantedStars mainRef={mainRef} />
+            <WantedStars mainRef={mainRef} />
+          </div>
         </div>
-      </div>
+      ) : null}
 
       <header className={styles.cover}>
         <div className={cn(styles.tile, styles.keyTile, "flex min-h-[620px] flex-col justify-between")}>

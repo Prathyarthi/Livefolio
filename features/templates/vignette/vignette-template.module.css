@@ -128,7 +128,8 @@
 
 /*
  * Constant letter face. Soft line-light on the rim only:
- * background-clip text + animated conic angle (no filters on the mover).
+ * a slightly larger clipped conic gradient, plus a short stack of
+ * drop-shadows so the traveling edge reads as a glow.
  */
 @property --vg-glow-angle {
   syntax: "<angle>";
@@ -167,8 +168,8 @@
 
 .viKeyline {
   z-index: 3;
-  color: #fff;
-  -webkit-text-stroke: 4px #fff;
+  color: #000;
+  -webkit-text-stroke: 0.045em #000;
 }
 
 .viFill {

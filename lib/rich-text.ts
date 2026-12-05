@@ -78,12 +78,10 @@ export function sanitizeRichHtml(html: string): string {
   return withNewTabLinks(sanitizeHtml(html, SANITIZE_OPTIONS));
 }
 
-/**
- * tiptap-markdown's delimiter trimmer can drop the opening `***` for
- * bold+italic, leaving `Word***` instead of `***Word***`. Reattach those
- * stranded closers so already-saved roles/titles still render.
- */
-export function repairStrandedEmphasis(text: string): string {
+/** Fenced blocks and inline code are left untouched. */
+const CODE_SEGMENT = /(```[\s\S]*?```|`[^`\n]*`)/g;
+
+function repairProseEmphasis(text: string): string {
   return text.replace(
     /(^|[\s([{"'])([^\s*_([{]*?\S)\*\*\*(?!\*)/g,
     (full, lead: string, word: string) => {
@@ -91,6 +89,19 @@ export function repairStrandedEmphasis(text: string): string {
       return `${lead}***${word}***`;
     },
   );
+}
+
+/**
+ * tiptap-markdown's delimiter trimmer can drop the opening `***` for
+ * bold+italic, leaving `Word***` instead of `***Word***`. Reattach those
+ * stranded closers so already-saved roles/titles still render.
+ * Code spans keep a literal `***`.
+ */
+export function repairStrandedEmphasis(text: string): string {
+  const parts = text.split(CODE_SEGMENT);
+  return parts
+    .map((part, index) => (index % 2 === 1 ? part : repairProseEmphasis(part)))
+    .join("");
 }
 
 /**

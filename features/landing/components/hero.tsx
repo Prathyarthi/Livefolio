@@ -6,7 +6,7 @@ import { siteConfig } from "@/lib/site";
 
 export function Hero() {
   return (
-    <section className="relative overflow-x-clip px-4 pb-10 pt-20 sm:px-6 sm:pb-12 sm:pt-40 md:pb-8 md:pt-40">
+    <section className="relative overflow-x-clip px-4 pb-10 pt-10 sm:px-6 sm:pb-12 sm:pt-12 md:pb-14 md:pt-14">
       {/*
         Wider stage so floating tiles sit beside copy without colliding.
         Inner measure keeps headline readable.
@@ -17,12 +17,10 @@ export function Hero() {
         <div className="relative z-[1] mx-auto w-full max-w-[40rem] text-center">
           <p className="eyebrow uppercase">Resume → portfolio</p>
 
-          <h1 className="text-7xl font-bold mt-4 text-text-primary">
+          <h1 className="studio-hero-title mt-4 text-text-primary">
             <span className="block">Your resume becomes</span>
             <span className="block">
-              a{" "}
-              <span className="font-bold studio-hero-highlight">living portfolio</span>
-              <span className="text-brand-secondary">.</span>
+              a <span className="studio-hero-highlight">living portfolio.</span>
             </span>
           </h1>
 

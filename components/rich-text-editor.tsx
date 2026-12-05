@@ -42,7 +42,6 @@ const MarkdownBold = BoldExtension.extend({
           mixable: true,
           expelEnclosingWhitespace: false,
         },
-        parse: {},
       },
     };
   },
@@ -58,7 +57,6 @@ const MarkdownItalic = ItalicExtension.extend({
           mixable: true,
           expelEnclosingWhitespace: false,
         },
-        parse: {},
       },
     };
   },
