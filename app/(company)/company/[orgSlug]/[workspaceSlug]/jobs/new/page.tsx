@@ -13,6 +13,8 @@ import {
   useOrganization,
   useWorkspace,
 } from "@/features/organization/api/use-organization";
+import { CompanyProfileRequiredBanner } from "@/features/organization/components/company-profile-required-banner";
+import { isCompanyProfileComplete } from "@/features/organization/lib/company-profile";
 import {
   emptyJobRoleForm,
   formStateToJobInput,
@@ -72,6 +74,22 @@ export default function NewJobPage() {
       toast.error(formError);
       return;
     }
+    if (
+      publish &&
+      organization &&
+      !isCompanyProfileComplete(organization)
+    ) {
+      toast.error(
+        "Finish company details in settings before publishing a job.",
+        {
+          action: {
+            label: "Settings",
+            onClick: () => router.push(`/company/${orgSlug}/settings`),
+          },
+        },
+      );
+      return;
+    }
 
     try {
       const job = await createJob.mutateAsync({
@@ -109,6 +127,9 @@ export default function NewJobPage() {
         typeof error === "object" &&
         "upgradeRequired" in error &&
         (error as { upgradeRequired?: unknown }).upgradeRequired === true;
+      const profileIncomplete =
+        error instanceof Error &&
+        error.message.toLowerCase().includes("company settings");
       toast.error(
         error instanceof Error ? error.message : "Failed to create job",
         upgradeRequired
@@ -119,7 +140,14 @@ export default function NewJobPage() {
                   router.push(`/company/${upgradeSlug}/billing`),
               },
             }
-          : undefined,
+          : profileIncomplete
+            ? {
+                action: {
+                  label: "Settings",
+                  onClick: () => router.push(`/company/${orgSlug}/settings`),
+                },
+              }
+            : undefined,
       );
     }
   }
@@ -131,6 +159,9 @@ export default function NewJobPage() {
   const showRecruiter = layoutMode === "recruiter" || layoutMode === "both";
   const showCandidate =
     (layoutMode === "candidate" || layoutMode === "both") && Boolean(organization);
+  const profileComplete = organization
+    ? isCompanyProfileComplete(organization)
+    : true;
 
   const actions = (
     <div className="flex flex-wrap gap-3">
@@ -143,7 +174,7 @@ export default function NewJobPage() {
       </Button>
       <Button
         onClick={() => handleSubmit(true)}
-        disabled={createJob.isPending}
+        disabled={createJob.isPending || !profileComplete}
       >
         Publish job
       </Button>
@@ -160,6 +191,13 @@ export default function NewJobPage() {
           ← Back to jobs
         </Link>
       </Button>
+      {organization ? (
+        <CompanyProfileRequiredBanner
+          orgSlug={orgSlug}
+          organization={organization}
+        />
+      ) : null}
+
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1">
           <p className="font-mono text-xs uppercase tracking-wider text-text-secondary">New job</p>

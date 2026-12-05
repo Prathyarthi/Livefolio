@@ -50,6 +50,11 @@ export type JobSearchProfile = {
   gates: IntegrationGates;
 };
 
+export type JobJdRequirement = {
+  type: string;
+  label: string;
+};
+
 export type JobJdInput = {
   title: string;
   description: string;
@@ -58,6 +63,7 @@ export type JobJdInput = {
   location?: string | null;
   experienceMin?: number | null;
   department?: string | null;
+  requirements?: JobJdRequirement[];
 };
 
 const ENGINEERING_HINTS =
@@ -139,11 +145,15 @@ export function gatesForRole(
 }
 
 export function jobJdSource(job: JobJdInput): string {
+  const reqLines = (job.requirements ?? [])
+    .map((r) => `${r.type}: ${stripRichTextToPlain(r.label)}`)
+    .filter(Boolean);
   return [
     job.title,
     job.department ?? "",
     job.location ?? "",
     job.experienceMin != null ? `${job.experienceMin} years` : "",
+    ...reqLines,
     job.description,
     job.responsibilities ?? "",
     job.qualifications ?? "",
@@ -151,6 +161,115 @@ export function jobJdSource(job: JobJdInput): string {
     .map((part) => stripRichTextToPlain(part))
     .filter(Boolean)
     .join("\n");
+}
+
+const LEADING_FILLER =
+  /^(?:\d+\+?\s*(?:years?|yrs?)\s*(?:of\s+)?(?:experience\s+(?:in|with)\s+|shipping\s+|building\s+|in\s+)?|(?:strong|deep|heavy|proven|solid|hands[- ]?on|production|enterprise|extensive|relevant)\s+|(?:experience|expertise|proficiency|knowledge|background|depth)\s+(?:in|with|of)\s+)+/i;
+const TRAILING_FILLER =
+  /\s+(?:experience|expertise|proficiency|background|skills?|depth|pipelines?|frameworks?|tools?)$/i;
+const GENERIC_NON_TERMS = new Set([
+  "engineering",
+  "experience",
+  "relevant",
+  "skills",
+  "tool",
+  "tools",
+  "framework",
+  "frameworks",
+  "platform",
+  "platforms",
+  "systems",
+  "solutions",
+  "leadership",
+  "or",
+  "and",
+  "etc",
+]);
+
+function cleanCandidateTerm(raw: string): string {
+  let s = raw.trim().replace(/^[-•*:\s]+|[-•*:.\s]+$/g, "");
+  s = s.replace(LEADING_FILLER, "").trim();
+  const words = s.split(/\s+/).filter(Boolean);
+  if (words.length >= 2) {
+    const stripped = s.replace(TRAILING_FILLER, "").trim();
+    if (stripped.length >= 2) s = stripped;
+  }
+  return s.slice(0, 48).trim();
+}
+
+function splitIntoAtomicTerms(raw: string): string[] {
+  const trimmed = raw.trim();
+  if (!trimmed) return [];
+
+  const pieces: string[] = [];
+  // Pull parenthetical lists out separately, e.g. "Containerization (Docker/Kubernetes)"
+  const parenRegex = /\(([^)]+)\)/g;
+  let match: RegExpExecArray | null;
+  while ((match = parenRegex.exec(trimmed)) !== null) {
+    pieces.push(match[1]!);
+  }
+  const withoutParens = trimmed.replace(parenRegex, " ").replace(/\s+/g, " ").trim();
+  if (withoutParens) pieces.unshift(withoutParens);
+
+  const out: string[] = [];
+  for (const piece of pieces) {
+    // Split on commas, semicolons, slashes (except common tokens like CI/CD or AI/ML), and " or " / " and "
+    const protectedPiece = piece
+      .replace(/\bCI\/CD\b/gi, "CI_SLASH_CD")
+      .replace(/\bUI\/UX\b/gi, "UI_SLASH_UX")
+      .replace(/\bTCP\/IP\b/gi, "TCP_SLASH_IP");
+    const parts = protectedPiece
+      .split(/[,;/]|\s+\bor\b\s+|\s+\band\b\s+/i)
+      .map((p) =>
+        p
+          .replace(/CI_SLASH_CD/g, "CI/CD")
+          .replace(/UI_SLASH_UX/g, "UI/UX")
+          .replace(/TCP_SLASH_IP/g, "TCP/IP"),
+      );
+
+    for (const part of parts) {
+      const cleaned = cleanCandidateTerm(part);
+      if (cleaned.length < 2) continue;
+      const wordCount = cleaned.split(/\s+/).filter(Boolean).length;
+      // Drop long prose sentences (>3 words) that will never match candidate skill/work blobs
+      if (wordCount > 3) continue;
+      if (GENERIC_NON_TERMS.has(cleaned.toLowerCase())) continue;
+      // Drop pure year/duration phrases like "6+ years"
+      if (/^\d+\+?\s*(?:years?|yrs?)$/i.test(cleaned)) continue;
+      out.push(cleaned);
+    }
+  }
+  return out;
+}
+
+/** Normalize LLM or structured requirement strings into short, searchable atomic terms. */
+export function normalizeSearchTerms(items: string[], max = 16): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const item of items) {
+    for (const term of splitIntoAtomicTerms(item)) {
+      const key = term.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(term);
+      if (out.length >= max) return out;
+    }
+  }
+  return out;
+}
+
+function requirementTerms(job: JobJdInput): {
+  required: string[];
+  preferred: string[];
+} {
+  const reqs = job.requirements ?? [];
+  const required = normalizeSearchTerms(
+    reqs.filter((r) => r.type === "required").map((r) => r.label),
+  );
+  const preferred = normalizeSearchTerms(
+    reqs.filter((r) => r.type !== "required").map((r) => r.label),
+  );
+  return { required, preferred };
 }
 
 export function emptySearchProfile(
@@ -186,11 +305,14 @@ export function heuristicSearchProfile(
   const { roleFamily, confidence } = detectRoleFamily(
     `${stripRichTextToPlain(job.title)}\n${stripRichTextToPlain(job.description)}`,
   );
+  const reqTerms = requirementTerms(job);
   return emptySearchProfile(sourceHash, {
     roleFamily,
     confidence,
     minYears: job.experienceMin ?? null,
     location: job.location?.trim() || null,
+    mustHaves: reqTerms.required,
+    niceToHaves: reqTerms.preferred,
     digest: source.slice(0, 400),
     gates: gatesForRole(roleFamily, confidence),
   });
@@ -261,12 +383,22 @@ export function sanitizeExtractedProfile(
   const roleFamily = parsed.roleFamily;
   const confidence = parsed.confidence;
   const gates = gatesForRole(roleFamily, confidence);
+  const reqTerms = requirementTerms(job);
+  const mustHaves = normalizeSearchTerms([...reqTerms.required, ...parsed.mustHaves]);
+  const mustKeys = new Set(mustHaves.map((t) => t.toLowerCase()));
+  const niceToHaves = normalizeSearchTerms([
+    ...reqTerms.preferred,
+    ...parsed.niceToHaves,
+  ]).filter((t) => !mustKeys.has(t.toLowerCase()));
+
   return {
     ...parsed,
     sourceHash,
     extractedAt: new Date().toISOString(),
     minYears: parsed.minYears ?? job.experienceMin ?? null,
     location: parsed.location || job.location?.trim() || null,
+    mustHaves,
+    niceToHaves,
     digest: parsed.digest || fallback.digest,
     gates: {
       github: (parsed.gates.github || gates.github) && gates.github,

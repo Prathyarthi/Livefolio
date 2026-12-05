@@ -67,6 +67,10 @@ export function buildSearchIndexFields(
     profileUpdatedAt?: Date | null;
     /** When they applied; the clock for the recency signal. Defaults to now. */
     submittedAt?: Date;
+    /** Cosine similarity (0-1) between job and candidate embeddings, when available. */
+    semanticSimilarity?: number | null;
+    /** Per-term skill/domain similarities against the candidate's skills text. */
+    semanticTermScores?: Record<string, number> | null;
   },
 ): SearchIndexFields {
   const profileUpdatedAt = input.profileUpdatedAt ?? null;
@@ -76,6 +80,8 @@ export function buildSearchIndexFields(
     coverNote: input.coverNote,
     freshnessAt: profileUpdatedAt,
     freshnessAsOf: profileUpdatedAt ? (input.submittedAt ?? new Date()) : null,
+    semanticSimilarity: input.semanticSimilarity ?? null,
+    semanticTermScores: input.semanticTermScores ?? null,
   };
   const summary = summarizeSnapshot(snapshot);
   const rank = rankAgainstJob(snapshot, input.profile, extras);

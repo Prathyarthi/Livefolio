@@ -2,7 +2,9 @@
 
 Livefolio ranks people from the Livefolio they submitted, not from a résumé parser. The same scorer is used for a job’s applicant pool and for talent search. It is built for every profession, and for jobs that open for a short window and receive thousands of applications.
 
-Ranking version: `field-weighted-v5` (`features/search/lib/rank.ts`).
+Ranking version: `field-weighted-v9` (`features/search/lib/rank.ts`).
+
+v9 is hybrid: literal + synonym families first, then per-term embeddings when wording differs (AWS ↔ Amazon Web Services). Whole-profile vectors backstop empty must-have matches and close domain wording. Without an embedding provider the scorer still runs on literal/synonym match alone.
 
 References are not part of that version. They are applied live, only when a recruiter turns on **Include references**. Stored pool scores do not include them.
 
@@ -189,6 +191,26 @@ Then small extras, capped so the part stays ≤ 1:
 
 Related skills count (`skill-families.ts`). “SEO” matches “search engine optimization”; “js” does not match “java” (word-boundary matching in `match.ts`).
 
+### When wording differs (semantic term credit)
+
+Literal and synonym match run first. If a must-have, nice-to-have, domain, or education term still has weight 0, v9 consults per-term cosine similarity against the candidate’s skills + tech text (`computeSemanticTermScores` / batch variant in `embeddings.ts`).
+
+Similarity is mapped to a field-like weight (`semanticFieldWeight` in `rank-fields.ts`):
+
+| Cosine similarity | Credit | Meaning |
+|---|---|---|
+| ≥ 0.70 | 1.00 (skills-list strength) | Near-synonym |
+| ≥ 0.48 | ~0.81 (project-strength × 0.95) | Close alias (e.g. AWS ↔ Amazon Web Services) |
+| ≥ 0.36 | ~0.60 (experience-strength × 0.85) | Related / alternate wording |
+| ≥ 0.28 | ~0.30 | Weak related signal |
+| below 0.28 | 0 | Ignored |
+
+Semantic hits never outrank a listed skill of the same term. Reasons call them out separately (`Must-have (close): …`, `Domain: close to …`) so recruiters can see when credit came from vectors rather than an exact string.
+
+**Whole-profile backstop.** If must-haves still have zero hits but job↔candidate embedding similarity is ≥ 0.48, skill match gets a capped partial score (`mustScore` up to ~0.55 × scaled similarity) and a `Skills: close profile match` reason. This keeps someone who clearly does the same work from scoring like a cold miss when every JD token is phrased differently.
+
+Unrelated clouds stay out: e.g. GCP-only profiles do not earn AWS credit under these thresholds.
+
 ---
 
 ## 2. Proof of work (0.22)
@@ -251,9 +273,9 @@ It averages the pieces the job actually specified:
 
 **Role.** Headline + job titles vs the JD digest and responsibilities (filler words like “strong”, “experience”, “team” are ignored). Hits score at least 0.55; no hits score 0.35. If there is no digest/responsibilities but they have experience, the role piece is a neutral 0.5.
 
-**Domain.** If the job lists domains (fintech, healthcare, B2B SaaS): 1.0 on a hit, 0.35 otherwise.
+**Domain.** If the job lists domains (fintech, healthcare, B2B SaaS): 1.0 on a literal hit. If none hit but whole-profile embedding similarity is ≥ 0.42, fit uses a scaled “close domain” score (~0.55–0.95) and reasons show `Domain: close to …`. Otherwise 0.35.
 
-**Education.** If the job asks for education (CA, B.Des, BSc Nursing): 1.0 on a hit in education or certification names, 0.2 if missing. If the JD is silent, education is ignored.
+**Education.** If the job asks for education (CA, B.Des, BSc Nursing): 1.0 on a hit in education or certification names (literal, synonym, or semantic term credit), 0.2 if missing. If the JD is silent, education is ignored.
 
 If none of those apply, fit is 0.5 so we do not invent a penalty.
 
@@ -292,11 +314,43 @@ card = min(100, livefolio + round(referenceSignal × 12))
 
 With the toggle off, `card = livefolio`.
 
+---
+
+## Embeddings (hybrid recall + skill aliases)
+
+Code: `features/search/lib/embeddings.ts`, `features/search/server/vector-store.ts`.
+
+Applicant re-index (`refreshStaleSearchIndex`), talent search, and agent shortlist all:
+
+1. Embed the job (title + description + search profile) and store it in pgvector.
+2. Embed each candidate’s PII-free text (headline, summary, skills, experience/project blurbs — **no email, phone, or personal name**).
+3. Pass whole-profile similarity into ranking as `semanticSimilarity`.
+4. Embed must-haves / nice-to-haves / domains / education once, compare each to the candidate’s skills text, and pass `semanticTermScores` into `matchedTerms`.
+
+Talent / agent recall can also pull nearest neighbors by vector distance, then re-rank with the same five-part scorer (keyword filters still apply). Ranking never depends on vectors alone.
+
+### Models and privacy
+
+| Environment | Default model | Zero Data Retention |
+|---|---|---|
+| Development / test | `nvidia/nemotron-3.5-embed-1b:free` via OpenRouter | off unless forced |
+| Production | `openai/text-embedding-3-small` via OpenRouter | **on** (`zdr: true`) |
+
+Override with `OPENROUTER_EMBEDDING_MODEL` and `OPENROUTER_EMBEDDING_ZDR`. If `OPENROUTER_API_KEY` is missing or the provider errors, embeddings return null and ranking falls back to literal + synonym match — pools still score, just without alias credit.
+
+Content is hashed with the model id (`embeddingContentHash`) so a model switch invalidates stale vectors and triggers re-embed on the next refresh.
+
+---
+
 | Code | Role |
 |---|---|
-| `features/search/lib/rank.ts` | Mixes the five parts, then adds references when they were passed in |
+| `features/search/lib/rank.ts` | Mixes the five parts (`field-weighted-v9`), then adds references when they were passed in |
 | `features/search/lib/references.ts` | Reference text, relationship weights, and the 12-point add |
-| `features/search/lib/rank-fields.ts` | Where a skill was found |
-| `features/search/lib/rank-signals.ts` | Proof, platform, fit, freshness |
+| `features/search/lib/rank-fields.ts` | Where a skill was found; semantic field weights |
+| `features/search/lib/rank-signals.ts` | Proof, platform, fit (incl. close-domain), freshness |
+| `features/search/lib/embeddings.ts` | Embedding text builders, term scores, OpenRouter client |
+| `features/search/server/vector-store.ts` | pgvector read/write and nearest-neighbor recall |
 | `features/search/lib/match.ts` | Word-boundary matching |
+| `features/search/lib/skill-families.ts` | Synonym expansion |
 | `features/search/lib/proof.ts` | Proof chips |
+| `features/applications/server/search-index.ts` | Stale re-index with semantic extras |

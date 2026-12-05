@@ -184,6 +184,11 @@ model Portfolio {
   /// Project IDs selected for Microlink live previews (compact; resolve liveUrl at render time).
   livePreviewProjectIds String[] @default([])
 
+  /// Semantic embedding vector (pgvector) for hybrid talent/shortlist search.
+  embedding      Unsupported("vector")?
+  embeddingModel String?
+  embeddingHash  String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -443,6 +448,15 @@ model Organization {
   brandColor  String?
   websiteUrl  String?
   location    String?
+  /// Public company contact email (shown in company profile / required before publish).
+  email       String?
+  phone       String?
+  address     String?  @db.Text
+  industry    String?
+  productsServices String? @db.Text
+  additionalInfo   String? @db.Text
+  /// [{ platform: string, url: string }]
+  socialLinks Json     @default("[]")
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -611,6 +625,11 @@ model Job {
 
   /// AI-extracted ranking profile from the job description. Null until first extract.
   searchProfile Json?
+
+  /// Semantic embedding vector (pgvector) for hybrid matching.
+  embedding      Unsupported("vector")?
+  embeddingModel String?
+  embeddingHash  String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

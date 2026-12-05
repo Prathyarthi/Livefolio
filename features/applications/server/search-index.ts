@@ -6,6 +6,15 @@ import {
   searchIndexKey,
 } from "@/features/applications/lib/search-index";
 import type { JobSearchProfile } from "@/features/jobs/lib/search-profile";
+import {
+  buildCandidateSkillsText,
+  buildJobEmbeddingText,
+  computeSemanticTermScoresBatch,
+} from "@/features/search/lib/embeddings";
+import {
+  ensureApplicationSimilarities,
+  ensureJobEmbedding,
+} from "@/features/search/server/vector-store";
 
 const BATCH_SIZE = 100;
 
@@ -22,12 +31,15 @@ function staleWhere(jobId: string, key: string) {
  * are still pending; callers keep calling until it reaches zero.
  */
 export async function refreshStaleSearchIndex(
-  job: { id: string; requirements: JobRequirementInput[] },
+  job: { id: string; title?: string; description?: string; requirements: JobRequirementInput[] },
   profile: JobSearchProfile | null,
   limit: number,
 ): Promise<{ key: string; pending: number }> {
   const key = searchIndexKey(profile, job.requirements);
   let processed = 0;
+
+  let jobVector: number[] | null = null;
+  let jobVectorLoaded = false;
 
   while (processed < limit) {
     const rows = await prisma.application.findMany({
@@ -44,6 +56,55 @@ export async function refreshStaleSearchIndex(
       take: Math.min(BATCH_SIZE, limit - processed),
     });
     if (rows.length === 0) break;
+
+    if (!jobVectorLoaded) {
+      jobVectorLoaded = true;
+      const jobMeta =
+        job.title != null
+          ? { title: job.title, description: job.description ?? null }
+          : await prisma.job.findUnique({
+              where: { id: job.id },
+              select: { title: true, description: true },
+            });
+      if (jobMeta) {
+        const jobText = buildJobEmbeddingText({
+          title: jobMeta.title,
+          description: jobMeta.description,
+          searchProfile: profile,
+        });
+        jobVector = await ensureJobEmbedding(job.id, jobText);
+      }
+    }
+
+    const snapshotRows = rows
+      .filter((r) => Boolean(r.snapshot?.data))
+      .map((r) => ({
+        id: r.id,
+        snapshot: r.snapshot!.data as ApplicationSnapshotData,
+      }));
+
+    const similarities = jobVector
+      ? await ensureApplicationSimilarities(job.id, jobVector, snapshotRows)
+      : new Map<string, number>();
+
+    const skillTerms = profile
+      ? [
+          ...profile.mustHaves,
+          ...profile.niceToHaves,
+          ...profile.domains,
+          ...(profile.education ? [profile.education] : []),
+        ]
+      : [];
+    const termScores =
+      skillTerms.length > 0
+        ? await computeSemanticTermScoresBatch(
+            skillTerms,
+            snapshotRows.map((r) => ({
+              id: r.id,
+              skillsText: buildCandidateSkillsText(r.snapshot),
+            })),
+          )
+        : new Map<string, Record<string, number>>();
 
     const portfolioIds = [
       ...new Set(rows.map((row) => row.portfolioId).filter((id): id is string => Boolean(id))),
@@ -72,6 +133,8 @@ export async function refreshStaleSearchIndex(
             ? (updatedAtByPortfolio.get(row.portfolioId) ?? null)
             : null,
           submittedAt: row.submittedAt,
+          semanticSimilarity: similarities.get(row.id) ?? null,
+          semanticTermScores: termScores?.get(row.id) ?? null,
         },
       ),
     }));

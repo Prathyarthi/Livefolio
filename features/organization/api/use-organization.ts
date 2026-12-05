@@ -68,9 +68,21 @@ export type OrganizationMembership = {
   organization: OrganizationSummary;
 };
 
+export type OrganizationSocialLink = {
+  platform: string;
+  url: string;
+};
+
 export type OrganizationDetail = OrganizationSummary & {
   websiteUrl: string | null;
   location: string | null;
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+  industry: string | null;
+  productsServices: string | null;
+  additionalInfo: string | null;
+  socialLinks: OrganizationSocialLink[] | unknown;
   role: string;
   permissions: {
     manageOrganization: boolean;
