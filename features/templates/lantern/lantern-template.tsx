@@ -444,13 +444,13 @@ export function LanternTemplate({ data }: { data: PortfolioData }) {
       style={accentRootStyle(primaryColor)}
     >
       <div className="relative mx-auto min-w-0 max-w-6xl overflow-x-clip px-4 pb-24 pt-5 sm:px-6 md:pb-32 md:pt-8">
-        {/* {navbarEnabled && (
+        {navbarEnabled && (
           <TemplateNavbar
             items={sections}
             className="static mb-6 rounded-xl border border-[#303033] bg-[#100f0d]/90 px-2 py-1.5 backdrop-blur-md"
             linkClassName="rounded-lg px-3 py-2 text-sm text-[#a1a1aa] transition-colors hover:text-white"
           />
-        )} */}
+        )}
 
         {/* Cover + identity — matches the reference homepage composition */}
         <header className="relative mb-12">

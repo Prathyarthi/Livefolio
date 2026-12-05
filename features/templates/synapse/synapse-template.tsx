@@ -364,7 +364,7 @@ export function SynapseTemplate({ data: initialData }: AppProps) {
       <section
         key="projects"
         id="work"
-        className={cn(SECTION_Y, "bg-gray-50/50 scroll-mt-24")}
+        className={cn(SECTION_Y, "scroll-mt-24")}
       >
         <div className={SHELL}>
           <SectionHeading>
