@@ -29,7 +29,7 @@ import {
   getSectionLabels,
 } from "../shared";
 import { CollapsibleList } from "../collapsible-list";
-import { formatDateRange, groupSkillsByCategory } from "../utils";
+import { formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
 import { TemplateProjectPreview } from "@/components/template-project-preview";
 import { getTemplateSectionLayout } from "../section-layouts";
 import { LinkedInSection } from "@/features/templates/components/linkedin-section";
@@ -65,7 +65,7 @@ const moreBtn =
 export function MinimalTemplate({ data }: { data: PortfolioData }) {
   const {
     portfolio,
-    experiences,
+    experiences: experiencesRaw,
     educations,
     skills,
     projects,
@@ -76,6 +76,7 @@ export function MinimalTemplate({ data }: { data: PortfolioData }) {
     customSections,
     livePreviewProjectIds,
   } = data;
+  const experiences = sortExperiencesNewestFirst(experiencesRaw);
   const primaryColor = resolveAccentColor("minimal", portfolio.customization);
   const labels = getSectionLabels(portfolio.customization);
   const groupedSkills = groupSkillsByCategory(skills);

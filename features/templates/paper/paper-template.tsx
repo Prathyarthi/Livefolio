@@ -36,7 +36,7 @@ import {
   hasNonHeroSocialProfiles,
 } from "../shared";
 import type { PortfolioData } from "../types";
-import { formatDateRange, groupSkillsByCategory } from "../utils";
+import { formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
 
 /**
  * Paper — letterpress sheet
@@ -63,7 +63,7 @@ const moreBtn =
 export function PaperTemplate({ data }: { data: PortfolioData }) {
   const {
     portfolio,
-    experiences,
+    experiences: experiencesRaw,
     educations,
     skills,
     projects,
@@ -74,6 +74,7 @@ export function PaperTemplate({ data }: { data: PortfolioData }) {
     customSections,
     livePreviewProjectIds,
   } = data;
+  const experiences = sortExperiencesNewestFirst(experiencesRaw);
   const primaryColor = resolveAccentColor("paper", portfolio.customization);
   const labels = getSectionLabels(portfolio.customization);
   const groupedSkills = groupSkillsByCategory(skills);

@@ -23,6 +23,7 @@ import {
   formatDateRange,
   getPlatformIcon,
   groupSkillsByCategory,
+  sortExperiencesNewestFirst,
 } from "@/features/templates/utils";
 import { cn } from "@/lib/utils";
 import { stripRichTextToPlain } from "@/lib/rich-text";
@@ -69,7 +70,7 @@ const moreButtonClass =
 export default function DeveloperTemplate({ data }: { data: PortfolioData }) {
   const {
     portfolio,
-    experiences,
+    experiences: experiencesRaw,
     educations,
     skills,
     projects,
@@ -80,6 +81,7 @@ export default function DeveloperTemplate({ data }: { data: PortfolioData }) {
     customSections,
     livePreviewProjectIds,
   } = data;
+  const experiences = sortExperiencesNewestFirst(experiencesRaw);
 
   // Terminal headings are shell commands; a renamed section shows as a comment.
   const customTitle = (key: SectionKey) => {

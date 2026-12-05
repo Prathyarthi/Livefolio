@@ -33,7 +33,7 @@ import {
   getSectionLabels,
 } from "../shared";
 import { CollapsibleList } from "../collapsible-list";
-import { formatDateRange, groupSkillsByCategory } from "../utils";
+import { formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
 import { getTemplateSectionLayout } from "../section-layouts";
 import {
   renderSections,
@@ -62,7 +62,7 @@ const moreButton =
 export function SpotlightTemplate({ data }: { data: PortfolioData }) {
   const {
     portfolio,
-    experiences,
+    experiences: experiencesRaw,
     educations,
     skills,
     projects,
@@ -73,6 +73,7 @@ export function SpotlightTemplate({ data }: { data: PortfolioData }) {
     customSections,
     livePreviewProjectIds,
   } = data;
+  const experiences = sortExperiencesNewestFirst(experiencesRaw);
   const primaryColor = resolveAccentColor("spotlight", portfolio.customization);
   const labels = getSectionLabels(portfolio.customization);
   const [menuOpen, setMenuOpen] = useState(false);

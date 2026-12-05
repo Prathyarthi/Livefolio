@@ -29,7 +29,7 @@ import {
 import { CollapsibleList } from "@/features/templates/collapsible-list";
 import type { PortfolioData } from "@/features/templates/types";
 import { resolveAccentColor, accentRootStyle } from "@/features/templates/template-accent-palettes";
-import { formatDate, formatDateRange, groupSkillsByCategory } from "@/features/templates/utils";
+import { formatDate, formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "@/features/templates/utils";
 import { Trophy } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { TemplateProjectPreview } from "@/components/template-project-preview";
@@ -71,7 +71,7 @@ const moreBtn =
 export default function CreativeTemplate({ data }: { data: PortfolioData }) {
   const {
     portfolio,
-    experiences,
+    experiences: experiencesRaw,
     educations,
     skills,
     projects,
@@ -82,6 +82,7 @@ export default function CreativeTemplate({ data }: { data: PortfolioData }) {
     customSections,
     livePreviewProjectIds,
   } = data;
+  const experiences = sortExperiencesNewestFirst(experiencesRaw);
   const primaryColor = resolveAccentColor("creative", portfolio.customization);
   const labels = getSectionLabels(portfolio.customization);
   const skillsByCategory = groupSkillsByCategory(skills);

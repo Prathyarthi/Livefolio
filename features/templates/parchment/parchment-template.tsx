@@ -32,7 +32,7 @@ import {
   getSectionLabels,
 } from "../shared";
 import { TemplateProjectPreview } from "@/components/template-project-preview";
-import { formatDateRange, groupSkillsByCategory } from "../utils";
+import { formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
 import { GitHubContributionHeatmap, parseContributionCalendar } from "../github-contribution-heatmap";
 import { LinkedInSection } from "@/features/templates/components/linkedin-section";
 
@@ -64,7 +64,7 @@ const moreBtn =
 export function ParchmentTemplate({ data }: { data: PortfolioData }) {
   const {
     portfolio,
-    experiences,
+    experiences: experiencesRaw,
     educations,
     skills,
     projects,
@@ -75,6 +75,7 @@ export function ParchmentTemplate({ data }: { data: PortfolioData }) {
     customSections,
     livePreviewProjectIds,
   } = data;
+  const experiences = sortExperiencesNewestFirst(experiencesRaw);
   const primaryColor = resolveAccentColor("parchment", portfolio.customization);
   const labels = getSectionLabels(portfolio.customization);
   const { hasProfiles, navbarEnabled, sections } = buildTemplateSections(data);
