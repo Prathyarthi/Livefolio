@@ -4,10 +4,13 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
+import BoldExtension from "@tiptap/extension-bold";
+import ItalicExtension from "@tiptap/extension-italic";
 import Underline from "@tiptap/extension-underline";
 import Link from "@tiptap/extension-link";
 import Placeholder from "@tiptap/extension-placeholder";
 import { Markdown } from "tiptap-markdown";
+import { repairLegacyEmphasis } from "@/lib/rich-text";
 import {
   Bold,
   Italic,
@@ -24,6 +27,41 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Input } from "@/components/ui/input";
+
+/**
+ * Bold+italic as `***…***` trips tiptap-markdown's delimiter trimmer, which
+ * drops the opening markers (`Co-founder***`). Serialize italic with `_` and
+ * skip whitespace expulsion so nested marks stay `**_…_**` / `_**…**_`.
+ */
+const MarkdownBold = BoldExtension.extend({
+  addStorage() {
+    return {
+      markdown: {
+        serialize: {
+          open: "**",
+          close: "**",
+          mixable: true,
+          expelEnclosingWhitespace: false,
+        },
+      },
+    };
+  },
+});
+
+const MarkdownItalic = ItalicExtension.extend({
+  addStorage() {
+    return {
+      markdown: {
+        serialize: {
+          open: "_",
+          close: "_",
+          mixable: true,
+          expelEnclosingWhitespace: false,
+        },
+      },
+    };
+  },
+});
 
 function getMarkdown(editor: Editor): string {
   const storage = editor.storage as {
@@ -361,11 +399,15 @@ export function RichTextEditor({
         codeBlock: false,
         blockquote: false,
         horizontalRule: false,
+        bold: false,
+        italic: false,
         bulletList: singleLine ? false : undefined,
         orderedList: singleLine ? false : undefined,
         listItem: singleLine ? false : undefined,
         hardBreak: singleLine ? false : undefined,
       }),
+      MarkdownBold,
+      MarkdownItalic,
       Underline,
       Link.configure({
         openOnClick: false,
@@ -386,7 +428,7 @@ export function RichTextEditor({
 
   const editor = useEditor({
     extensions,
-    content: value || "",
+    content: repairLegacyEmphasis(value || ""),
     editable: !disabled,
     immediatelyRender: false,
     editorProps: {
@@ -425,7 +467,7 @@ export function RichTextEditor({
     if (!editor) return;
     const current = getMarkdown(editor);
     if ((value || "") === current) return;
-    editor.commands.setContent(value || "", { emitUpdate: false });
+    editor.commands.setContent(repairLegacyEmphasis(value || ""), { emitUpdate: false });
   }, [editor, value]);
 
   useEffect(() => {

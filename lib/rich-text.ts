@@ -78,13 +78,38 @@ export function sanitizeRichHtml(html: string): string {
   return withNewTabLinks(sanitizeHtml(html, SANITIZE_OPTIONS));
 }
 
+/** Fenced blocks and inline code are left untouched. */
+const CODE_SEGMENT = /(```[\s\S]*?```|`[^`\n]*`)/g;
+
+/**
+ * The old markdown serializer dropped the opening `**` / `***` on a leading
+ * word, leaving `Hello**` instead of `**Hello**`. Put the opener back so
+ * already-saved text renders. Balanced markers and code are left alone.
+ */
+function repairDroppedOpeningEmphasis(text: string): string {
+  return text.replace(
+    /(^|[\s([{"'])([^\s*_([{]+)(\*{2,3})(?!\*|\w)/g,
+    (_full, lead: string, word: string, stars: string) =>
+      `${lead}${stars}${word}${stars}`,
+  );
+}
+
+export function repairLegacyEmphasis(text: string): string {
+  const parts = text.split(CODE_SEGMENT);
+  return parts
+    .map((part, index) =>
+      index % 2 === 1 ? part : repairDroppedOpeningEmphasis(part),
+    )
+    .join("");
+}
+
 /**
  * Convert a single inline/block fragment (paragraph, list item, heading label)
  * that may contain Markdown + limited HTML into sanitized HTML.
  */
 export function inlineRichTextToSafeHtml(text: string): string {
   // Stranded markdown hard-break markers (`\` at EOL) render as visible slashes.
-  const cleaned = text.replace(/\\+\s*$/gm, "").trimEnd();
+  const cleaned = repairLegacyEmphasis(text.replace(/\\+\s*$/gm, "").trimEnd());
   if (!cleaned.trim()) return "";
   const rendered = md.renderInline(cleaned);
   return sanitizeRichHtml(rendered);
@@ -93,6 +118,6 @@ export function inlineRichTextToSafeHtml(text: string): string {
 /** Full markdown document → sanitized HTML (editor round-trips / tests). */
 export function markdownToSafeHtml(markdown: string): string {
   if (!markdown.trim()) return "";
-  const cleaned = markdown.replace(/\\+\s*$/gm, "");
+  const cleaned = repairLegacyEmphasis(markdown.replace(/\\+\s*$/gm, ""));
   return sanitizeRichHtml(md.render(cleaned));
 }

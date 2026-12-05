@@ -20,12 +20,11 @@ export function Hero() {
           <h1 className="studio-hero-title mt-4 text-text-primary">
             <span className="block">Your resume becomes</span>
             <span className="block">
-              a{" "}
-              <span className="studio-hero-highlight">living portfolio.</span>
+              a <span className="studio-hero-highlight">living portfolio.</span>
             </span>
           </h1>
 
-          <p className="mx-auto mt-5 max-w-[34rem] text-body text-text-secondary sm:text-body-lg">
+          <p className="studio-lead mx-auto mt-5 max-w-[36rem] text-text-secondary">
             {siteConfig.taglinePrefix}
             <IntegrationCycle />
           </p>
@@ -36,10 +35,10 @@ export function Hero() {
             studio
             className="studio-cta mt-7 flex flex-col items-stretch justify-center gap-2.5 sm:flex-row sm:items-center sm:flex-wrap"
           />
-
-          <HeroPlatformStrip />
         </div>
       </div>
+
+      <HeroPlatformStrip />
     </section>
   );
 }
