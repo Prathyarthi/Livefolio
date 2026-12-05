@@ -165,7 +165,7 @@ export function BentoTemplate({ data }: { data: PortfolioData }) {
           </header>
 
           {portfolio.summary && !resolved.isHidden("about") && (
-            <section id="about" className={cn(tileDark, "col-span-1 scroll-mt-24 @md:col-span-3 @lg:col-span-2")}>
+            <section id="about" className={cn(tileDark, "col-span-full scroll-mt-24")}>
               <TileTitle dark>{labels.about}</TileTitle>
               <DescriptionBlock
                 text={portfolio.summary}
@@ -243,7 +243,7 @@ export function BentoTemplate({ data }: { data: PortfolioData }) {
                           sourceUrl={project.sourceUrl}
                           label={stripRichTextToPlain(project.title)}
                           projectId={project.id}
-                          liveClassName="rounded-lg bg-[#12141a] px-3 py-1.5 text-xs font-medium text-white hover:bg-black"
+                          liveClassName="rounded-lg bg-[#12141a] px-3 py-1.5 text-xs font-medium text-white hover:bg-black hover:text-white"
                           sourceClassName="rounded-lg border border-[#12141a]/12 bg-white px-3 py-1.5 text-xs font-medium text-[#667083] hover:text-[#12141a]"
                         />
                       </div>
@@ -340,12 +340,12 @@ export function BentoTemplate({ data }: { data: PortfolioData }) {
                   <article key={edu.id} className="border-t border-[#12141a]/10 pt-4 first:border-t-0 first:pt-0">
                     <h3 className="font-[family-name:var(--font-bento-display)] font-semibold">
                       <RichText text={edu.degree} />
-                      {edu.field && (
-                        <span className="font-normal text-[#667083]">
+                      {edu.field ? (
+                        <>
                           {" "}
                           in <RichText text={edu.field} />
-                        </span>
-                      )}
+                        </>
+                      ) : null}
                     </h3>
                     <p className="mt-1 text-sm text-[#667083]">
                       <RichText text={edu.institution} />
@@ -412,15 +412,19 @@ export function BentoTemplate({ data }: { data: PortfolioData }) {
           )}
 
           {contributionCalendar && !resolved.isHidden("github") && (
-            <section className={cn(tileDark, "col-span-1 @md:col-span-3 @lg:col-span-4")}>
+            <section className={cn(tileDark, "col-span-1 min-w-0 @md:col-span-3 @lg:col-span-4")}>
               <TileTitle dark>{labels.github}</TileTitle>
-              <div className="overflow-x-auto pb-2">
+              <div className="min-w-0">
                 <GitHubContributionHeatmap
                   calendar={contributionCalendar}
                   profileUrl={githubProfile?.url}
                   username={githubProfile?.username}
                   variant="minimal"
-                  label={labels.github}
+                  stretch
+                  label={null}
+                  className="mt-0 border-0 pt-0"
+                  frameClassName="w-full"
+                  metaClassName="mb-4 justify-start text-sm text-[#9aa3b2] [&_span]:text-[#eef0f2]"
                 />
               </div>
             </section>

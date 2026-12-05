@@ -257,6 +257,10 @@
   backdrop-filter: blur(16px) saturate(1.15);
 }
 
+.heatmap {
+  --lf-heatmap-empty: color-mix(in srgb, var(--lf-accent) 10%, transparent);
+}
+
 /* ---------- Postcard ---------- */
 
 .postcard {
@@ -380,6 +384,10 @@
     grid-template-columns: 7rem minmax(0, 1fr) auto;
     gap: 1.75rem;
     align-items: start;
+  }
+
+  .educationRow {
+    grid-template-columns: 9.5rem minmax(0, 1fr) auto;
   }
 }
 

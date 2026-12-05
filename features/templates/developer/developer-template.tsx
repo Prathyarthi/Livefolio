@@ -28,12 +28,14 @@ import { cn } from "@/lib/utils";
 import { stripRichTextToPlain } from "@/lib/rich-text";
 import { Trophy } from "lucide-react";
 import {
+  ArticleSourceLabel,
   RichText,
   buildTemplateSections,
   ContactChips,
   CustomSectionItems,
   DescriptionBlock,
   HeroProfileButtons,
+  ProfileLinksSection,
   ProjectActions,
   SocialPills,
   TechChip,
@@ -71,6 +73,7 @@ export default function DeveloperTemplate({ data }: { data: PortfolioData }) {
     educations,
     skills,
     projects,
+    articles,
     socialProfiles,
     certifications,
     achievements,
@@ -185,13 +188,17 @@ export default function DeveloperTemplate({ data }: { data: PortfolioData }) {
           )}
         </div>
         {contributionCalendar ? (
-          <GitHubContributionHeatmap
-            calendar={contributionCalendar}
-            profileUrl={githubProfile?.url}
-            username={githubProfile?.username}
-            variant="developer"
-            label="guest@portfolio:~$ gh activity --year"
-          />
+          <div className="min-w-0 overflow-x-auto">
+            <GitHubContributionHeatmap
+              calendar={contributionCalendar}
+              profileUrl={githubProfile?.url}
+              username={githubProfile?.username}
+              variant="developer"
+              stretch
+              className="mt-8 border-0 pt-0"
+              label="guest@portfolio:~$ gh activity --year"
+            />
+          </div>
         ) : null}
       </SectionFrame>
     ) : null,
@@ -336,8 +343,8 @@ export default function DeveloperTemplate({ data }: { data: PortfolioData }) {
                     sourceUrl={project.sourceUrl}
                     label={stripRichTextToPlain(project.title)}
                     projectId={project.id}
-                    liveClassName="rounded-none bg-[var(--lf-accent)] px-3 py-1.5 font-[family-name:var(--font-developer-mono)] text-xs text-[#0b0d0c] hover:bg-[var(--lf-accent)]/85"
-                    sourceClassName="rounded-none border border-[#d7e0c8]/16 bg-transparent px-3 py-1.5 font-[family-name:var(--font-developer-mono)] text-xs text-[#d7e0c8] hover:bg-[#d7e0c8]/5"
+                    liveClassName="rounded-none bg-[var(--lf-accent)] px-3 py-1.5 font-[family-name:var(--font-developer-mono)] text-xs text-[#0b0d0c] hover:bg-[var(--lf-accent)]/85 hover:text-[#0b0d0c]"
+                    sourceClassName="rounded-none border border-[#d7e0c8]/16 bg-transparent px-3 py-1.5 font-[family-name:var(--font-developer-mono)] text-xs text-[#d7e0c8] hover:bg-[#d7e0c8]/8 hover:text-[#d7e0c8]"
                   />
                 </div>
               </div>
@@ -350,29 +357,14 @@ export default function DeveloperTemplate({ data }: { data: PortfolioData }) {
     profiles: hasProfiles ? (
       <SectionFrame key="profiles" id="profiles" command="cat profiles.json" title={customTitle("profiles")}>
         <div className={cn("rounded-sm border p-5", shellPanel)}>
-          <p className={cn("text-sm", mono, shellText)}>connect</p>
-          <p className={cn("mt-2 max-w-[36rem] text-sm leading-6", bodyCopy)}>
-            Open the profiles below to verify identity, code, and contact details.
-          </p>
-          <div className="mt-5 flex flex-col gap-4">
-            <ContactChips portfolio={portfolio} chipClassName={chipClass} />
-            {extraSocials.length > 0 ? (
-              <div className="flex flex-wrap gap-2">
-                {extraSocials.map((profile) => (
-                  <a
-                    key={`${profile.platform}-${profile.url}`}
-                    href={profile.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={cn(chipClass, "transition-colors hover:border-[var(--lf-accent)]/35 hover:text-[#d7e0c8]")}
-                  >
-                    {getPlatformIcon(profile.platform)}
-                    {profile.username ? <span className={shellFaint}> / {profile.username}</span> : null}
-                  </a>
-                ))}
-              </div>
-            ) : null}
-          </div>
+          <ProfileLinksSection
+            portfolio={portfolio}
+            profiles={socialProfiles}
+            chipClassName={chipClass}
+            pillClassName={cn(chipClass, "transition-colors hover:border-[var(--lf-accent)]/35 hover:text-[#d7e0c8]")}
+            titleClassName={cn(mono, shellText)}
+            textClassName={bodyCopy}
+          />
         </div>
       </SectionFrame>
     ) : null,
@@ -392,10 +384,10 @@ export default function DeveloperTemplate({ data }: { data: PortfolioData }) {
                 <h3 className={cn("text-base font-semibold", shellText)}>
                   <RichText text={edu.degree} />
                   {edu.field ? (
-                    <span className={shellMuted}>
+                    <>
                       {" "}
                       in <RichText text={edu.field} />
-                    </span>
+                    </>
                   ) : null}
                 </h3>
                 <p className={cn("mt-1 text-sm", bodyCopy)}>
@@ -431,6 +423,56 @@ export default function DeveloperTemplate({ data }: { data: PortfolioData }) {
               <p className={cn("mt-1 text-xs", mono, shellFaint)}>
                 {cert.issuer}
                 {cert.issueDate ? ` | ${formatDateRange(cert.issueDate, null).split(" - ")[0]}` : null}
+              </p>
+            </article>
+          ))}
+        </CollapsibleList>
+      </SectionFrame>
+    ) : null,
+
+    articles: articles.length > 0 ? (
+      <SectionFrame key="articles" id="writing" command="ls ~/writing" title={customTitle("articles")}>
+        <CollapsibleList
+          initial={4}
+          wrapperClassName="flex flex-col"
+          buttonClassName={moreButtonClass}
+        >
+          {articles.map((article) => (
+            <article
+              key={article.id}
+              className={cn("border-t py-4 first:border-t-0 first:pt-0", shellLine)}
+            >
+              <ArticleSourceLabel
+                source={article.source}
+                className={cn("mb-1 text-xs", mono, shellFaint)}
+              />
+              <h3 className={cn("text-sm font-semibold", shellText)}>
+                <a
+                  href={article.url}
+                  data-lf-track="article"
+                  data-lf-label={stripRichTextToPlain(article.title)}
+                  data-lf-id={article.id}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline-offset-4 hover:underline"
+                >
+                  <RichText text={article.title} />
+                </a>
+              </h3>
+              {article.description ? (
+                <p className={cn("mt-2 text-sm leading-6", bodyCopy)}>
+                  <RichText text={article.description} />
+                </p>
+              ) : null}
+              <p className={cn("mt-2 text-xs", mono, shellFaint)}>
+                {article.publishedAt
+                  ? new Date(article.publishedAt).toLocaleDateString("en-US", {
+                      month: "short",
+                      year: "numeric",
+                    })
+                  : null}
+                {article.publishedAt && article.readTime != null ? " | " : null}
+                {article.readTime != null ? `${article.readTime} min` : null}
               </p>
             </article>
           ))}
@@ -501,31 +543,8 @@ export default function DeveloperTemplate({ data }: { data: PortfolioData }) {
               <aside className="min-w-0">
                 <div className={cn("rounded-sm border p-4", "border-[#d7e0c8]/10 bg-[#080a08]/45")}>
                   <p className={cn("text-xs", mono, shellFaint)}>identity</p>
-                  <div className="mt-3 flex flex-col gap-2 text-sm">
-                    {portfolio.location ? (
-                      <p className={bodyCopy}>
-                        <span className={cn(mono, shellFaint)}>loc:</span> {portfolio.location}
-                      </p>
-                    ) : null}
-                    {portfolio.contactEmail ? (
-                      <a
-                        href={`mailto:${portfolio.contactEmail}`}
-                        className={cn(bodyCopy, "underline-offset-4 hover:text-[#d7e0c8] hover:underline")}
-                      >
-                        <span className={cn(mono, shellFaint)}>mail:</span> {portfolio.contactEmail}
-                      </a>
-                    ) : null}
-                    {portfolio.websiteUrl ? (
-                      <a
-                        href={portfolio.websiteUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={cn(bodyCopy, "underline-offset-4 hover:text-[#d7e0c8] hover:underline")}
-                      >
-                        <span className={cn(mono, shellFaint)}>web:</span>{" "}
-                        {portfolio.websiteUrl.replace(/^https?:\/\//, "")}
-                      </a>
-                    ) : null}
+                  <div className="mt-3">
+                    <ContactChips portfolio={portfolio} chipClassName={chipClass} />
                   </div>
                   <div className="mt-5 flex flex-col gap-3">
                     <HeroProfileButtons
