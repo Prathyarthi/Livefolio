@@ -28,7 +28,7 @@ import {
 } from "../shared";
 import { PastelNavbar } from "./pastel-navbar";
 import { CollapsibleList } from "../collapsible-list";
-import { formatDateRange, groupSkillsByCategory } from "../utils";
+import { formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
 import { TemplateProjectPreview } from "@/components/template-project-preview";
 import { getTemplateSectionLayout } from "../section-layouts";
 import {
@@ -68,7 +68,7 @@ const moreBtn =
 export function PastelTemplate({ data }: { data: PortfolioData }) {
   const {
     portfolio,
-    experiences,
+    experiences: experiencesRaw,
     educations,
     skills,
     projects,
@@ -79,6 +79,7 @@ export function PastelTemplate({ data }: { data: PortfolioData }) {
     customSections,
     livePreviewProjectIds,
   } = data;
+  const experiences = sortExperiencesNewestFirst(experiencesRaw);
   const primaryColor = resolveAccentColor("pastel", portfolio.customization);
   const labels = getSectionLabels(portfolio.customization);
   const groupedSkills = groupSkillsByCategory(skills);

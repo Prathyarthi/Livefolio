@@ -30,7 +30,7 @@ import { ArticleSourceLabel, RichText,
   TemplateNavbar,
 } from "../shared";
 import { CollapsibleList } from "../collapsible-list";
-import { formatDateRange, groupSkillsByCategory } from "../utils";
+import { formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
 import { TemplateProjectPreview } from "@/components/template-project-preview";
 import { getTemplateSectionLayout } from "../section-layouts";
 import {
@@ -44,7 +44,7 @@ import { LinkedInSection } from "@/features/templates/components/linkedin-sectio
 export function GatsbyTemplate({ data }: { data: PortfolioData }) {
   const {
     portfolio,
-    experiences,
+    experiences: experiencesRaw,
     educations,
     skills,
     projects,
@@ -55,6 +55,7 @@ export function GatsbyTemplate({ data }: { data: PortfolioData }) {
     customSections,
     livePreviewProjectIds,
   } = data;
+  const experiences = sortExperiencesNewestFirst(experiencesRaw);
   const primaryColor = resolveAccentColor("gatsby", portfolio.customization);
   const labels = getSectionLabels(portfolio.customization);
   const groupedSkills = groupSkillsByCategory(skills);

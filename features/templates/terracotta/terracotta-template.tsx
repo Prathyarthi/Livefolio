@@ -12,7 +12,7 @@ import { GitHubContributionHeatmap, parseContributionCalendar } from "../github-
 import { CollapsibleList } from "../collapsible-list";
 import { getTemplateSectionLayout } from "../section-layouts";
 import { renderSections, resolveSectionLayout, type ReorderableSectionKey } from "../section-order";
-import { formatDateRange, groupSkillsByCategory } from "../utils";
+import { formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
 import {
   ArticleSourceLabel,
   RichText,
@@ -46,7 +46,7 @@ const moreBtn = "mt-8 self-start rounded-none border-b border-[#27231f]/30 bg-tr
 export function TerracottaTemplate({ data }: { data: PortfolioData }) {
   const {
     portfolio,
-    experiences,
+    experiences: experiencesRaw,
     educations,
     skills,
     projects,
@@ -57,6 +57,7 @@ export function TerracottaTemplate({ data }: { data: PortfolioData }) {
     customSections,
     livePreviewProjectIds,
   } = data;
+  const experiences = sortExperiencesNewestFirst(experiencesRaw);
   const primaryColor = resolveAccentColor("terracotta", portfolio.customization);
   const labels = getSectionLabels(portfolio.customization);
   const groupedSkills = groupSkillsByCategory(skills);
