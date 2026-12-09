@@ -94,12 +94,6 @@ export function ApplicantCompareView({
 
   return (
     <div className="mx-auto w-full max-w-[1200px] space-y-6 p-6 md:p-8">
-      <Button variant="ghost" size="sm" asChild className="-ml-2">
-        <Link href={`/company/${orgSlug}/${workspaceSlug}/jobs/${jobId}/applicants`}>
-          ← Back to applicants
-        </Link>
-      </Button>
-
       <header className="space-y-2">
         <p className="font-mono text-xs uppercase tracking-wider text-text-secondary">Compare</p>
         <h1 className="text-2xl font-semibold tracking-tight text-text-primary md:text-3xl">Evidence comparison</h1>

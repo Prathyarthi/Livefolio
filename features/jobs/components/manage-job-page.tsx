@@ -1,6 +1,9 @@
 "use client";
 
-import { JobStatusBadge, PageSkeleton } from "@/features/organization/components/workspace-ui";
+import {
+  JobStatusBadge,
+  PageSkeleton,
+} from "@/features/organization/components/workspace-ui";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -39,8 +42,8 @@ export default function ManageJobPage() {
     return (
       <div className="p-8">
         <h1 className="text-h3">Job not found</h1>
-        <Button asChild className="mt-4">
-          <Link href={`/company/${orgSlug}/jobs`}>Back to jobs</Link>
+        <Button asChild className="mt-4" variant="outline">
+          <Link href={`/company/${orgSlug}/jobs`}>Jobs</Link>
         </Button>
       </div>
     );

@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { normalizeOptionalStoredUrl } from "@/lib/content-policy";
+import { applyPendingManualGrantsForUser } from "@/lib/complimentary-pro";
 import { sendWelcomeEmailSafe } from "@/lib/email-welcome";
 
 const GENERIC_OAUTH_NAMES = new Set(["GitHub User", "Google User"]);
@@ -63,6 +64,16 @@ export async function upsertOAuthUser(params: {
       },
     });
 
+    // Apply any admin Pro grants that were issued before signup.
+    try {
+      await applyPendingManualGrantsForUser({
+        userId: created.id,
+        email: created.email,
+      });
+    } catch (error) {
+      console.error("[oauth] Failed to apply pending Pro grants", error);
+    }
+
     // Do not block OAuth on email delivery.
     void sendWelcomeEmailSafe({
       id: created.id,
@@ -71,6 +82,17 @@ export async function upsertOAuthUser(params: {
     });
 
     return created;
+  }
+
+  // Also apply any still-pending grants for returning users (e.g. grant
+  // issued after an earlier soft failure, or email case rematch).
+  try {
+    await applyPendingManualGrantsForUser({
+      userId: existing.id,
+      email,
+    });
+  } catch (error) {
+    console.error("[oauth] Failed to apply pending Pro grants", error);
   }
 
   return prisma.user.update({

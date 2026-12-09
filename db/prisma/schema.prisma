@@ -57,8 +57,77 @@ model User {
   notifications           Notification[]
   notificationPreferences NotificationPreference[]
   badges                  UserBadge[]
+  redemptions             Redemption[]
 
   @@map("users")
+}
+
+/// Time-limited Pro redeem code (independent of Razorpay).
+model RedeemCode {
+  id             String    @id @default(uuid())
+  /// Stored uppercase; unique and case-insensitive by convention.
+  code           String    @unique
+  label          String?
+  durationMonths Int
+  maxRedemptions Int?
+  expiresAt      DateTime?
+  active         Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+
+  allowedEmails RedeemCodeAllowedEmail[]
+  redemptions   Redemption[]
+
+  @@map("redeem_codes")
+}
+
+model RedeemCodeAllowedEmail {
+  id     String @id @default(uuid())
+  codeId String
+  /// Lowercased email.
+  email  String
+
+  code RedeemCode @relation(fields: [codeId], references: [id], onDelete: Cascade)
+
+  @@unique([codeId, email])
+  @@index([email])
+  @@map("redeem_code_allowed_emails")
+}
+
+model Redemption {
+  id         String   @id @default(uuid())
+  codeId     String
+  userId     String
+  redeemedAt DateTime @default(now())
+
+  code RedeemCode @relation(fields: [codeId], references: [id], onDelete: Cascade)
+  user User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([codeId, userId])
+  @@index([userId])
+  @@index([redeemedAt])
+  @@map("redemptions")
+}
+
+/// Admin-issued complimentary Pro grant. May be pending until the email signs up.
+model ManualGrant {
+  id             String    @id @default(uuid())
+  /// Lowercased email.
+  email          String
+  /// Months of Pro from application time. Null when `endsAt` is set.
+  durationMonths Int?
+  /// Explicit Pro end date. Null when `durationMonths` is set.
+  endsAt         DateTime?
+  grantedBy      String
+  grantedAt      DateTime  @default(now())
+  appliedAt      DateTime?
+  note           String?
+  /// complimentaryProUntil after this grant was applied (if applied).
+  resultingUntil DateTime?
+
+  @@index([email])
+  @@index([grantedAt])
+  @@index([appliedAt])
+  @@map("manual_grants")
 }
 
 model BillingSubscription {
@@ -183,6 +252,11 @@ model Portfolio {
 
   /// Project IDs selected for Microlink live previews (compact; resolve liveUrl at render time).
   livePreviewProjectIds String[] @default([])
+
+  /// Semantic embedding vector (pgvector) for hybrid talent/shortlist search.
+  embedding      Unsupported("vector")?
+  embeddingModel String?
+  embeddingHash  String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -443,6 +517,15 @@ model Organization {
   brandColor  String?
   websiteUrl  String?
   location    String?
+  /// Public company contact email (shown in company profile / required before publish).
+  email       String?
+  phone       String?
+  address     String?  @db.Text
+  industry    String?
+  productsServices String? @db.Text
+  additionalInfo   String? @db.Text
+  /// [{ platform: string, url: string }]
+  socialLinks Json     @default("[]")
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -611,6 +694,11 @@ model Job {
 
   /// AI-extracted ranking profile from the job description. Null until first extract.
   searchProfile Json?
+
+  /// Semantic embedding vector (pgvector) for hybrid matching.
+  embedding      Unsupported("vector")?
+  embeddingModel String?
+  embeddingHash  String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

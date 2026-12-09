@@ -22,6 +22,7 @@ export const RESERVED_WORKSPACE_SLUGS = new Set([
   "members",
   "new",
   "workspaces",
+  "dashboard",
 ]);
 
 export function sanitizeHiringSlug(value: string): string {

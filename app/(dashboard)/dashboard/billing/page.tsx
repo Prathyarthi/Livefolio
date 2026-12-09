@@ -242,14 +242,20 @@ export default function BillingPage() {
                 <p className="text-sm font-medium text-teal-200">
                   {cancelAtPeriodEnd
                     ? "Pro access remains active until the billing cycle ends"
-                    : "Pro subscription is active"}
+                    : currentPeriodEnd
+                      ? `Pro active through ${currentPeriodEnd}`
+                      : "Pro subscription is active"}
                 </p>
                 <p className="mt-0.5 text-body-sm text-text-secondary">
                   {cancelAtPeriodEnd
                     ? `Future renewals are cancelled. You keep all Pro features${
-                        currentPeriodEnd ? ` through ${currentPeriodEnd}` : " until the current period ends"
+                        currentPeriodEnd
+                          ? ` through ${currentPeriodEnd}`
+                          : " until the current period ends"
                       }.`
-                    : "All templates and features are unlocked."}
+                    : currentPeriodEnd
+                      ? `All templates and features are unlocked. Renews on ${currentPeriodEnd} unless cancelled.`
+                      : "All templates and features are unlocked."}
                 </p>
               </div>
             </div>
@@ -325,12 +331,12 @@ export default function BillingPage() {
               </span>
             </div>
             <div className="flex items-center justify-between py-2">
-              <span className="text-zinc-400">Portfolio visit analytics</span>
+              <span className="text-text-secondary">Portfolio visit analytics</span>
               <span
                 className={
                   billing?.access?.canUseAnalytics
-                    ? "text-teal-400"
-                    : "text-zinc-600"
+                    ? "font-medium text-success"
+                    : "text-text-muted"
                 }
               >
                 {billing?.access?.canUseAnalytics ? "Unlocked" : "Locked"}
@@ -377,6 +383,16 @@ export default function BillingPage() {
               Payments are not configured on this instance.
             </p>
           )}
+
+          <p className="text-center text-body-sm text-text-secondary">
+            Have a Pro code?{" "}
+            <Link
+              href="/redeem"
+              className="font-medium text-brand-primary underline-offset-4 hover:underline"
+            >
+              Redeem it here
+            </Link>
+          </p>
         </CardContent>
       </Card>
 
@@ -387,6 +403,13 @@ export default function BillingPage() {
           className="text-brand-primary underline-offset-4 hover:underline"
         >
           View full pricing
+        </Link>
+        {" · "}
+        <Link
+          href="/redeem"
+          className="text-brand-primary underline-offset-4 hover:underline"
+        >
+          Redeem a code
         </Link>
       </p>
 

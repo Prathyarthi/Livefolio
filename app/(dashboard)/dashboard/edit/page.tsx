@@ -4,7 +4,7 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Eye, Share2, FileText } from "lucide-react";
+import { Eye, Share2, FileText, ArrowLeft } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -88,7 +88,10 @@ function EditPortfolioPageContent() {
           <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <CreatePortfolioPrompt />
             <Button variant="outline" className={PORTFOLIO_ACTION_BUTTON_CLASS} asChild>
-              <Link href="/dashboard">Back to Overview</Link>
+              <Link href="/dashboard">
+                <ArrowLeft className="h-4 w-4" />
+                Back to Overview
+              </Link>
             </Button>
           </CardContent>
         </Card>

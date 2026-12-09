@@ -111,7 +111,7 @@ export function CompanyIndexPage() {
         description: description.trim() || undefined,
       });
       toast.success("Organization created");
-      router.push(`/company/${result.organization.slug}`);
+      router.push(`/company/${result.organization.slug}/dashboard`);
     } catch (error) {
       const message =
         error instanceof Error ? error.message : "Failed to create company";
@@ -145,7 +145,7 @@ export function CompanyIndexPage() {
       <div className="mx-auto w-full max-w-2xl space-y-8 px-6 py-16">
         <header className="space-y-2">
           <p className="font-mono text-xs uppercase tracking-wider text-text-secondary">Hiring</p>
-          <h1 className="text-2xl font-semibold tracking-tight text-text-primary md:text-3xl">Companies</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-text-primary md:text-3xl">Organizations</h1>
           <p className="text-body-sm text-text-secondary">
             Create an organization to post jobs. Workspaces inside it keep
             different roles separate. Billing is on the organization.
@@ -157,7 +157,7 @@ export function CompanyIndexPage() {
             {orgs.map(({ organization, role }) => (
               <li key={organization.id}>
                 <Link
-                  href={`/company/${organization.slug}`}
+                  href={`/company/${organization.slug}/dashboard`}
                   className="flex items-center justify-between gap-3 px-5 py-4 transition-colors hover:bg-surface-sunken/50"
                 >
                   <div className="flex min-w-0 items-center gap-3">
@@ -173,7 +173,7 @@ export function CompanyIndexPage() {
                           <RichText as="span" text={organization.name} />
                         </span>
                         {organization.verified ? (
-                          <BadgeCheck className="size-4 shrink-0 text-sky-500" aria-label="Verified company" />
+                          <BadgeCheck className="size-4 shrink-0 text-brand-secondary" aria-label="Verified company" />
                         ) : null}
                       </p>
                       <p className="text-body-sm text-text-secondary">
@@ -193,7 +193,7 @@ export function CompanyIndexPage() {
               No organization yet
             </h2>
             <p className="mt-1 text-body-sm text-text-secondary">
-              Set up a company account to start posting jobs.
+              Set up an organization to start posting jobs.
             </p>
           </div>
         )}
@@ -204,9 +204,9 @@ export function CompanyIndexPage() {
           </Button>
         ) : (
           <div className="space-y-6 rounded-[var(--radius-lg)] border border-border-default bg-surface-raised p-4 md:p-8">
-            <h2 className="text-h3 text-text-primary">New company</h2>
+            <h2 className="text-h3 text-text-primary">New organization</h2>
             <div className="space-y-2">
-              <Label htmlFor="company-name">Company name</Label>
+              <Label htmlFor="company-name">Organization name</Label>
               <RichTextEditor
                 id="company-name"
                 singleLine

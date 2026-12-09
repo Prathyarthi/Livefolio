@@ -192,14 +192,12 @@ export function CandidateJobBody({
       )}
     >
       {hasBanner ? (
-        <div
-          className={cn(
-            "relative w-full overflow-hidden",
-            compact ? "aspect-[4/1]" : "h-40 md:h-52",
-          )}
-        >
-          <OrgBanner bannerUrl={org.bannerUrl} brandColor={org.brandColor} />
-          <div className="absolute inset-0 bg-gradient-to-t from-surface-raised to-transparent" />
+        <div className="w-full overflow-hidden leading-none">
+          <OrgBanner
+            bannerUrl={org.bannerUrl}
+            brandColor={org.brandColor}
+            className="block h-auto w-full"
+          />
         </div>
       ) : (
         <div className="h-1 bg-brand-secondary" />
@@ -211,34 +209,35 @@ export function CandidateJobBody({
         )}
       >
         {showBrandHeader ? (
-          <div className="flex flex-wrap items-start gap-4">
+          <div
+            className={cn(
+              "flex items-center gap-3",
+              hasLogo && hasBanner && (compact ? "-mt-8" : "-mt-10"),
+            )}
+          >
             {hasLogo ? (
-              <div
-                className={cn(
-                  "relative z-10 shrink-0",
-                  hasBanner && (compact ? "-mt-10" : "-mt-12"),
-                )}
-              >
+              <div className="relative z-10 flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-[var(--radius-lg)] border border-border-default bg-white shadow-[var(--shadow-card)] md:size-16">
                 <OrgLogo
                   name={org.name}
                   logoUrl={org.logoUrl}
                   brandColor={org.brandColor}
                   size="lg"
+                  className="size-full object-contain p-1.5"
                 />
               </div>
             ) : null}
-            <div className={cn("min-w-0", hasLogo && hasBanner && "pt-1")}>
-              <p className="flex items-center gap-1.5 font-medium text-text-primary">
+            <div className="min-w-0">
+              <p className="flex items-center gap-1.5 text-base font-medium text-text-primary md:text-lg">
                 <RichText as="span" text={org.name} />
                 {org.verified ? (
                   <BadgeCheck
-                    className="size-4 shrink-0 text-sky-500"
+                    className="size-4 shrink-0 text-brand-secondary"
                     aria-label="Verified company"
                   />
                 ) : null}
               </p>
               {org.location ? (
-                <p className="text-sm text-text-secondary">
+                <p className="mt-0.5 text-sm text-text-secondary">
                   <RichText as="span" text={org.location} />
                 </p>
               ) : null}
@@ -284,7 +283,7 @@ export function CandidateJobBody({
                 <RichText as="span" text={org.name} />
                 {org.verified ? (
                   <BadgeCheck
-                    className="size-3.5 shrink-0 text-sky-500"
+                    className="size-3.5 shrink-0 text-brand-secondary"
                     aria-label="Verified company"
                   />
                 ) : null}
@@ -347,21 +346,14 @@ export function CandidateJobBody({
         ) : null}
 
         {showMatch ? (
-          <Section
-            title="Candidate match criteria"
-            aside={
-              <p className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-text-muted">
-                Automated screening criteria
-              </p>
-            }
-          >
-            <div className="flex flex-col items-start gap-3">
+          <Section title="What we're looking for">
+            <div className="grid gap-3 sm:grid-cols-2">
               {required.map((item) => (
                 <div
                   key={item.id ?? item.label}
-                  className="w-fit max-w-full rounded-xl border border-brand-secondary/40 bg-brand-secondary/[0.08] px-4 py-3.5"
+                  className="min-w-0 rounded-xl border border-brand-secondary/40 bg-brand-secondary/[0.08] px-4 py-3.5"
                 >
-                  <p className="flex items-center gap-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-brand-secondary">
+                  <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-brand-secondary">
                     Must have
                   </p>
                   <p className="mt-2 text-[15px] font-semibold leading-snug text-text-primary">
@@ -372,9 +364,9 @@ export function CandidateJobBody({
               {preferred.map((item) => (
                 <div
                   key={item.id ?? item.label}
-                  className="w-fit max-w-full rounded-xl border border-border-default bg-surface-sunken/60 px-4 py-3.5"
+                  className="min-w-0 rounded-xl border border-border-default bg-surface-sunken/60 px-4 py-3.5"
                 >
-                  <p className="flex items-center gap-1.5 font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-text-muted">
+                  <p className="font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-text-muted">
                     Nice to have
                   </p>
                   <p className="mt-2 text-[15px] font-semibold leading-snug text-text-primary">

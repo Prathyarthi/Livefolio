@@ -76,17 +76,49 @@ function termFieldWeight(blobs: FieldBlobs, term: string): number {
   return 0;
 }
 
+/**
+ * Map term↔profile cosine similarity to a skill-field weight.
+ * Exact synonym-level similarity ≈ listed skill; related skills get partial credit.
+ */
+export function semanticFieldWeight(similarity: number | null | undefined): number {
+  if (typeof similarity !== "number" || !Number.isFinite(similarity)) return 0;
+  // Thresholds for OpenRouter embeddings (free Nemotron is noisier; OpenAI is sharper).
+  if (similarity >= 0.7) return FIELD_WEIGHTS.skills; // near-synonym
+  if (similarity >= 0.48) return FIELD_WEIGHTS.work * 0.95; // close alias
+  if (similarity >= 0.36) return FIELD_WEIGHTS.experience * 0.85; // related / alternate wording
+  if (similarity >= 0.28) return FIELD_WEIGHTS.all * 1.2; // weak related signal
+  return 0;
+}
+
+export type MatchedTermsResult = {
+  hits: string[];
+  /** Terms credited only via vector similarity (not literal/synonym match). */
+  semanticHits: string[];
+  score: number;
+  best: number;
+};
+
 export function matchedTerms(
   blobs: FieldBlobs,
   terms: string[],
-): { hits: string[]; score: number; best: number } {
-  if (terms.length === 0) return { hits: [], score: 0, best: 0 };
-  const weights = terms.map((term) => ({
-    term,
-    weight: termFieldWeight(blobs, term),
-  }));
+  semanticScores?: Record<string, number> | null,
+): MatchedTermsResult {
+  if (terms.length === 0) {
+    return { hits: [], semanticHits: [], score: 0, best: 0 };
+  }
+  const weights = terms.map((term) => {
+    const literal = termFieldWeight(blobs, term);
+    if (literal > 0) {
+      return { term, weight: literal, semantic: false };
+    }
+    const semantic = semanticFieldWeight(semanticScores?.[term]);
+    return { term, weight: semantic, semantic: semantic > 0 };
+  });
   const hits = weights.filter((row) => row.weight > 0).map((row) => row.term);
+  const semanticHits = weights
+    .filter((row) => row.semantic && row.weight > 0)
+    .map((row) => row.term);
   const score = weights.reduce((sum, row) => sum + row.weight, 0) / terms.length;
   const best = Math.max(0, ...weights.map((row) => row.weight));
-  return { hits, score, best };
+  return { hits, semanticHits, score, best };
 }

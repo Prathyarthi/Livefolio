@@ -76,7 +76,7 @@ export function OrgInvitePage({
       toast.success("You joined the team");
       router.push(
         body?.organizationSlug
-          ? `/company/${body.organizationSlug}`
+          ? `/company/${body.organizationSlug}/dashboard`
           : "/company",
       );
     } catch (acceptError) {
@@ -125,7 +125,7 @@ export function OrgInvitePage({
             <div className="rounded-[var(--radius-lg)] border border-border-default bg-surface-raised p-6">
               <p className="text-h3 text-text-primary">Already accepted</p>
               <Button className="mt-4" asChild>
-                <Link href={`/company/${data.organizationSlug}`}>
+                <Link href={`/company/${data.organizationSlug}/dashboard`}>
                   Open {data.organizationName}
                 </Link>
               </Button>

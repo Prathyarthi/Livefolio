@@ -22,7 +22,7 @@ export function OrgLogo({
         alt=""
         className={cn(
           dim,
-          "rounded-[var(--radius-md)] object-cover ring-2 ring-surface-raised",
+          "object-cover",
           className,
         )}
       />
@@ -46,7 +46,7 @@ export function OrgBanner({
       <img
         src={bannerUrl}
         alt=""
-        className={cn("h-full w-full object-cover", className)}
+        className={cn("block h-full w-full object-cover", className)}
       />
     );
   }

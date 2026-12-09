@@ -132,7 +132,8 @@ export async function talentIdsMatchingJsonAndArrays(q: string): Promise<string[
   return rows.map((row) => row.id);
 }
 
-const MAX_RECALL_TERMS = 6;
+const MAX_RECALL_TERMS_AND = 6;
+const MAX_RECALL_TERMS_ANY = 12;
 const MAX_VARIANTS_PER_TERM = 4;
 
 /**
@@ -144,7 +145,8 @@ export async function talentKeywordWhere(
   keywords: string[],
   matchAny: boolean,
 ): Promise<Prisma.PortfolioWhereInput | null> {
-  const terms = keywords.slice(0, MAX_RECALL_TERMS);
+  const cap = matchAny ? MAX_RECALL_TERMS_ANY : MAX_RECALL_TERMS_AND;
+  const terms = keywords.slice(0, cap);
   if (terms.length === 0) return null;
 
   const perTerm = await Promise.all(

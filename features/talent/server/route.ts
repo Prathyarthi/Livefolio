@@ -25,6 +25,16 @@ import { isProofKind, proofKindsOf } from "@/features/search/lib/proof";
 import { interpretSearchQuery, parseSearchSort } from "@/features/search/lib/query";
 import { RANKING_VERSION, rankCandidate } from "@/features/search/lib/rank";
 import { compareRankKeys } from "@/features/search/lib/rank-order";
+import {
+  buildCandidateSkillsText,
+  buildJobEmbeddingText,
+  computeSemanticTermScoresBatch,
+} from "@/features/search/lib/embeddings";
+import {
+  ensureJobEmbedding,
+  ensureOpenToWorkPortfolioEmbeddings,
+  querySimilarOpenToWorkPortfolios,
+} from "@/features/search/server/vector-store";
 import { refreshJobSearchProfile } from "@/features/jobs/lib/extract-search-profile";
 import {
   listNamedVouchesByUserIds,
@@ -162,8 +172,32 @@ export const talent = new Elysia({ prefix: "/talent" }).get(
     if (resolvedLocation) filters.push({ location: contains(resolvedLocation) });
     const keywordClause = clauseOrUsers(keywordWhere, keywordReferenceIds);
     const skillClause = clauseOrUsers(skillWhere, skillReferenceIds);
-    if (keywordClause) filters.push(keywordClause);
     if (skillClause) filters.push(skillClause);
+
+    let vectorSims = new Map<string, number>();
+    let vectorIds: string[] = [];
+    if (job && jobProfile) {
+      await ensureOpenToWorkPortfolioEmbeddings(48);
+      const jobVector = await ensureJobEmbedding(
+        job.id,
+        buildJobEmbeddingText({
+          title: job.title,
+          searchProfile: jobProfile,
+        }),
+      );
+      if (jobVector) {
+        vectorSims = await querySimilarOpenToWorkPortfolios(jobVector, 80, 0.28);
+        vectorIds = [...vectorSims.keys()];
+      }
+    }
+
+    if (keywordClause && vectorIds.length > 0) {
+      filters.push({ OR: [keywordClause, { id: { in: vectorIds } }] });
+    } else if (keywordClause) {
+      filters.push(keywordClause);
+    } else if (vectorIds.length > 0) {
+      filters.push({ id: { in: vectorIds } });
+    }
 
     const rows = await prisma.portfolio.findMany({
       where: { AND: filters },
@@ -175,6 +209,25 @@ export const talent = new Elysia({ prefix: "/talent" }).get(
     const signals = includeReferences
       ? await listReferenceSignalsByUserIds(rows.map((row) => row.userId))
       : undefined;
+
+    const skillTerms = jobProfile
+      ? [
+          ...jobProfile.mustHaves,
+          ...jobProfile.niceToHaves,
+          ...jobProfile.domains,
+          ...(jobProfile.education ? [jobProfile.education] : []),
+        ]
+      : [];
+    const termScores =
+      skillTerms.length > 0
+        ? await computeSemanticTermScoresBatch(
+            skillTerms,
+            rows.map((row) => ({
+              id: row.id,
+              skillsText: buildCandidateSkillsText(portfolioToSnapshot(row)),
+            })),
+          )
+        : new Map<string, Record<string, number>>();
 
     const matched = rows
       .map((row) => {
@@ -205,7 +258,11 @@ export const talent = new Elysia({ prefix: "/talent" }).get(
         rank: rankCandidate(snapshot, {
           jobProfile,
           query: interpreted,
-          extras: { freshnessAt: row.updatedAt },
+          extras: {
+            freshnessAt: row.updatedAt,
+            semanticSimilarity: vectorSims.get(row.id) ?? null,
+            semanticTermScores: termScores?.get(row.id) ?? null,
+          },
           references,
         }),
       }))

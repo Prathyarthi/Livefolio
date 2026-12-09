@@ -35,6 +35,12 @@ import { normalizeOAuthEmail } from "@/lib/oauth-users";
 import { domainMatchesWebsite } from "@/features/verification/lib/work-email";
 import { sendOrgInviteEmail } from "@/features/organization/lib/invite-email";
 import { deleteOrgBrandFiles } from "@/features/uploads/server/stored-files";
+import { normalizeCompanySocialLinks } from "@/features/organization/lib/company-profile";
+import { getPublicCompany } from "@/features/organization/lib/public-company";
+import {
+  PIPELINE_STAGES,
+  type PipelineStage,
+} from "@/features/applications/lib/pipeline";
 
 function optionalTrim(value?: string | null) {
   if (value == null) return null;
@@ -475,16 +481,20 @@ export const organization = new Elysia({ prefix: "/organizations" })
 
     const accessibleWorkspaceIds = workspaces.map((ws) => ws.id);
 
-    const jobCounts = await prisma.job.groupBy({
-      by: ["status"],
-      where: {
-        organizationId: access.organization.id,
-        ...(accessibleWorkspaceIds.length > 0
-          ? { workspaceId: { in: accessibleWorkspaceIds } }
-          : { id: { in: [] } }),
-      },
-      _count: { _all: true },
-    });
+    const workspaceJobs =
+      accessibleWorkspaceIds.length > 0
+        ? await prisma.job.findMany({
+            where: {
+              organizationId: access.organization.id,
+              workspaceId: { in: accessibleWorkspaceIds },
+            },
+            select: {
+              workspaceId: true,
+              status: true,
+              _count: { select: { applications: true } },
+            },
+          })
+        : [];
 
     const counts = {
       draft: 0,
@@ -493,12 +503,23 @@ export const organization = new Elysia({ prefix: "/organizations" })
       closed: 0,
       total: 0,
     };
-    for (const row of jobCounts) {
-      const n = row._count._all;
-      counts.total += n;
-      if (row.status in counts) {
-        counts[row.status as keyof typeof counts] = n;
+    const workspaceStats = new Map<
+      string,
+      { published: number; totalJobs: number; applicants: number }
+    >();
+    for (const id of accessibleWorkspaceIds) {
+      workspaceStats.set(id, { published: 0, totalJobs: 0, applicants: 0 });
+    }
+    for (const job of workspaceJobs) {
+      counts.total += 1;
+      if (job.status in counts) {
+        counts[job.status as keyof typeof counts] += 1;
       }
+      const stats = workspaceStats.get(job.workspaceId);
+      if (!stats) continue;
+      stats.totalJobs += 1;
+      stats.applicants += job._count.applications;
+      if (job.status === "published") stats.published += 1;
     }
 
     return {
@@ -510,13 +531,23 @@ export const organization = new Elysia({ prefix: "/organizations" })
       },
       jobCounts: counts,
       planTier: billingProfile ? orgPlanTier(billingProfile) : ("free" as const),
-      workspaces: workspaces.map((ws) => ({
-        id: ws.id,
-        name: ws.name,
-        slug: ws.slug,
-        description: ws.description,
-        customJobFields: ws.customJobFields,
-      })),
+      workspaces: workspaces.map((ws) => {
+        const stats = workspaceStats.get(ws.id) ?? {
+          published: 0,
+          totalJobs: 0,
+          applicants: 0,
+        };
+        return {
+          id: ws.id,
+          name: ws.name,
+          slug: ws.slug,
+          description: ws.description,
+          customJobFields: ws.customJobFields,
+          publishedJobs: stats.published,
+          totalJobs: stats.totalJobs,
+          applicants: stats.applicants,
+        };
+      }),
     };
   })
 
@@ -577,6 +608,31 @@ export const organization = new Elysia({ prefix: "/organizations" })
             ...(ctx.body.location !== undefined
               ? { location: optionalTrim(ctx.body.location) }
               : {}),
+            ...(ctx.body.email !== undefined
+              ? { email: optionalTrim(ctx.body.email) }
+              : {}),
+            ...(ctx.body.phone !== undefined
+              ? { phone: optionalTrim(ctx.body.phone) }
+              : {}),
+            ...(ctx.body.address !== undefined
+              ? { address: optionalTrim(ctx.body.address) }
+              : {}),
+            ...(ctx.body.industry !== undefined
+              ? { industry: optionalTrim(ctx.body.industry) }
+              : {}),
+            ...(ctx.body.productsServices !== undefined
+              ? { productsServices: optionalTrim(ctx.body.productsServices) }
+              : {}),
+            ...(ctx.body.additionalInfo !== undefined
+              ? { additionalInfo: optionalTrim(ctx.body.additionalInfo) }
+              : {}),
+            ...(ctx.body.socialLinks !== undefined
+              ? {
+                  socialLinks: normalizeCompanySocialLinks(
+                    ctx.body.socialLinks,
+                  ).filter((link) => link.platform && link.url),
+                }
+              : {}),
             ...(ctx.body.logoUrl !== undefined
               ? { logoUrl: optionalTrim(ctx.body.logoUrl) }
               : {}),
@@ -615,6 +671,20 @@ export const organization = new Elysia({ prefix: "/organizations" })
         description: t.Optional(t.Nullable(t.String({ maxLength: 5000 }))),
         websiteUrl: t.Optional(t.Nullable(t.String({ maxLength: 500 }))),
         location: t.Optional(t.Nullable(t.String({ maxLength: 200 }))),
+        email: t.Optional(t.Nullable(t.String({ maxLength: 320 }))),
+        phone: t.Optional(t.Nullable(t.String({ maxLength: 40 }))),
+        address: t.Optional(t.Nullable(t.String({ maxLength: 2000 }))),
+        industry: t.Optional(t.Nullable(t.String({ maxLength: 120 }))),
+        productsServices: t.Optional(t.Nullable(t.String({ maxLength: 5000 }))),
+        additionalInfo: t.Optional(t.Nullable(t.String({ maxLength: 5000 }))),
+        socialLinks: t.Optional(
+          t.Array(
+            t.Object({
+              platform: t.String({ maxLength: 80 }),
+              url: t.String({ maxLength: 500 }),
+            }),
+          ),
+        ),
         logoUrl: t.Optional(t.Nullable(t.String({ maxLength: 500 }))),
         bannerUrl: t.Optional(t.Nullable(t.String({ maxLength: 500 }))),
         brandColor: t.Optional(t.Nullable(t.String({ maxLength: 32 }))),
@@ -681,6 +751,449 @@ export const organization = new Elysia({ prefix: "/organizations" })
         manageJobs: canManageJobs(access.role),
       },
       jobCounts: counts,
+    };
+  })
+
+  .get("/:slug/public", async (ctx) => {
+    const company = await getPublicCompany(ctx.params.slug);
+    if (!company) {
+      ctx.set.status = 404;
+      return { error: "Organization not found" };
+    }
+    return company;
+  })
+
+  .get("/:slug/dashboard", async (ctx) => {
+    const session = await getSession(ctx.request);
+    if (!session) {
+      ctx.set.status = 401;
+      return { error: "Unauthorized" };
+    }
+
+    const access = await getMembershipByOrgSlug(ctx.params.slug, session.userId);
+    if (!access) {
+      ctx.set.status = 404;
+      return { error: "Organization not found" };
+    }
+
+    const workspaces = await listAccessibleWorkspaces(
+      access.organization.id,
+      session.userId,
+      access.role,
+    );
+    const workspaceIds = workspaces.map((ws) => ws.id);
+
+    const greetingUser = await prisma.user.findUnique({
+      where: { id: session.userId },
+      select: { name: true },
+    });
+    const greetingName =
+      (greetingUser?.name || session.name || "")
+        .trim()
+        .split(/\s+/)[0] || null;
+
+    const permissions = {
+      manageOrganization: canManageOrganization(access.role),
+    };
+    const organization = {
+      id: access.organization.id,
+      name: access.organization.name,
+      slug: access.organization.slug,
+    };
+
+    const emptyMetrics = {
+      workspaces: workspaceIds.length,
+      openRoles: 0,
+      totalJobs: 0,
+      applicants: 0,
+      hired: 0,
+    };
+
+    if (workspaceIds.length === 0) {
+      return {
+        greetingName,
+        organization,
+        metrics: emptyMetrics,
+        workspaces: [],
+        permissions,
+      };
+    }
+
+    const jobWhere = {
+      organizationId: access.organization.id,
+      workspaceId: { in: workspaceIds },
+    };
+
+    const [allJobsForStats, newStageByJob, hiredCount] = await Promise.all([
+      prisma.job.findMany({
+        where: jobWhere,
+        select: {
+          id: true,
+          workspaceId: true,
+          status: true,
+          _count: { select: { applications: true } },
+        },
+      }),
+      prisma.application.groupBy({
+        by: ["jobId"],
+        where: { job: jobWhere, stage: "new" },
+        _count: { _all: true },
+      }),
+      prisma.application.count({
+        where: { job: jobWhere, stage: "hired" },
+      }),
+    ]);
+
+    const workspaceStats = new Map<
+      string,
+      {
+        published: number;
+        totalJobs: number;
+        applicants: number;
+        needsReview: number;
+      }
+    >();
+    for (const id of workspaceIds) {
+      workspaceStats.set(id, {
+        published: 0,
+        totalJobs: 0,
+        applicants: 0,
+        needsReview: 0,
+      });
+    }
+    const jobWorkspaceId = new Map(
+      allJobsForStats.map((job) => [job.id, job.workspaceId]),
+    );
+    for (const job of allJobsForStats) {
+      const stats = workspaceStats.get(job.workspaceId);
+      if (!stats) continue;
+      stats.totalJobs += 1;
+      stats.applicants += job._count.applications;
+      if (job.status === "published") stats.published += 1;
+    }
+    for (const row of newStageByJob) {
+      const wsId = jobWorkspaceId.get(row.jobId);
+      if (!wsId) continue;
+      const stats = workspaceStats.get(wsId);
+      if (stats) stats.needsReview += row._count._all;
+    }
+
+    const workspaceRows = workspaces.map((ws) => {
+      const stats = workspaceStats.get(ws.id) ?? {
+        published: 0,
+        totalJobs: 0,
+        applicants: 0,
+        needsReview: 0,
+      };
+      return {
+        id: ws.id,
+        name: ws.name,
+        slug: ws.slug,
+        description: ws.description,
+        publishedJobs: stats.published,
+        totalJobs: stats.totalJobs,
+        applicants: stats.applicants,
+        needsReview: stats.needsReview,
+      };
+    });
+
+    const metrics = workspaceRows.reduce(
+      (acc, ws) => {
+        acc.openRoles += ws.publishedJobs;
+        acc.totalJobs += ws.totalJobs;
+        acc.applicants += ws.applicants;
+        return acc;
+      },
+      { ...emptyMetrics, hired: hiredCount },
+    );
+
+    return {
+      greetingName,
+      organization,
+      metrics,
+      workspaces: workspaceRows,
+      permissions,
+    };
+  })
+
+  .get("/:slug/workspaces/:workspaceSlug/dashboard", async (ctx) => {
+    const session = await getSession(ctx.request);
+    if (!session) {
+      ctx.set.status = 401;
+      return { error: "Unauthorized" };
+    }
+
+    const org = await prisma.organization.findUnique({
+      where: { slug: ctx.params.slug },
+      select: { id: true, slug: true, name: true },
+    });
+    if (!org) {
+      ctx.set.status = 404;
+      return { error: "Organization not found" };
+    }
+
+    const access = await requireWorkspaceAccess(
+      org.id,
+      ctx.params.workspaceSlug,
+      session.userId,
+    );
+    if (!access) {
+      ctx.set.status = 404;
+      return { error: "Workspace not found" };
+    }
+
+    const workspaceId = access.workspace.id;
+    const now = new Date();
+    const startOfTodayUtc = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+    );
+    const fourteenDaysAgo = new Date(startOfTodayUtc);
+    fourteenDaysAgo.setUTCDate(fourteenDaysAgo.getUTCDate() - 13);
+    const sevenDaysAgo = new Date(startOfTodayUtc);
+    sevenDaysAgo.setUTCDate(sevenDaysAgo.getUTCDate() - 6);
+    const previousWeekStart = new Date(startOfTodayUtc);
+    previousWeekStart.setUTCDate(previousWeekStart.getUTCDate() - 13);
+    const previousWeekEnd = new Date(startOfTodayUtc);
+    previousWeekEnd.setUTCDate(previousWeekEnd.getUTCDate() - 6);
+
+    const jobWhere = { workspaceId };
+    const appWhere = { job: { workspaceId } };
+
+    const [
+      stageGroups,
+      recentApps,
+      thisWeekCount,
+      lastWeekCount,
+      newThisWeek,
+      newLastWeek,
+      newestNewApplicants,
+      jobs,
+      jobStageGroups,
+      greetingUser,
+    ] = await Promise.all([
+      prisma.application.groupBy({
+        by: ["stage"],
+        where: appWhere,
+        _count: { _all: true },
+      }),
+      prisma.application.findMany({
+        where: {
+          ...appWhere,
+          submittedAt: { gte: fourteenDaysAgo },
+        },
+        select: { submittedAt: true },
+      }),
+      prisma.application.count({
+        where: {
+          ...appWhere,
+          submittedAt: { gte: sevenDaysAgo },
+        },
+      }),
+      prisma.application.count({
+        where: {
+          ...appWhere,
+          submittedAt: {
+            gte: previousWeekStart,
+            lt: previousWeekEnd,
+          },
+        },
+      }),
+      prisma.application.count({
+        where: {
+          ...appWhere,
+          stage: "new",
+          submittedAt: { gte: sevenDaysAgo },
+        },
+      }),
+      prisma.application.count({
+        where: {
+          ...appWhere,
+          stage: "new",
+          submittedAt: {
+            gte: previousWeekStart,
+            lt: previousWeekEnd,
+          },
+        },
+      }),
+      prisma.application.findMany({
+        where: { ...appWhere, stage: "new" },
+        orderBy: { submittedAt: "desc" },
+        take: 6,
+        select: {
+          id: true,
+          submittedAt: true,
+          jobId: true,
+          job: { select: { id: true, title: true } },
+          user: { select: { name: true } },
+        },
+      }),
+      prisma.job.findMany({
+        where: jobWhere,
+        orderBy: [{ updatedAt: "desc" }],
+        take: 20,
+        select: {
+          id: true,
+          title: true,
+          status: true,
+          updatedAt: true,
+          publishedAt: true,
+          _count: { select: { applications: true } },
+        },
+      }),
+      prisma.application.groupBy({
+        by: ["jobId", "stage"],
+        where: {
+          job: { workspaceId, status: "published" },
+        },
+        _count: { _all: true },
+      }),
+      prisma.user.findUnique({
+        where: { id: session.userId },
+        select: { name: true },
+      }),
+    ]);
+
+    const pipeline: Record<PipelineStage, number> = {
+      new: 0,
+      reviewing: 0,
+      shortlisted: 0,
+      interview: 0,
+      offer: 0,
+      hired: 0,
+      rejected: 0,
+    };
+    let totalApplicants = 0;
+    for (const row of stageGroups) {
+      const n = row._count._all;
+      totalApplicants += n;
+      if ((PIPELINE_STAGES as readonly string[]).includes(row.stage)) {
+        pipeline[row.stage as PipelineStage] = n;
+      }
+    }
+
+    const needsReview = pipeline.new;
+    const inPipeline =
+      pipeline.reviewing + pipeline.shortlisted + pipeline.interview;
+    const offersHired = pipeline.offer + pipeline.hired;
+
+    function deltaPct(current: number, previous: number): number | null {
+      if (previous === 0) return current > 0 ? 100 : null;
+      return Math.round(((current - previous) / previous) * 100);
+    }
+
+    const trendMap = new Map<string, number>();
+    for (let i = 0; i < 14; i++) {
+      const d = new Date(fourteenDaysAgo);
+      d.setUTCDate(fourteenDaysAgo.getUTCDate() + i);
+      const key = d.toISOString().slice(0, 10);
+      trendMap.set(key, 0);
+    }
+    for (const app of recentApps) {
+      const key = app.submittedAt.toISOString().slice(0, 10);
+      if (trendMap.has(key)) {
+        trendMap.set(key, (trendMap.get(key) ?? 0) + 1);
+      }
+    }
+    const trend = Array.from(trendMap.entries()).map(([date, count]) => ({
+      date,
+      count,
+    }));
+
+    type AttentionItem = {
+      id: string;
+      kind: "new_applicant" | "quiet_job";
+      title: string;
+      subtitle: string;
+      href: string;
+      submittedAt?: string;
+    };
+
+    const workspaceSlug = access.workspace.slug;
+    const orgSlug = org.slug;
+    const attention: AttentionItem[] = [];
+
+    for (const app of newestNewApplicants) {
+      attention.push({
+        id: `app-${app.id}`,
+        kind: "new_applicant",
+        title: app.user.name,
+        subtitle: app.job.title,
+        href: `/company/${orgSlug}/${workspaceSlug}/jobs/${app.jobId}/applicants/${app.id}`,
+        submittedAt: app.submittedAt.toISOString(),
+      });
+    }
+
+    const stagesByJob = new Map<string, Map<string, number>>();
+    for (const row of jobStageGroups) {
+      let stages = stagesByJob.get(row.jobId);
+      if (!stages) {
+        stages = new Map();
+        stagesByJob.set(row.jobId, stages);
+      }
+      stages.set(row.stage, row._count._all);
+    }
+
+    const quietJobs = jobs
+      .filter((job) => job.status === "published")
+      .filter((job) => {
+        if (job._count.applications === 0) return true;
+        const stages = stagesByJob.get(job.id);
+        if (!stages) return true;
+        const nonNew = [...stages.entries()].some(
+          ([stage, count]) => stage !== "new" && count > 0,
+        );
+        return !nonNew;
+      })
+      .slice(0, 4);
+
+    for (const job of quietJobs) {
+      if (attention.length >= 8) break;
+      const empty = job._count.applications === 0;
+      attention.push({
+        id: `job-${job.id}`,
+        kind: "quiet_job",
+        title: job.title,
+        subtitle: empty
+          ? "Published · no applicants yet"
+          : `All ${job._count.applications} still in Needs review`,
+        href: `/company/${orgSlug}/${workspaceSlug}/jobs/${job.id}/applicants`,
+      });
+    }
+
+    const dashboardJobs = jobs.slice(0, 6).map((job) => ({
+      id: job.id,
+      title: job.title,
+      status: job.status,
+      applicantCount: job._count.applications,
+      updatedAt: job.updatedAt.toISOString(),
+      publishedAt: job.publishedAt?.toISOString() ?? null,
+    }));
+
+    const greetingName =
+      (greetingUser?.name || session.name || "")
+        .trim()
+        .split(/\s+/)[0] || null;
+
+    return {
+      greetingName,
+      workspace: {
+        id: access.workspace.id,
+        name: access.workspace.name,
+        slug: access.workspace.slug,
+        description: access.workspace.description,
+      },
+      metrics: {
+        totalApplicants,
+        needsReview,
+        inPipeline,
+        offersHired,
+        applicantsDeltaPct: deltaPct(thisWeekCount, lastWeekCount),
+        needsReviewDeltaPct: deltaPct(newThisWeek, newLastWeek),
+      },
+      trend,
+      pipeline,
+      attention: attention.slice(0, 8),
+      jobs: dashboardJobs,
     };
   })
 
