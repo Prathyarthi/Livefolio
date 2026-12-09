@@ -45,6 +45,17 @@ async function throwApiError(
   );
 }
 
+export type OrganizationWorkspace = {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  publishedJobs: number;
+  totalJobs: number;
+  applicants: number;
+  customJobFields?: unknown;
+};
+
 export type OrganizationSummary = {
   id: string;
   name: string;
@@ -55,12 +66,7 @@ export type OrganizationSummary = {
   description: string | null;
   verified?: boolean;
   _count?: { jobs: number; members: number; workspaces?: number };
-  workspaces?: Array<{
-    id: string;
-    name: string;
-    slug: string;
-    description?: string | null;
-  }>;
+  workspaces?: OrganizationWorkspace[];
 };
 
 export type OrganizationMembership = {
@@ -73,7 +79,7 @@ export type OrganizationSocialLink = {
   url: string;
 };
 
-export type OrganizationDetail = OrganizationSummary & {
+export type OrganizationDetail = Omit<OrganizationSummary, "workspaces"> & {
   websiteUrl: string | null;
   location: string | null;
   email: string | null;
@@ -97,13 +103,7 @@ export type OrganizationDetail = OrganizationSummary & {
     closed: number;
     total: number;
   };
-  workspaces: Array<{
-    id: string;
-    name: string;
-    slug: string;
-    description: string | null;
-    customJobFields?: any;
-  }>;
+  workspaces: OrganizationWorkspace[];
 };
 
 export type WorkspaceDetail = {
@@ -124,6 +124,83 @@ export type WorkspaceDetail = {
     paused: number;
     closed: number;
     total: number;
+  };
+};
+
+export type WorkspaceDashboardAttention = {
+  id: string;
+  kind: "new_applicant" | "quiet_job";
+  title: string;
+  subtitle: string;
+  href: string;
+  submittedAt?: string;
+};
+
+export type WorkspaceDashboard = {
+  greetingName: string | null;
+  workspace: {
+    id: string;
+    name: string;
+    slug: string;
+    description: string | null;
+  };
+  metrics: {
+    totalApplicants: number;
+    needsReview: number;
+    inPipeline: number;
+    offersHired: number;
+    applicantsDeltaPct: number | null;
+    needsReviewDeltaPct: number | null;
+  };
+  trend: Array<{ date: string; count: number }>;
+  pipeline: {
+    new: number;
+    reviewing: number;
+    shortlisted: number;
+    interview: number;
+    offer: number;
+    hired: number;
+    rejected: number;
+  };
+  attention: WorkspaceDashboardAttention[];
+  jobs: Array<{
+    id: string;
+    title: string;
+    status: string;
+    applicantCount: number;
+    updatedAt: string;
+    publishedAt: string | null;
+  }>;
+};
+
+export type OrganizationDashboardWorkspace = {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  publishedJobs: number;
+  totalJobs: number;
+  applicants: number;
+  needsReview: number;
+};
+
+export type OrganizationDashboard = {
+  greetingName: string | null;
+  organization: {
+    id: string;
+    name: string;
+    slug: string;
+  };
+  metrics: {
+    workspaces: number;
+    openRoles: number;
+    totalJobs: number;
+    applicants: number;
+    hired: number;
+  };
+  workspaces: OrganizationDashboardWorkspace[];
+  permissions: {
+    manageOrganization: boolean;
   };
 };
 
@@ -171,6 +248,44 @@ export function useWorkspace(
   });
 }
 
+export function useWorkspaceDashboard(
+  orgSlug: string | undefined,
+  workspaceSlug: string | undefined,
+) {
+  return useQuery({
+    queryKey: [
+      "organizations",
+      orgSlug,
+      "workspaces",
+      workspaceSlug,
+      "dashboard",
+    ],
+    enabled: Boolean(orgSlug && workspaceSlug),
+    queryFn: async () => {
+      const res = await fetch(
+        `/api/organizations/${orgSlug}/workspaces/${workspaceSlug}/dashboard`,
+        { cache: "no-store" },
+      );
+      if (!res.ok) await throwApiError(res, "Failed to load workspace dashboard");
+      return res.json() as Promise<WorkspaceDashboard>;
+    },
+  });
+}
+
+export function useOrganizationDashboard(orgSlug: string | undefined) {
+  return useQuery({
+    queryKey: ["organizations", orgSlug, "dashboard"],
+    enabled: Boolean(orgSlug),
+    queryFn: async () => {
+      const res = await fetch(`/api/organizations/${orgSlug}/dashboard`, {
+        cache: "no-store",
+      });
+      if (!res.ok) await throwApiError(res, "Failed to load organization dashboard");
+      return res.json() as Promise<OrganizationDashboard>;
+    },
+  });
+}
+
 export function useCreateWorkspace(orgSlug: string) {
   const qc = useQueryClient();
   return useMutation({
@@ -195,6 +310,7 @@ export function useCreateWorkspace(orgSlug: string) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["organizations"] });
       qc.invalidateQueries({ queryKey: ["organizations", orgSlug] });
+      qc.invalidateQueries({ queryKey: ["organizations", orgSlug, "dashboard"] });
     },
   });
 }

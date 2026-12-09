@@ -103,7 +103,7 @@ export function WorkspaceTeamSection({
     try {
       await removeMember.mutateAsync(member.id);
       toast.success(isSelf ? "You left this workspace" : "Member removed");
-      if (isSelf) router.push(`/company/${orgSlug}`);
+      if (isSelf) router.push(`/company/${orgSlug}/dashboard`);
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Failed to remove member",

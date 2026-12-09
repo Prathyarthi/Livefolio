@@ -1,10 +1,34 @@
 import type { ReactNode } from "react";
-import { AlertCircle, RotateCw } from "lucide-react";
+import Link from "next/link";
+import { AlertCircle, ArrowLeft, RotateCw } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+
+export function BackLink({
+  href,
+  children,
+  className,
+}: {
+  href: string;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <Link
+      href={href}
+      className={cn(
+        "inline-flex -ml-1.5 items-center gap-1.5 rounded-[var(--radius-md)] px-1.5 py-1 text-sm font-medium text-text-secondary transition-colors hover:bg-surface-sunken hover:text-text-primary focus-visible:shadow-[var(--shadow-focus)] focus-visible:outline-none",
+        className,
+      )}
+    >
+      <ArrowLeft className="h-4 w-4" aria-hidden />
+      {children}
+    </Link>
+  );
+}
 
 /** Monospace eyebrow label, matching the recruiters landing page. */
 export function Eyebrow({ children, className }: { children: ReactNode; className?: string }) {

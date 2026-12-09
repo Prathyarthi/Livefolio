@@ -25,7 +25,9 @@ export function RecruiterPricingCta({
     ? "/sign-up?callbackUrl=%2Fcompany"
     : highlight
       ? billingHref
-      : "/company";
+      : firstOrgSlug
+        ? `/company/${firstOrgSlug}/dashboard`
+        : "/company";
 
   const text = !authenticated
     ? label

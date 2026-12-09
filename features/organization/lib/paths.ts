@@ -3,6 +3,21 @@ export function orgPath(orgSlug: string, ...rest: string[]) {
   return `/company/${orgSlug}${extra}`;
 }
 
+/** Public company profile page. */
+export function orgPublicPath(orgSlug: string) {
+  return orgPath(orgSlug);
+}
+
+/** Organization hiring dashboard. */
+export function orgDashboardPath(orgSlug: string) {
+  return orgPath(orgSlug, "dashboard");
+}
+
+/** Legacy alias — redirects to the org dashboard. */
+export function orgWorkspacesPath(orgSlug: string) {
+  return orgPath(orgSlug, "workspaces");
+}
+
 export function workspacePath(
   orgSlug: string,
   workspaceSlug: string,
@@ -10,3 +25,11 @@ export function workspacePath(
 ) {
   return orgPath(orgSlug, workspaceSlug, ...rest);
 }
+
+/** Reserved org-level segments that are not workspace slugs. */
+export const ORG_ROUTE_SEGMENTS = new Set([
+  "dashboard",
+  "workspaces",
+  "settings",
+  "billing",
+]);

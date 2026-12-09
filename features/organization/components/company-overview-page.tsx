@@ -1,10 +1,14 @@
 "use client";
 
-import { JobStatusBadge, ListSkeleton, PageSkeleton } from "@/features/organization/components/workspace-ui";
+import {
+  JobStatusBadge,
+  ListSkeleton,
+  PageSkeleton,
+} from "@/features/organization/components/workspace-ui";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Briefcase, Plus, Settings } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { BrandButton, Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { RichText } from "@/components/rich-text";
 import { useOrganization } from "@/features/organization/api/use-organization";
@@ -35,8 +39,8 @@ export default function CompanyOverviewPage() {
         <p className="mt-2 text-body-sm text-text-secondary">
           You may not have access to this company workspace.
         </p>
-        <Button asChild className="mt-4">
-          <Link href="/company">Back to companies</Link>
+        <Button asChild className="mt-4" variant="outline">
+          <Link href="/company">Organizations</Link>
         </Button>
       </div>
     );
@@ -56,12 +60,12 @@ export default function CompanyOverviewPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button asChild>
+          <BrandButton asChild>
             <Link href={`/company/${orgSlug}/jobs/new`}>
               <Plus className="h-4 w-4" />
               Create job
             </Link>
-          </Button>
+          </BrandButton>
           <Button variant="outline" asChild>
             <Link href={`/company/${orgSlug}/settings`}>
               <Settings className="h-4 w-4" />

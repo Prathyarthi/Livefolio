@@ -83,7 +83,7 @@ export function CompanyVerificationSection({
         <h2 className="flex items-center gap-2 text-h3 text-text-primary">
           Verification
           {isVerified ? (
-            <BadgeCheck className="size-5 shrink-0 text-sky-500" aria-label="Verified company" />
+            <BadgeCheck className="size-5 shrink-0 text-brand-secondary" aria-label="Verified company" />
           ) : null}
         </h2>
         <p className="text-body-sm text-text-secondary">

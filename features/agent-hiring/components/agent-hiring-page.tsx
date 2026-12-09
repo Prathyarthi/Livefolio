@@ -19,7 +19,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { PageHeader, PageSkeleton, Panel } from "@/features/organization/components/workspace-ui";
+import {
+  PageHeader,
+  PageSkeleton,
+  Panel,
+} from "@/features/organization/components/workspace-ui";
 import { useOrganization } from "@/features/organization/api/use-organization";
 import { useCurrent } from "@/features/auth/api/use-current";
 import { useCreateJob, type Job } from "@/features/jobs/api/use-jobs";
@@ -83,16 +87,50 @@ export function AgentHiringPage() {
   const [invites, setInvites] = useState<Record<string, Invite>>({});
 
   useEffect(() => {
-    const saved = readAgentSession(sessionKey);
-    if (saved) {
+    let cancelled = false;
+    async function restore() {
+      const saved = readAgentSession(sessionKey);
+      if (!saved) {
+        if (!cancelled) setReady(true);
+        return;
+      }
+
+      let jobRef = saved.job;
+      // Deleting the job elsewhere left the tab session locked on a dead job id.
+      if (jobRef) {
+        try {
+          const res = await fetch(`/api/jobs/id/${jobRef.id}`, { cache: "no-store" });
+          if (!res.ok) {
+            jobRef = null;
+          }
+        } catch {
+          jobRef = null;
+        }
+      }
+
+      if (cancelled) return;
       setBrief(saved.brief);
       setDraft(saved.draft);
-      setJob(saved.job);
-      setResult(saved.result);
-      setSelected(saved.selected);
-      setInvites(saved.invites);
+      setJob(jobRef);
+      setResult(jobRef ? saved.result : null);
+      setSelected(jobRef ? saved.selected : {});
+      setInvites(jobRef ? saved.invites : {});
+      if (!jobRef && saved.job) {
+        writeAgentSession(sessionKey, {
+          brief: saved.brief,
+          draft: saved.draft,
+          job: null,
+          result: null,
+          selected: {},
+          invites: {},
+        });
+      }
+      setReady(true);
     }
-    setReady(true);
+    void restore();
+    return () => {
+      cancelled = true;
+    };
   }, [sessionKey]);
 
   useEffect(() => {

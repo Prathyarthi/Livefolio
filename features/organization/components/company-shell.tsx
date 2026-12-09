@@ -16,6 +16,7 @@ import {
   CreditCard,
   Users,
   BadgeCheck,
+  ExternalLink,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -39,7 +40,15 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { useOrganization } from "@/features/organization/api/use-organization";
+import { CompanyBreadcrumbs } from "@/features/organization/components/company-breadcrumb";
 import { OrgLogo } from "@/features/organization/components/org-logo";
+import {
+  ORG_ROUTE_SEGMENTS,
+  orgDashboardPath,
+  orgPublicPath,
+  workspacePath,
+} from "@/features/organization/lib/paths";
+
 function CompanySidebar({
   orgSlug,
   workspaceSlug,
@@ -57,14 +66,15 @@ function CompanySidebar({
   const canManageBilling = Boolean(org?.permissions.manageOrganization);
   const activeWorkspaceSlug =
     workspaceSlug ?? org?.workspaces?.[0]?.slug ?? null;
+  const orgHome = orgDashboardPath(orgSlug);
   const workspaceBase = activeWorkspaceSlug
-    ? `/company/${orgSlug}/${activeWorkspaceSlug}`
-    : `/company/${orgSlug}`;
+    ? workspacePath(orgSlug, activeWorkspaceSlug)
+    : orgHome;
 
   const nav = [
     {
-      title: "Workspaces",
-      href: `/company/${orgSlug}`,
+      title: "Dashboard",
+      href: orgHome,
       icon: LayoutDashboard,
       exact: true,
     },
@@ -83,22 +93,10 @@ function CompanySidebar({
             exact: false,
             badge: org?.planTier === "free" ? "Pro" : undefined,
           },
-          // Settings belong to one workspace. The org page can hold several,
-          // so this link only appears after a workspace is open.
-          ...(workspaceSlug
-            ? [
-                {
-                  title: "Workspace Settings",
-                  href: `${workspaceBase}/settings`,
-                  icon: Settings,
-                  exact: false,
-                },
-              ]
-            : []),
         ]
       : []),
     {
-      title: "Org Settings",
+      title: "Organization settings",
       href: `/company/${orgSlug}/settings`,
       icon: Settings,
       exact: false,
@@ -117,7 +115,7 @@ function CompanySidebar({
 
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader className="h-16 justify-center border-b border-sidebar-border">
+      <SidebarHeader className="h-16 justify-center border-b border-border-default">
         {isCollapsed && !isMobile ? (
           <button
             type="button"
@@ -134,7 +132,7 @@ function CompanySidebar({
         ) : (
           <div className="flex min-w-0 items-center gap-1 px-2 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
             <Link
-              href={`/company/${orgSlug}`}
+              href={orgHome}
               onClick={() => {
                 if (isMobile) setOpenMobile(false);
               }}
@@ -153,9 +151,9 @@ function CompanySidebar({
               )}
               <span className="min-w-0 group-data-[collapsible=icon]:hidden">
                 <span className="flex min-w-0 items-center gap-1 font-display text-sm font-bold text-brand-primary">
-                  <span className="truncate">{org?.name ?? "Company"}</span>
+                  <span className="truncate">{org?.name ?? "Organization"}</span>
                   {org?.verified ? (
-                    <BadgeCheck className="size-3.5 shrink-0 text-sky-500" aria-label="Verified company" />
+                    <BadgeCheck className="size-3.5 shrink-0 text-brand-secondary" aria-label="Verified company" />
                   ) : null}
                 </span>
                 <span className="block text-[11px] text-text-muted">
@@ -163,6 +161,17 @@ function CompanySidebar({
                 </span>
               </span>
             </Link>
+            <a
+              href={orgPublicPath(orgSlug)}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-sidebar-accent hover:text-text-primary group-data-[collapsible=icon]:hidden"
+              aria-label="Open public company page"
+              title="Public page"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <ExternalLink className="size-3.5" />
+            </a>
             {!isMobile ? (
               <SidebarTrigger className="size-8 shrink-0" />
             ) : null}
@@ -296,9 +305,7 @@ export function CompanyShell({ children }: { children: React.ReactNode }) {
   const params = useParams<{ orgSlug: string; workspaceSlug?: string }>();
   const orgSlug = params.orgSlug;
   const workspaceSlug =
-    params.workspaceSlug &&
-    params.workspaceSlug !== "settings" &&
-    params.workspaceSlug !== "billing"
+    params.workspaceSlug && !ORG_ROUTE_SEGMENTS.has(params.workspaceSlug)
       ? params.workspaceSlug
       : undefined;
 
@@ -323,6 +330,7 @@ export function CompanyShell({ children }: { children: React.ReactNode }) {
       <CompanySidebar orgSlug={orgSlug} workspaceSlug={workspaceSlug} />
       <SidebarInset className="relative min-w-0 overflow-x-hidden bg-surface-base">
         <CompanyHeader />
+        <CompanyBreadcrumbs orgSlug={orgSlug} />
         <main className="relative z-[1] flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden">
           {children}
         </main>

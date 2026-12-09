@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { ExternalLink, Plus } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { BrandButton, Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { RichText } from "@/components/rich-text";
 import { useOrgJobs } from "@/features/jobs/api/use-jobs";
@@ -47,12 +47,12 @@ export default function CompanyJobsPage() {
             Livefolio.
           </p>
         </div>
-        <Button asChild>
+        <BrandButton asChild>
           <Link href={`/company/${orgSlug}/jobs/new`}>
             <Plus className="h-4 w-4" />
             Create job
           </Link>
-        </Button>
+        </BrandButton>
       </header>
 
       <div className="flex flex-wrap gap-2">
