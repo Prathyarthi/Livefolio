@@ -1,7 +1,7 @@
 "use client";
 
 import { PageSkeleton } from "@/features/organization/components/workspace-ui";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ExternalLink, Plus, X } from "lucide-react";
@@ -24,7 +24,6 @@ import {
 } from "@/features/organization/api/use-organization";
 import { CompanyTeamSection } from "@/features/organization/components/company-team-section";
 import { OrgBrandingImageField } from "@/features/organization/components/org-branding-field";
-import { useOrgJobs } from "@/features/jobs/api/use-jobs";
 import { CompanyVerificationSection } from "@/features/verification/components/company-verification-section";
 import {
   COMPANY_INDUSTRIES,
@@ -39,16 +38,7 @@ export default function CompanySettingsPage() {
   const params = useParams<{ orgSlug: string }>();
   const orgSlug = params.orgSlug;
   const { data: org, isLoading } = useOrganization(orgSlug);
-  const { data: jobs } = useOrgJobs(orgSlug);
   const updateOrg = useUpdateOrganization(orgSlug);
-
-  const previewJob = useMemo(
-    () =>
-      (jobs ?? []).find(
-        (job) => job.status === "published" || job.status === "paused",
-      ) ?? null,
-    [jobs],
-  );
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -65,7 +55,6 @@ export default function CompanySettingsPage() {
   ]);
   const [logoUrl, setLogoUrl] = useState("");
   const [bannerUrl, setBannerUrl] = useState("");
-  const [brandColor, setBrandColor] = useState("");
 
   useEffect(() => {
     if (!org) return;
@@ -83,7 +72,6 @@ export default function CompanySettingsPage() {
     setSocialLinks(links.length > 0 ? links : [emptySocialLink()]);
     setLogoUrl(org.logoUrl ?? "");
     setBannerUrl(org.bannerUrl ?? "");
-    setBrandColor(org.brandColor ?? "");
   }, [org]);
 
   const profileDraft = {
@@ -132,7 +120,6 @@ export default function CompanySettingsPage() {
       await updateOrg.mutateAsync({
         logoUrl: logoUrl.trim() || null,
         bannerUrl: bannerUrl.trim() || null,
-        brandColor: brandColor.trim() || null,
       });
       toast.success("Branding saved");
     } catch (error) {
@@ -392,8 +379,8 @@ export default function CompanySettingsPage() {
                 Branding
               </h2>
               <p className="text-body-sm text-text-secondary">
-                Optional. Logo, banner, and color appear on your public company
-                page and job listings.
+                Optional. Logo and banner appear on your public company page and
+                job listings.
               </p>
             </div>
             <div className="space-y-3">
@@ -412,24 +399,6 @@ export default function CompanySettingsPage() {
                 onImageUrlChange={setLogoUrl}
               />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="brand">Brand color</Label>
-              <div className="flex items-center gap-2">
-                <Input
-                  id="brand"
-                  value={brandColor}
-                  onChange={(e) => setBrandColor(e.target.value)}
-                  placeholder="#1a1a1a"
-                />
-                <span
-                  aria-hidden
-                  className="h-10 w-10 shrink-0 rounded-[var(--radius-md)] border border-border-default"
-                  style={{
-                    background: brandColor.trim() || "var(--brand-primary)",
-                  }}
-                />
-              </div>
-            </div>
             <div className="flex flex-wrap items-center gap-2 border-t border-border-default pt-6">
               <Button
                 onClick={handleSaveBranding}
@@ -437,14 +406,6 @@ export default function CompanySettingsPage() {
               >
                 Save branding
               </Button>
-              {previewJob ? (
-                <Button variant="outline" asChild>
-                  <Link href={`/jobs/${previewJob.slug}`} target="_blank">
-                    <ExternalLink className="h-4 w-4" />
-                    Preview branding
-                  </Link>
-                </Button>
-              ) : null}
             </div>
             <CompanyVerificationSection
               orgSlug={orgSlug}
