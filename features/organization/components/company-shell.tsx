@@ -7,6 +7,7 @@ import { useSession, signOut } from "next-auth/react";
 import {
   LayoutDashboard,
   Briefcase,
+  Bot,
   Settings,
   LogOut,
   User,
@@ -84,6 +85,12 @@ function CompanySidebar({
             title: "Jobs",
             href: `${workspaceBase}/jobs`,
             icon: Briefcase,
+            exact: false,
+          },
+          {
+            title: "Hiring agent",
+            href: `${workspaceBase}/agent`,
+            icon: Bot,
             exact: false,
           },
           {

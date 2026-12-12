@@ -14,10 +14,12 @@ export type AgentSession = {
   brief: string;
   draft: DraftJob | null;
   job: AgentJobRef | null;
+  includeReferences: boolean;
   result: {
     job: { id: string; title: string };
     rankingVersion: string;
     talentSearch: boolean;
+    includeReferences?: boolean;
     pools: { applicants: number; sourced: number };
     candidates: ShortlistCandidate[];
   } | null;
@@ -48,6 +50,11 @@ function asJob(value: unknown): AgentJobRef | null {
   return { id: job.id, title: job.title, slug: job.slug, status: job.status };
 }
 
+function asRecord<T>(value: unknown): Record<string, T> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  return value as Record<string, T>;
+}
+
 /** Restores a tab session. Returns null when the payload is missing or unusable. */
 export function parseAgentSession(raw: string | null): AgentSession | null {
   if (!raw) return null;
@@ -59,10 +66,10 @@ export function parseAgentSession(raw: string | null): AgentSession | null {
       brief: data.brief,
       draft: asDraft(data.draft),
       job: asJob(data.job),
+      includeReferences: data.includeReferences === true,
       result: data.result && Array.isArray(data.result.candidates) ? data.result : null,
-      selected:
-        data.selected && typeof data.selected === "object" ? data.selected : {},
-      invites: data.invites && typeof data.invites === "object" ? data.invites : {},
+      selected: asRecord<boolean>(data.selected),
+      invites: asRecord<AgentInvite>(data.invites),
     };
   } catch {
     return null;
@@ -75,9 +82,25 @@ export function readAgentSession(key: string): AgentSession | null {
 }
 
 export function writeAgentSession(key: string, session: AgentSession) {
-  window.sessionStorage.setItem(key, JSON.stringify(session));
+  try {
+    window.sessionStorage.setItem(key, JSON.stringify(session));
+  } catch {
+    // Quota or private-mode failures should not break the hiring flow.
+  }
 }
 
 export function clearAgentSession(key: string) {
   window.sessionStorage.removeItem(key);
+}
+
+/** Only a missing job should drop the saved shortlist. Network errors keep it. */
+export async function jobStillExists(jobId: string): Promise<"ok" | "missing" | "unknown"> {
+  try {
+    const res = await fetch(`/api/jobs/id/${jobId}`, { cache: "no-store" });
+    if (res.ok) return "ok";
+    if (res.status === 404) return "missing";
+    return "unknown";
+  } catch {
+    return "unknown";
+  }
 }
