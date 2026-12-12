@@ -10,7 +10,11 @@ import {
 
 export const syntux = new Elysia({ prefix: "/syntux" })
   .onError(({ code, error, request, set }) => {
-    if (code === "VALIDATION" || code === "NOT_FOUND" || code === "PARSE") return;
+    if (code === "PARSE") {
+      set.status = 400;
+      return { error: "Invalid JSON body" };
+    }
+    if (code === "VALIDATION" || code === "NOT_FOUND") return;
     console.error(
       `[syntux] ${request.method} ${new URL(request.url).pathname} failed`,
       error,

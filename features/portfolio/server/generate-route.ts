@@ -74,7 +74,11 @@ Generate realistic, detailed content. Include 2-4 experiences, 1-2 educations, 8
 
 export const generatePortfolio = new Elysia({ prefix: "/generate-portfolio" })
   .onError(({ code, error, request, set }) => {
-    if (code === "VALIDATION" || code === "NOT_FOUND" || code === "PARSE") return;
+    if (code === "PARSE") {
+      set.status = 400;
+      return { error: "Invalid JSON body" };
+    }
+    if (code === "VALIDATION" || code === "NOT_FOUND") return;
     console.error(
       `[generate-portfolio] ${request.method} ${new URL(request.url).pathname} failed`,
       error,

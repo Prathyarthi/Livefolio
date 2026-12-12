@@ -212,7 +212,11 @@ async function loadAnalyticsStats(
 
 export const analytics = new Elysia({ prefix: "/analytics" })
   .onError(({ code, error, request, set }) => {
-    if (code === "VALIDATION" || code === "NOT_FOUND" || code === "PARSE") return;
+    if (code === "PARSE") {
+      set.status = 400;
+      return { error: "Invalid request" };
+    }
+    if (code === "VALIDATION" || code === "NOT_FOUND") return;
     console.error(
       `[analytics] ${request.method} ${new URL(request.url).pathname} failed`,
       error,

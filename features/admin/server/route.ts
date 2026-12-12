@@ -178,10 +178,6 @@ function revalidateBlog(slug?: string) {
   if (slug) revalidatePath(`/blog/${slug}`);
 }
 
-function normalizeEmail(email: string): string {
-  return email.trim().toLowerCase();
-}
-
 async function ensureDefaultTemplates() {
   const existing = await prisma.emailTemplate.findMany({
     where: { name: { in: [...DEFAULT_TEMPLATE_NAMES] } },
@@ -233,7 +229,11 @@ function parsePublishedFilter(
 
 export const admin = new Elysia({ prefix: "/admin" })
   .onError(({ code, error, request, set }) => {
-    if (code === "VALIDATION" || code === "NOT_FOUND" || code === "PARSE") return;
+    if (code === "PARSE") {
+      set.status = 400;
+      return { error: "Invalid JSON" };
+    }
+    if (code === "VALIDATION" || code === "NOT_FOUND") return;
     console.error(
       `[admin] ${request.method} ${new URL(request.url).pathname} failed`,
       error,

@@ -71,7 +71,11 @@ function verifySubscriptionPaymentSignature(
 
 export const billing = new Elysia({ prefix: "/billing" })
   .onError(({ code, error, request, set }) => {
-    if (code === "VALIDATION" || code === "NOT_FOUND" || code === "PARSE") return;
+    if (code === "PARSE") {
+      set.status = 400;
+      return { error: "Invalid JSON payload." };
+    }
+    if (code === "VALIDATION" || code === "NOT_FOUND") return;
     console.error(
       `[billing] ${request.method} ${new URL(request.url).pathname} failed`,
       error,

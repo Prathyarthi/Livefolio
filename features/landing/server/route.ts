@@ -5,7 +5,11 @@ import { siteConfig } from "@/lib/site";
 
 export const contactSales = new Elysia({ prefix: "/contact-sales" })
   .onError(({ code, error, request, set }) => {
-    if (code === "VALIDATION" || code === "NOT_FOUND" || code === "PARSE") return;
+    if (code === "PARSE") {
+      set.status = 400;
+      return { error: "Invalid JSON" };
+    }
+    if (code === "VALIDATION" || code === "NOT_FOUND") return;
     console.error(
       `[contact-sales] ${request.method} ${new URL(request.url).pathname} failed`,
       error,
@@ -14,15 +18,7 @@ export const contactSales = new Elysia({ prefix: "/contact-sales" })
     return { error: "Something went wrong. Please try again." };
   })
   .post("/", async (ctx) => {
-    let body: unknown;
-    try {
-      body = await ctx.request.json();
-    } catch {
-      ctx.set.status = 400;
-      return { error: "Invalid JSON" };
-    }
-
-    const result = await handleContactSales(body, {
+    const result = await handleContactSales(ctx.body, {
       to: siteConfig.supportEmail,
       send: sendEmail,
       // Set CONTACT_SALES_DRY_RUN=1 to validate without sending (local testing).
