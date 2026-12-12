@@ -14,6 +14,16 @@ import { vouches } from "@/features/vouches/server/route";
 import { organizationVerification } from "@/features/verification/server/route";
 import { notifications } from "@/features/notifications/server/route";
 import { badges } from "@/features/badges/server/route";
+import { analytics } from "@/features/analytics/server/route";
+import { billing } from "@/features/billing/server/route";
+import { orgBilling } from "@/features/billing/server/org-route";
+import { admin } from "@/features/admin/server/route";
+import { account } from "@/features/profile/server/account-route";
+import { contactSales } from "@/features/landing/server/route";
+import { generatePortfolio } from "@/features/portfolio/server/generate-route";
+import { syntux } from "@/features/portfolio/server/syntux-route";
+import { media } from "@/features/uploads/server/media-route";
+import { redeem } from "@/features/redeem/server/route";
 
 export const maxDuration = 300;
 
@@ -32,7 +42,17 @@ const app = new Elysia({ prefix: "/api" })
   .use(vouches)
   .use(organizationVerification)
   .use(notifications)
-  .use(badges);
+  .use(badges)
+  .use(analytics)
+  .use(billing)
+  .use(orgBilling)
+  .use(admin)
+  .use(account)
+  .use(contactSales)
+  .use(generatePortfolio)
+  .use(syntux)
+  .use(media)
+  .use(redeem);
 
 export const GET = app.fetch;
 export const POST = app.fetch;

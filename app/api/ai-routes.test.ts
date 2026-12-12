@@ -30,11 +30,17 @@ mock.module("getsyntux/server", () => ({
   createSyntuxHandler,
 }));
 
-const { POST: generatePortfolio } = await import("./generate-portfolio/route");
-const { POST: generateSyntux } = await import("./syntux/route");
+mock.module("@/lib/getsyntux/spec", () => ({
+  default: {},
+}));
+
+const { generatePortfolio } = await import(
+  "@/features/portfolio/server/generate-route"
+);
+const { syntux } = await import("@/features/portfolio/server/syntux-route");
 
 function jsonRequest(path: string, body: unknown) {
-  return new Request(`http://localhost/api/${path}`, {
+  return new Request(`http://localhost/${path}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
@@ -53,7 +59,7 @@ describe("AI route protections", () => {
   test("generate-portfolio stops when the request guard rejects", async () => {
     guardResponse = Response.json({ error: "Unauthorized" }, { status: 401 });
 
-    const response = await generatePortfolio(
+    const response = await generatePortfolio.fetch(
       jsonRequest("generate-portfolio", { prompt: "Hello" }),
     );
 
@@ -62,7 +68,7 @@ describe("AI route protections", () => {
   });
 
   test("generate-portfolio rejects prompts over 4,000 characters", async () => {
-    const response = await generatePortfolio(
+    const response = await generatePortfolio.fetch(
       jsonRequest("generate-portfolio", { prompt: "x".repeat(4_001) }),
     );
 
@@ -71,7 +77,7 @@ describe("AI route protections", () => {
   });
 
   test("generate-portfolio invokes OpenRouter for an accepted prompt", async () => {
-    const response = await generatePortfolio(
+    const response = await generatePortfolio.fetch(
       jsonRequest("generate-portfolio", { prompt: "Build my portfolio" }),
     );
 
@@ -85,7 +91,7 @@ describe("AI route protections", () => {
       { status: 429 },
     );
 
-    const response = await generateSyntux(
+    const response = await syntux.fetch(
       jsonRequest("syntux", { value: {}, hint: "Render this" }),
     );
 
@@ -94,7 +100,7 @@ describe("AI route protections", () => {
   });
 
   test("Syntux rejects user context over 4,000 characters", async () => {
-    const response = await generateSyntux(
+    const response = await syntux.fetch(
       jsonRequest("syntux", { value: {}, hint: "x".repeat(4_001) }),
     );
 
@@ -103,7 +109,7 @@ describe("AI route protections", () => {
   });
 
   test("Syntux invokes its handler for an accepted request", async () => {
-    const response = await generateSyntux(
+    const response = await syntux.fetch(
       jsonRequest("syntux", { value: {}, hint: "Render this" }),
     );
 
