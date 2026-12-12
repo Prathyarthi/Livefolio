@@ -23,6 +23,7 @@ import { contactSales } from "@/features/landing/server/route";
 import { generatePortfolio } from "@/features/portfolio/server/generate-route";
 import { syntux } from "@/features/portfolio/server/syntux-route";
 import { media } from "@/features/uploads/server/media-route";
+import { redeem } from "@/features/redeem/server/route";
 
 export const maxDuration = 300;
 
@@ -50,7 +51,8 @@ const app = new Elysia({ prefix: "/api" })
   .use(contactSales)
   .use(generatePortfolio)
   .use(syntux)
-  .use(media);
+  .use(media)
+  .use(redeem);
 
 export const GET = app.fetch;
 export const POST = app.fetch;
