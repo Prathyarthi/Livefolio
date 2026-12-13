@@ -1,4 +1,5 @@
 import { compareRankKeys, type RankOrderKey } from "@/features/search/lib/rank-order";
+import type { NamedVouch } from "@/features/vouches/lib/public";
 
 export type CandidateSource = "applicant" | "sourced";
 
@@ -11,6 +12,12 @@ export type PoolCandidate = {
   score: number;
   reasons: string[];
   proof: string[];
+  location?: string | null;
+  yearsExperience?: number | null;
+  skills?: string[];
+  recentRole?: { role: string; company: string } | null;
+  projectHighlights?: string[];
+  vouches?: NamedVouch[];
   /** Applicants: application id. Sourced: portfolio slug. */
   ref: string;
   /** Applicants: job they applied to. */
@@ -86,10 +93,14 @@ export function draftInvite(input: {
   const hook = why ? ` Your Livefolio stood out (${why}).` : "";
   const opener =
     input.source === "applicant"
-      ? `Thanks for applying to ${input.orgName}. We're also hiring a ${input.jobTitle} and think you'd be a strong fit.`
+      ? `Thanks for applying to ${input.jobTitle} at ${input.orgName}. Your Livefolio is a strong match for what we need.`
       : `I came across your Livefolio and think you'd be a strong fit for our ${input.jobTitle} role at ${input.orgName}.`;
   return {
     subject: `${input.jobTitle} at ${input.orgName}`,
     body: `Hi ${first},\n\n${opener}${hook}\n\nYou can see the role and apply here: ${input.jobUrl}\n\nWould you be open to a quick chat?\n\nBest,\n${input.senderName}`,
   };
+}
+
+export function candidateKey(candidate: { source: CandidateSource; ref: string }) {
+  return `${candidate.source}:${candidate.ref}`;
 }
