@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { ApplicationSnapshotData } from "@/features/applications/lib/types";
 import type { JobSearchProfile } from "@/features/jobs/lib/search-profile";
 import { stripRichTextToPlain } from "@/lib/rich-text";
+import { capRepeatedTerms } from "@/features/search/lib/rank-fields";
 
 export const FREE_EMBEDDING_MODEL = "nvidia/nemotron-3.5-embed-1b:free";
 export const PROD_EMBEDDING_MODEL = "openai/text-embedding-3-small";
@@ -78,7 +79,10 @@ export function buildCandidateEmbeddingText(
   if (snapshot.profile.headline) parts.push(snapshot.profile.headline);
   if (snapshot.profile.summary) parts.push(snapshot.profile.summary);
   if (snapshot.skills.length > 0) {
-    parts.push(`Skills: ${snapshot.skills.map((s) => s.name).join(", ")}`);
+    const uniqueSkills = Array.from(
+      new Set(snapshot.skills.map((s) => s.name.trim()).filter(Boolean)),
+    );
+    parts.push(`Skills: ${uniqueSkills.join(", ")}`);
   }
   for (const exp of snapshot.experiences.slice(0, 5)) {
     parts.push(`${exp.role}: ${exp.description}`);
@@ -90,11 +94,12 @@ export function buildCandidateEmbeddingText(
   for (const art of snapshot.articles.slice(0, 3)) {
     parts.push(`${art.title}: ${art.description}`);
   }
-  return parts
-    .map((p) => stripRichTextToPlain(p).trim())
-    .filter(Boolean)
-    .join("\n")
-    .slice(0, MAX_INPUT_CHARS);
+  return capRepeatedTerms(
+    parts
+      .map((p) => stripRichTextToPlain(p).trim())
+      .filter(Boolean)
+      .join("\n"),
+  ).slice(0, MAX_INPUT_CHARS);
 }
 
 /**
@@ -106,18 +111,22 @@ export function buildCandidateSkillsText(
   snapshot: ApplicationSnapshotData | null | undefined,
 ): string {
   if (!snapshot) return "";
+  const uniqueSkills = Array.from(
+    new Set(snapshot.skills.map((s) => s.name.trim()).filter(Boolean)),
+  );
   const parts: string[] = [
     snapshot.profile.headline ?? "",
-    ...snapshot.skills.map((s) => s.name),
+    ...uniqueSkills,
     ...snapshot.projects.flatMap((p) => [p.title, ...p.techStack, p.description.slice(0, 180)]),
     ...snapshot.experiences.flatMap((e) => [e.role, e.description.slice(0, 180)]),
     ...snapshot.certifications.map((c) => c.name),
   ];
-  return parts
-    .map((p) => stripRichTextToPlain(p).trim())
-    .filter(Boolean)
-    .join(" | ")
-    .slice(0, 3000);
+  return capRepeatedTerms(
+    parts
+      .map((p) => stripRichTextToPlain(p).trim())
+      .filter(Boolean)
+      .join(" | "),
+  ).slice(0, 3000);
 }
 
 /**

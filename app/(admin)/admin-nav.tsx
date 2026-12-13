@@ -11,6 +11,7 @@ const links = [
   { href: "/admin/emails/preview", label: "Previews" },
   { href: "/admin/grants", label: "Pro grants" },
   { href: "/admin/redeem-codes", label: "Redeem codes" },
+  { href: "/admin/resume-reviews", label: "Resume reviews" },
   { href: "/admin/export", label: "Export" },
   { href: "/dashboard", label: "Dashboard" },
 ] as const;

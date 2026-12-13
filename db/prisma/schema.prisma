@@ -240,6 +240,15 @@ model Portfolio {
   /// Opt-in for recruiter talent search. Never shown on the public Livefolio.
   openToWork  Boolean @default(false)
 
+  /// Hidden-text and prompt-injection review for imported resumes.
+  resumeHiddenTextFound Boolean @default(false)
+  resumeHiddenTextChars Int     @default(0)
+  resumeInjectionFlagged Boolean @default(false)
+  /// none | pending | reviewed. Pending profiles stay out of recruiter search.
+  resumeReviewStatus    String  @default("none")
+  resumeReviewReason    String?
+  resumeReviewedAt      DateTime?
+
   metaTitle       String?
   metaDescription String?
 

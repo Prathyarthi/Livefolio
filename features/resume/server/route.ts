@@ -2,14 +2,24 @@ import Elysia from "elysia";
 import { getSession } from "@/lib/session";
 import {
   extractTextAndQualityFromPdf,
+  PdfExtractError,
   PdfLimitError,
 } from "@/lib/pdf-extract";
-import { structureResumeWithAi } from "@/lib/gemini";
+import { ResumeSchemaError, structureResumeWithAi } from "@/lib/gemini";
 import { prisma } from "@/lib/prisma";
 import { getPlanLimitMessage, resolveAccessForUser } from "@/lib/entitlements";
 import { enforceAiRateLimit } from "@/lib/ai-request-guard";
 import { isR2Configured } from "@/lib/r2";
 import { persistResumePdf, resumeDownloadUrl } from "@/features/uploads/server/stored-files";
+import {
+  isSignificantHiddenText,
+  RESUME_REVIEW_MESSAGE,
+  scanPromptInjection,
+} from "@/lib/resume-injection";
+import {
+  RESUME_REVIEW_NONE,
+  RESUME_REVIEW_PENDING,
+} from "@/lib/resume-review";
 
 const MAX_RESUME_FILE_BYTES = 10 * 1024 * 1024;
 
@@ -60,6 +70,34 @@ async function withTimeout<T>(
 function hasPdfMagicBytes(buffer: Buffer) {
   return buffer.length >= 5
     && buffer.subarray(0, 5).toString("ascii") === "%PDF-";
+}
+
+async function storeResumeReview(
+  userId: string,
+  input: {
+    hiddenTextFound: boolean;
+    hiddenTextChars: number;
+    injectionFlagged: boolean;
+    pending: boolean;
+    reason: string | null;
+  },
+) {
+  const portfolio = await prisma.portfolio.findUnique({
+    where: { userId },
+    select: { id: true },
+  });
+  if (!portfolio) return;
+  await prisma.portfolio.update({
+    where: { id: portfolio.id },
+    data: {
+      resumeHiddenTextFound: input.hiddenTextFound,
+      resumeHiddenTextChars: input.hiddenTextChars,
+      resumeInjectionFlagged: input.injectionFlagged,
+      resumeReviewStatus: input.pending ? RESUME_REVIEW_PENDING : RESUME_REVIEW_NONE,
+      resumeReviewReason: input.reason,
+      resumeReviewedAt: input.pending ? null : undefined,
+    },
+  });
 }
 
 export const resume = new Elysia({ prefix: "/resume" })
@@ -122,7 +160,7 @@ export const resume = new Elysia({ prefix: "/resume" })
       );
       if (rateLimitResponse) return rateLimitResponse;
 
-      const { text: rawText, quality } = await withTimeout(
+      const { text: rawText, quality, metadataText } = await withTimeout(
         extractTextAndQualityFromPdf(buffer),
         PDF_EXTRACTION_TIMEOUT_MS,
         "PDF extraction timed out",
@@ -131,6 +169,29 @@ export const resume = new Elysia({ prefix: "/resume" })
       if (!rawText.trim()) {
         ctx.set.status = 400;
         return { error: "Could not extract text from PDF. The file may be image-based or empty." };
+      }
+
+      const injection = scanPromptInjection(`${rawText}\n${metadataText}`);
+      const hiddenSignificant = isSignificantHiddenText({
+        hiddenCharCount: quality.hiddenText.charCount,
+        visibleCharCount: quality.charCount,
+        hiddenItemCount: quality.hiddenText.itemCount,
+      });
+      const needsReview = injection.flagged || hiddenSignificant;
+
+      if (needsReview) {
+        await storeResumeReview(session.userId, {
+          hiddenTextFound: quality.hiddenText.found,
+          hiddenTextChars: quality.hiddenText.charCount,
+          injectionFlagged: injection.flagged,
+          pending: true,
+          reason: injection.flagged ? "injection" : "hidden_text",
+        });
+        ctx.set.status = 422;
+        return {
+          error: RESUME_REVIEW_MESSAGE,
+          code: "RESUME_REVIEW",
+        };
       }
 
       const aiAbortController = new AbortController();
@@ -148,6 +209,14 @@ export const resume = new Elysia({ prefix: "/resume" })
         clearTimeout(aiTimeout);
       }
 
+      await storeResumeReview(session.userId, {
+        hiddenTextFound: quality.hiddenText.found,
+        hiddenTextChars: quality.hiddenText.charCount,
+        injectionFlagged: false,
+        pending: false,
+        reason: null,
+      });
+
       let resumeUrl: string | undefined;
       if (isR2Configured()) {
         try {
@@ -163,6 +232,17 @@ export const resume = new Elysia({ prefix: "/resume" })
       if (error instanceof PdfLimitError) {
         ctx.set.status = 400;
         return { error: error.message, code: error.code };
+      }
+      if (error instanceof PdfExtractError) {
+        ctx.set.status = 400;
+        return { error: error.message, code: error.code };
+      }
+      if (error instanceof ResumeSchemaError) {
+        ctx.set.status = 422;
+        return {
+          error: "Could not parse this resume into a valid profile. Please upload a clean PDF.",
+          code: "RESUME_SCHEMA",
+        };
       }
       if (
         error instanceof OperationTimeoutError
