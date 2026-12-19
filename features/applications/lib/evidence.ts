@@ -2,6 +2,7 @@ import type { ApplicationSnapshotData } from "@/features/applications/lib/types"
 import type { JobRequirementInput } from "@/features/applications/lib/search";
 import { yearsFromRanges } from "@/features/applications/lib/applicant-summary";
 import { stripRichTextToPlain } from "@/lib/rich-text";
+import { formatPortfolioDateRange } from "@/lib/portfolio-date";
 import {
   customItemTitle,
   customSectionEntries,
@@ -75,22 +76,17 @@ function normalize(value: string | null | undefined): string {
 function formatDateRange(
   startDate: string | null | undefined,
   endDate: string | null | undefined,
+  startPrecision?: string | null,
+  endPrecision?: string | null,
 ): string | undefined {
-  if (!startDate) return undefined;
-  const start = new Date(startDate);
-  if (Number.isNaN(start.getTime())) return undefined;
-  const startLabel = start.toLocaleDateString(undefined, {
-    month: "short",
-    year: "numeric",
-  });
-  if (!endDate) return `${startLabel} – Present`;
-  const end = new Date(endDate);
-  if (Number.isNaN(end.getTime())) return `${startLabel} – Present`;
-  const endLabel = end.toLocaleDateString(undefined, {
-    month: "short",
-    year: "numeric",
-  });
-  return `${startLabel} – ${endLabel}`;
+  if (!startDate && !endDate) return undefined;
+  const range = formatPortfolioDateRange(
+    startDate,
+    endDate,
+    startPrecision,
+    endPrecision,
+  );
+  return range || undefined;
 }
 
 /**
@@ -159,7 +155,12 @@ function collectYearsExperienceEvidence(
     evidence.push({
       kind: "experience",
       label: `${exp.role} · ${exp.company}`,
-      detail: formatDateRange(exp.startDate, exp.endDate),
+      detail: formatDateRange(
+        exp.startDate,
+        exp.endDate,
+        exp.startDatePrecision,
+        exp.endDatePrecision,
+      ),
     });
     if (evidence.length >= 4) break;
   }

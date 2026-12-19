@@ -1,7 +1,12 @@
 import type { ApplicationSnapshotData } from "@/features/applications/lib/types";
 import { withLinkedIn } from "@/features/applications/lib/linkedin-snapshot";
+import { estimateRangeMs } from "@/lib/portfolio-date";
 
-/** Sum of dated experience ranges in whole years (concurrent roles can overlap). */
+/**
+ * Sum of dated experience ranges in whole years (concurrent roles can overlap).
+ * Year-only and month-only dates count as the middle of that year or month. A
+ * role with no end date counts only when it is marked ongoing.
+ */
 export function yearsFromRanges(
   experiences: ApplicationSnapshotData["experiences"],
 ): number | null {
@@ -10,12 +15,15 @@ export function yearsFromRanges(
   const now = Date.now();
 
   for (const exp of experiences) {
-    if (!exp.startDate) continue;
-    const start = Date.parse(exp.startDate);
-    if (Number.isNaN(start)) continue;
-    const end = exp.endDate ? Date.parse(exp.endDate) : now;
-    if (Number.isNaN(end) || end < start) continue;
-    totalMs += end - start;
+    const rangeMs = estimateRangeMs(
+      exp.startDate,
+      exp.endDate,
+      exp.startDatePrecision,
+      exp.endDatePrecision,
+      now,
+    );
+    if (rangeMs == null) continue;
+    totalMs += rangeMs;
     counted = true;
   }
 

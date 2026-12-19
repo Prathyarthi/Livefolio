@@ -18,7 +18,9 @@ import { TemplateProjectPreview } from "@/components/template-project-preview";
 import { cn } from "@/lib/utils";
 import {
   formatDate,
+  approximateDateMs,
   formatDateRange,
+  formatTenure,
   groupSkillsByCategory,
   sortExperiencesNewestFirst,
 } from "@/features/templates/utils";
@@ -115,39 +117,10 @@ function pad(n: number): string {
   return String(n).padStart(2, "0");
 }
 
-function displayYear(dateStr: string | null): string {
-  if (!dateStr) return "";
-  const date = new Date(dateStr);
-  if (!Number.isNaN(date.getTime())) return String(date.getFullYear());
-  return dateStr.split("-")[0] || "";
-}
-
-/** Guards against a missing start date. */
-function getDuration(start: string | null, end: string | null): string {
-  if (!start) return "";
-  const startDate = new Date(start);
-  const endDate = end ? new Date(end) : new Date();
-  if (Number.isNaN(startDate.getTime())) return "";
-
-  let totalMonths =
-    (endDate.getFullYear() - startDate.getFullYear()) * 12 +
-    (endDate.getMonth() - startDate.getMonth());
-  if (totalMonths <= 0) totalMonths = 1;
-
-  const years = Math.floor(totalMonths / 12);
-  const months = totalMonths % 12;
-  return [
-    years > 0 ? `${years} yr${years > 1 ? "s" : ""}` : "",
-    months > 0 ? `${months} mo${months > 1 ? "s" : ""}` : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
-}
-
 function yearsActive(experiences: Experience[]): number {
   const starts = experiences
-    .map((exp) => (exp.startDate ? new Date(exp.startDate).getTime() : NaN))
-    .filter((time) => !Number.isNaN(time));
+    .map((exp) => approximateDateMs(exp.startDate, exp.startDatePrecision))
+    .filter((time): time is number => time != null);
   if (starts.length === 0) return 0;
   const years = (Date.now() - Math.min(...starts)) / (365.25 * 24 * 3600 * 1000);
   return Math.max(1, Math.round(years));
@@ -657,8 +630,8 @@ function ExperienceSection({
           buttonClassName={MORE_BUTTON}
         >
           {ordered.map((exp) => {
-            const range = formatDateRange(exp.startDate, exp.endDate);
-            const duration = getDuration(exp.startDate, exp.endDate);
+            const range = formatDateRange(exp.startDate, exp.endDate, exp.startDatePrecision, exp.endDatePrecision);
+            const duration = formatTenure(exp.startDate, exp.endDate, exp.startDatePrecision, exp.endDatePrecision);
             return (
               <Reveal key={exp.id}>
                 <article
@@ -918,7 +891,7 @@ function EducationSection({
         <SectionHeading index={index}>{labels.education}</SectionHeading>
         <CollapsibleList initial={4} wrapperClassName={cn("border-t", LINE)} buttonClassName={MORE_BUTTON}>
           {educations.map((edu) => {
-            const year = displayYear(edu.endDate || edu.startDate);
+            const year = formatDateRange(edu.startDate, edu.endDate, edu.startDatePrecision, edu.endDatePrecision);
             return (
               <Reveal key={edu.id}>
                 <article className={cn("grid grid-cols-1 gap-3 border-b py-8 @md:grid-cols-12 @md:gap-8", LINE)}>
@@ -974,7 +947,7 @@ function CertificationsSection({
                   <p className={cn("text-sm", MUTED)}>
                     {cert.issuer}
                     {cert.issueDate && (
-                      <span className={cn("ml-3 font-mono text-[11px]", FAINT)}>{formatDate(cert.issueDate)}</span>
+                      <span className={cn("ml-3 font-mono text-[11px]", FAINT)}>{formatDate(cert.issueDate, cert.issueDatePrecision)}</span>
                     )}
                   </p>
                 </div>
@@ -1074,7 +1047,7 @@ function AchievementsSection({
                   <Trophy className="h-4 w-4 text-[var(--lf-accent)]" />
                   {ach.date && (
                     <span className={cn("font-mono text-[10px] uppercase tracking-[0.16em]", FAINT)}>
-                      {formatDate(ach.date)}
+                      {formatDate(ach.date, ach.datePrecision)}
                     </span>
                   )}
                 </div>

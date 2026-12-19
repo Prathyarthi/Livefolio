@@ -45,6 +45,7 @@ import {
   validateField,
 } from "@/features/portfolio/lib/client-validation";
 import { MAX_ACHIEVEMENT_TITLE_CHARS } from "@/lib/content-policy";
+import { formatPortfolioDate, precisionForManualDate } from "@/lib/portfolio-date";
 
 interface AchievementEntry {
   id?: string;
@@ -120,6 +121,7 @@ export function AchievementForm() {
       await addAchievement.mutateAsync({
         title: form.title.trim(),
         date: form.date || null,
+        datePrecision: form.date ? "day" : null,
       });
       toast.success("Achievement added");
       cancelEditing();
@@ -134,11 +136,20 @@ export function AchievementForm() {
       setFieldErrors(validationErrors);
       return;
     }
+    const original = achievements.find(
+      (ach: { id: string }) => ach.id === editingId,
+    );
+
     try {
       await updateAchievement.mutateAsync({
         id: editingId,
         title: form.title.trim(),
         date: form.date || null,
+        datePrecision: precisionForManualDate(
+          form.date || null,
+          original?.date,
+          original?.datePrecision,
+        ),
       });
       toast.success("Achievement updated");
       cancelEditing();
@@ -424,7 +435,7 @@ export function AchievementForm() {
                         {ach.date && (
                           <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1.5">
                             <Calendar className="h-3 w-3" />
-                            {ach.date.substring(0, 10)}
+                            {formatPortfolioDate(ach.date, ach.datePrecision)}
                           </p>
                         )}
                       </div>

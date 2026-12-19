@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import {
   formatDate,
   formatDateRange,
+  formatTenure,
   groupSkillsByCategory,
   sortExperiencesNewestFirst,
 } from "@/features/templates/utils";
@@ -118,39 +119,6 @@ const jetBrainsMono = JetBrains_Mono({
 
 function displayDate(dateStr: string | null): string {
   return formatDate(dateStr);
-}
-
-function displayYear(dateStr: string | null): string {
-  if (!dateStr) return "";
-  const date = new Date(dateStr);
-  if (!Number.isNaN(date.getTime())) return String(date.getFullYear());
-  return dateStr.split("-")[0] || "";
-}
-
-/** experiences/educations duration calc — guards against a missing start date. */
-function getDuration(start: string | null, end: string | null): string {
-  if (!start) return '';
-  const startDate = new Date(start);
-  const endDate = end ? new Date(end) : new Date();
-  if (Number.isNaN(startDate.getTime())) return '';
-
-  const years = endDate.getFullYear() - startDate.getFullYear();
-  const months = endDate.getMonth() - startDate.getMonth();
-
-  let totalMonths = years * 12 + months;
-  if (totalMonths <= 0) totalMonths = 1;
-
-  const displayYears = Math.floor(totalMonths / 12);
-  const displayMonths = totalMonths % 12;
-
-  let durationStr = '';
-  if (displayYears > 0) {
-    durationStr += `${displayYears} yr${displayYears > 1 ? 's' : ''} `;
-  }
-  if (displayMonths > 0) {
-    durationStr += `${displayMonths} mo${displayMonths > 1 ? 's' : ''}`;
-  }
-  return durationStr.trim();
 }
 
 // ==========================================
@@ -373,8 +341,8 @@ function Timeline({ experiences, primaryColor, labels }: TimelineProps) {
                   buttonClassName="mt-4 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-xs font-mono text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
                 >
                   {orderedExperiences.map((exp) => {
-                    const duration = getDuration(exp.startDate, exp.endDate);
-                    const dateRange = formatDateRange(exp.startDate, exp.endDate);
+                    const duration = formatTenure(exp.startDate, exp.endDate, exp.startDatePrecision, exp.endDatePrecision);
+                    const dateRange = formatDateRange(exp.startDate, exp.endDate, exp.startDatePrecision, exp.endDatePrecision);
                     return (
                       <div key={exp.id} className="relative group" id={`experience-card-${exp.id}`}>
 
@@ -481,11 +449,11 @@ function EducationSection({ educations, primaryColor, labels }: EducationSection
                     <h4 className="font-display text-base font-bold text-white">
                       <RichText text={edu.degree} />
                     </h4>
-                    {displayYear(edu.endDate || edu.startDate) && (
+                    {formatDateRange(edu.startDate, edu.endDate, edu.startDatePrecision, edu.endDatePrecision) && (
                       <div className="flex items-center gap-1.5 text-[11px] font-mono text-slate-500 bg-[#0a0a0a]/80 px-2 py-0.5 rounded border border-white/10">
                         <Calendar className="h-3 w-3" />
                         <span>
-                          {displayYear(edu.endDate || edu.startDate)}
+                          {formatDateRange(edu.startDate, edu.endDate, edu.startDatePrecision, edu.endDatePrecision)}
                         </span>
                       </div>
                     )}
@@ -756,7 +724,7 @@ function CertificationsSection({
                 </h4>
                 <p className="font-sans text-xs text-slate-400">
                   Issued by <span className="font-semibold text-slate-300">{cert.issuer}</span>
-                  {cert.issueDate && <> &bull; {displayDate(cert.issueDate)}</>}
+                  {cert.issueDate && <> &bull; {formatDate(cert.issueDate, cert.issueDatePrecision)}</>}
                 </p>
               </div>
               {cert.url && (
@@ -868,7 +836,7 @@ function AchievementsSection({
               <div className="space-y-1">
                 {ach.date && (
                   <span className="text-[10px] font-mono text-slate-500 block">
-                    {displayDate(ach.date)}
+                    {formatDate(ach.date, ach.datePrecision)}
                   </span>
                 )}
                 <h4 className="font-display text-sm font-bold text-white leading-snug group-hover:text-slate-300 transition-colors">

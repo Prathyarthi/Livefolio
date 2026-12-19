@@ -19,7 +19,7 @@ import {
 import { getCustomSectionLabel, type SectionKey } from "@/features/templates/section-labels";
 import { resolveAccentColor } from "@/features/templates/template-accent-palettes";
 import type { PortfolioData } from "@/features/templates/types";
-import {
+import { formatDate,
   formatDateRange,
   getPlatformIcon,
   groupSkillsByCategory,
@@ -217,7 +217,7 @@ export default function DeveloperTemplate({ data }: { data: PortfolioData }) {
               )}
             >
               <p className={cn("text-sm tabular-nums", mono, shellFaint)}>
-                {formatDateRange(exp.startDate, exp.endDate) || "present"} | role @ company
+                {formatDateRange(exp.startDate, exp.endDate, exp.startDatePrecision, exp.endDatePrecision) || "—"} | role @ company
               </p>
               <div className="min-w-0">
                 <h3 className={cn("text-xl font-semibold leading-snug", shellText)}>
@@ -380,7 +380,7 @@ export default function DeveloperTemplate({ data }: { data: PortfolioData }) {
               className={cn("grid grid-cols-1 gap-3 border-t py-5 first:border-t-0 first:pt-0 @md:grid-cols-[12rem_minmax(0,1fr)]", shellLine)}
             >
               <p className={cn("text-sm tabular-nums", mono, shellFaint)}>
-                {formatDateRange(edu.startDate, edu.endDate) || "archived"}
+                {formatDateRange(edu.startDate, edu.endDate, edu.startDatePrecision, edu.endDatePrecision) || "—"}
               </p>
               <div className="min-w-0">
                 <h3 className={cn("text-base font-semibold", shellText)}>
@@ -424,7 +424,7 @@ export default function DeveloperTemplate({ data }: { data: PortfolioData }) {
               </h3>
               <p className={cn("mt-1 text-xs", mono, shellFaint)}>
                 {cert.issuer}
-                {cert.issueDate ? ` | ${formatDateRange(cert.issueDate, null).split(" - ")[0]}` : null}
+                {cert.issueDate ? ` | ${formatDate(cert.issueDate, cert.issueDatePrecision)}` : null}
               </p>
             </article>
           ))}
@@ -497,10 +497,7 @@ export default function DeveloperTemplate({ data }: { data: PortfolioData }) {
                 </p>
                 {ach.date ? (
                   <p className={cn("mt-1 text-xs", mono, shellFaint)}>
-                    {new Date(ach.date).toLocaleDateString("en-US", {
-                      month: "short",
-                      year: "numeric",
-                    })}
+                    {formatDate(ach.date, ach.datePrecision)}
                   </p>
                 ) : null}
               </div>

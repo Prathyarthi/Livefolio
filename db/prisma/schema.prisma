@@ -339,6 +339,9 @@ model Experience {
   description String    @db.Text
   startDate   DateTime?
   endDate     DateTime?
+  /// year | month | day. Year-only resume dates display as the year.
+  startDatePrecision String?
+  endDatePrecision   String?
   location    String?
   logoUrl     String?
   sortOrder   Int       @default(0)
@@ -357,6 +360,8 @@ model Education {
   description String?   @db.Text
   startDate   DateTime?
   endDate     DateTime?
+  startDatePrecision String?
+  endDatePrecision   String?
   gpa         String?
   sortOrder   Int       @default(0)
 
@@ -463,6 +468,7 @@ model Certification {
   name        String
   issuer      String
   issueDate   DateTime?
+  issueDatePrecision String?
   expiryDate  DateTime?
   url         String?
   sortOrder   Int       @default(0)
@@ -477,6 +483,7 @@ model Achievement {
   portfolioId String
   title       String    @db.Text
   date        DateTime?
+  datePrecision String?
   sortOrder   Int       @default(0)
 
   portfolio Portfolio @relation(fields: [portfolioId], references: [id], onDelete: Cascade)

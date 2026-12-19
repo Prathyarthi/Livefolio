@@ -93,7 +93,7 @@ function CertificationCard({
   cert: PortfolioData["certifications"][number];
   compact?: boolean;
 }) {
-  const date = formatDate(cert.issueDate);
+  const date = formatDate(cert.issueDate, cert.issueDatePrecision);
   const inner = (
     <>
       <Trophy
@@ -308,7 +308,7 @@ export function SynapseTemplate({ data: initialData }: AppProps) {
           buttonClassName={COLLAPSE_BTN}
         >
           {experiences.map((exp, idx) => {
-            const dateRange = formatDateRange(exp.startDate, exp.endDate);
+            const dateRange = formatDateRange(exp.startDate, exp.endDate, exp.startDatePrecision, exp.endDatePrecision);
             const isLast = idx === experiences.length - 1;
             return (
               <div
@@ -477,7 +477,7 @@ export function SynapseTemplate({ data: initialData }: AppProps) {
                   </p>
                   {(edu.startDate || edu.endDate) && (
                     <p className={cn(DATE, "mt-2")}>
-                      {formatDateRange(edu.startDate, edu.endDate)}
+                      {formatDateRange(edu.startDate, edu.endDate, edu.startDatePrecision, edu.endDatePrecision)}
                     </p>
                   )}
                   {edu.gpa && (
@@ -638,7 +638,7 @@ export function SynapseTemplate({ data: initialData }: AppProps) {
                 </p>
                 {item.date && (
                   <p className={cn(DATE, "mt-1")}>
-                    {formatDate(item.date)}
+                    {formatDate(item.date, item.datePrecision)}
                   </p>
                 )}
               </div>
@@ -670,7 +670,7 @@ export function SynapseTemplate({ data: initialData }: AppProps) {
                         </p>
                         {item.date && (
                           <p className={cn(DATE, "mt-1")}>
-                            {formatDate(item.date)}
+                            {formatDate(item.date, item.datePrecision)}
                           </p>
                         )}
                       </div>

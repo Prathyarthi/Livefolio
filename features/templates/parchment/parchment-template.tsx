@@ -32,7 +32,7 @@ import {
   getSectionLabels,
 } from "../shared";
 import { TemplateProjectPreview } from "@/components/template-project-preview";
-import { formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
+import { formatDate, formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
 import { GitHubContributionHeatmap, parseContributionCalendar } from "../github-contribution-heatmap";
 import { LinkedInSection } from "@/features/templates/components/linkedin-section";
 
@@ -193,7 +193,7 @@ export function ParchmentTemplate({ data }: { data: PortfolioData }) {
         <CollapsibleList initial={4} wrapperClassName="flex flex-col" buttonClassName={moreBtn}>
           {experiences.map((exp) => (
             <article key={exp.id} className={cn("grid grid-cols-1 gap-3 border-t py-7 first:border-t-0 first:pt-0 @md:grid-cols-[10rem_minmax(0,1fr)] @md:gap-9", hairline)}>
-              <p className={cn("pt-1 text-sm tabular-nums", mute)}>{formatDateRange(exp.startDate, exp.endDate) || "—"}</p>
+              <p className={cn("pt-1 text-sm tabular-nums", mute)}>{formatDateRange(exp.startDate, exp.endDate, exp.startDatePrecision, exp.endDatePrecision) || "—"}</p>
               <div className="min-w-0">
                 <h3 className={cn("font-[family-name:var(--font-parchment-display)] text-2xl font-semibold leading-tight", ink)}><RichText text={exp.role} /></h3>
                 <p className="mt-1 text-sm text-[var(--lf-accent)]">
@@ -220,7 +220,7 @@ export function ParchmentTemplate({ data }: { data: PortfolioData }) {
         <CollapsibleList initial={3} wrapperClassName="flex flex-col" buttonClassName={moreBtn}>
           {educations.map((edu) => (
             <article key={edu.id} className={cn("grid grid-cols-1 gap-3 border-t py-6 first:border-t-0 first:pt-0 @md:grid-cols-[10rem_minmax(0,1fr)] @md:gap-9", hairline)}>
-              <p className={cn("pt-1 text-sm tabular-nums", mute)}>{formatDateRange(edu.startDate, edu.endDate) || "—"}</p>
+              <p className={cn("pt-1 text-sm tabular-nums", mute)}>{formatDateRange(edu.startDate, edu.endDate, edu.startDatePrecision, edu.endDatePrecision) || "—"}</p>
               <div>
                 <h3 className={cn("font-[family-name:var(--font-parchment-display)] text-xl font-semibold", ink)}>
                   <RichText text={edu.degree} />{edu.field ? <> in <RichText text={edu.field} /></> : null}
@@ -259,7 +259,7 @@ export function ParchmentTemplate({ data }: { data: PortfolioData }) {
           {certifications.map((cert) => (
             <article key={cert.id} className={cn("border bg-[#f3ead7] p-5", hairline)}>
               <h3 className={cn("text-base font-medium", ink)}>{cert.url ? <a href={cert.url} target="_blank" rel="noreferrer" className="underline-offset-4 hover:underline">{cert.name}</a> : cert.name}</h3>
-              <p className={cn("mt-1 text-sm", mute)}>{cert.issuer}{cert.issueDate ? `; ${new Date(cert.issueDate).getFullYear()}` : null}</p>
+              <p className={cn("mt-1 text-sm", mute)}>{cert.issuer}{cert.issueDate ? `; ${formatDate(cert.issueDate, cert.issueDatePrecision)}` : null}</p>
             </article>
           ))}
         </CollapsibleList>
@@ -275,7 +275,7 @@ export function ParchmentTemplate({ data }: { data: PortfolioData }) {
               <span className="mt-2 h-px w-8 shrink-0 bg-[#6f7651]" />
               <div className="min-w-0">
                 <h3 className={cn("text-sm leading-6", ink)}><RichText text={ach.title} /></h3>
-                {ach.date && <p className={cn("mt-1 text-xs", mute)}>{new Date(ach.date).toLocaleDateString("en-US", { month: "short", year: "numeric" })}</p>}
+                {ach.date && <p className={cn("mt-1 text-xs", mute)}>{formatDate(ach.date, ach.datePrecision)}</p>}
               </div>
             </article>
           ))}

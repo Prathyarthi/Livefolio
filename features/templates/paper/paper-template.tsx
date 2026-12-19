@@ -36,7 +36,7 @@ import {
   hasNonHeroSocialProfiles,
 } from "../shared";
 import type { PortfolioData } from "../types";
-import { formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
+import { formatDate, formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
 
 /**
  * Paper — letterpress sheet
@@ -207,7 +207,7 @@ export function PaperTemplate({ data }: { data: PortfolioData }) {
               )}
             >
               <p className={cn("pt-1 text-sm tabular-nums", mute)}>
-                {formatDateRange(exp.startDate, exp.endDate) || "—"}
+                {formatDateRange(exp.startDate, exp.endDate, exp.startDatePrecision, exp.endDatePrecision) || "—"}
               </p>
               <div className="min-w-0">
                 <h3 className={cn("font-[family-name:var(--font-paper-display)] text-xl font-semibold", ink)}>
@@ -311,7 +311,7 @@ export function PaperTemplate({ data }: { data: PortfolioData }) {
               className={cn("grid grid-cols-1 gap-2 border-t py-6 first:border-t-0 first:pt-0 @md:grid-cols-[8.5rem_minmax(0,1fr)] @md:gap-10", hairline)}
             >
               <p className={cn("pt-1 text-sm tabular-nums", mute)}>
-                {formatDateRange(edu.startDate, edu.endDate) || "—"}
+                {formatDateRange(edu.startDate, edu.endDate, edu.startDatePrecision, edu.endDatePrecision) || "—"}
               </p>
               <div>
                 <h3 className={cn("font-[family-name:var(--font-paper-display)] text-lg font-semibold", ink)}>
@@ -352,10 +352,7 @@ export function PaperTemplate({ data }: { data: PortfolioData }) {
               <p className={cn("mt-1 text-sm", mute)}>
                 {cert.issuer}
                 {cert.issueDate
-                  ? ` / ${new Date(cert.issueDate).toLocaleDateString("en-US", {
-                      month: "short",
-                      year: "numeric",
-                    })}`
+                  ? ` / ${formatDate(cert.issueDate, cert.issueDatePrecision)}`
                   : null}
               </p>
             </article>
@@ -375,10 +372,7 @@ export function PaperTemplate({ data }: { data: PortfolioData }) {
               </p>
               {ach.date && (
                 <p className={cn("mt-1 text-xs", mute)}>
-                  {new Date(ach.date).toLocaleDateString("en-US", {
-                    month: "short",
-                    year: "numeric",
-                  })}
+                  {formatDate(ach.date, ach.datePrecision)}
                 </p>
               )}
             </article>

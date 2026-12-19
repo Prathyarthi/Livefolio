@@ -8,6 +8,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import type { ApplicationSnapshotData } from "@/features/applications/lib/types";
 import { stripRichTextToPlain } from "@/lib/rich-text";
 import { cn } from "@/lib/utils";
+import { formatPortfolioDate, formatPortfolioDateRange } from "@/lib/portfolio-date";
 
 const SKILL_LIMIT = 12;
 const LIST_LIMIT = 4;
@@ -96,7 +97,12 @@ export function SharedSnapshotPreview({
               subtitle={item.company}
               meta={joinMeta([
                 item.location,
-                formatRange(item.startDate, item.endDate),
+                formatPortfolioDateRange(
+                  item.startDate,
+                  item.endDate,
+                  item.startDatePrecision,
+                  item.endDatePrecision,
+                ),
               ])}
               body={item.description}
             />
@@ -130,7 +136,12 @@ export function SharedSnapshotPreview({
                 item.field.trim().toLowerCase() !== item.degree.trim().toLowerCase()
                   ? item.field
                   : null,
-                formatRange(item.startDate, item.endDate),
+                formatPortfolioDateRange(
+                  item.startDate,
+                  item.endDate,
+                  item.startDatePrecision,
+                  item.endDatePrecision,
+                ),
               ])}
               body={item.description}
             />
@@ -143,7 +154,7 @@ export function SharedSnapshotPreview({
             <Entry
               title={item.name}
               subtitle={item.issuer}
-              meta={formatMonthYear(item.issueDate)}
+              meta={formatPortfolioDate(item.issueDate, item.issueDatePrecision)}
             />
           )}
         />
@@ -151,7 +162,7 @@ export function SharedSnapshotPreview({
           title="Achievements"
           items={snapshot.achievements}
           render={(item) => (
-            <Entry title={item.title} meta={formatMonthYear(item.date)} />
+            <Entry title={item.title} meta={formatPortfolioDate(item.date, item.datePrecision)} />
           )}
         />
         <EntrySection
@@ -420,21 +431,6 @@ function readableName(value: string) {
       /(^|[\s'-])([a-z])/g,
       (_, separator, char) => separator + char.toUpperCase(),
     );
-}
-
-function formatMonthYear(value: string | null) {
-  if (!value) return null;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  return date.toLocaleDateString(undefined, { month: "short", year: "numeric" });
-}
-
-function formatRange(start: string | null, end: string | null) {
-  const startLabel = formatMonthYear(start);
-  const endLabel = formatMonthYear(end);
-  if (startLabel && endLabel) return `${startLabel} – ${endLabel}`;
-  if (startLabel) return `${startLabel} – Present`;
-  return endLabel;
 }
 
 function shortUrl(url: string) {

@@ -44,7 +44,7 @@ import {
   getSectionLabels,
 } from "../shared";
 import { TemplateProjectPreview } from "@/components/template-project-preview";
-import { formatDateRange, sortExperiencesNewestFirst } from "../utils";
+import { formatDate, formatDateRange, isOngoing, sortExperiencesNewestFirst } from "../utils";
 import {
   GitHubContributionHeatmap,
   parseContributionCalendar,
@@ -427,7 +427,8 @@ export function VignetteTemplate({ data }: { data: PortfolioData }) {
         <div className={cn(styles.menu, "px-5 @md:px-8")}>
           <CollapsibleList initial={5} buttonClassName={cn(MORE_BUTTON, "mb-6")}>
             {experiences.map((exp) => {
-              const active = !exp.endDate;
+              const active = isOngoing(exp.startDate, exp.endDate, exp.startDatePrecision, exp.endDatePrecision);
+              const passed = Boolean(exp.endDate);
               return (
                 <article key={exp.id} className={styles.mission}>
                   <p
@@ -436,7 +437,7 @@ export function VignetteTemplate({ data }: { data: PortfolioData }) {
                       active ? "text-[var(--lf-accent)]" : "text-[var(--vg-amber)]",
                     )}
                   >
-                    {active ? "Active" : "Passed"}
+                    {active ? "Active" : passed ? "Passed" : null}
                   </p>
                   <div className="min-w-0">
                     <h3 className="text-3xl font-extrabold leading-[0.95] text-[var(--vg-cream)] [overflow-wrap:anywhere]">
@@ -461,7 +462,7 @@ export function VignetteTemplate({ data }: { data: PortfolioData }) {
                   </div>
                   {(exp.startDate || exp.endDate) && (
                     <p className="text-sm tabular-nums text-[var(--vg-cream-3)] @2xl:pt-1 @2xl:text-right">
-                      {formatDateRange(exp.startDate, exp.endDate)}
+                      {formatDateRange(exp.startDate, exp.endDate, exp.startDatePrecision, exp.endDatePrecision)}
                     </p>
                   )}
                 </article>
@@ -488,7 +489,7 @@ export function VignetteTemplate({ data }: { data: PortfolioData }) {
               <article key={edu.id} className={cn(styles.mission, styles.educationRow)}>
                 <p className={cn(styles.status, "text-[var(--vg-cream-3)]")}>
                   {edu.startDate || edu.endDate
-                    ? formatDateRange(edu.startDate, edu.endDate)
+                    ? formatDateRange(edu.startDate, edu.endDate, edu.startDatePrecision, edu.endDatePrecision)
                     : "Study"}
                 </p>
                 <div className="min-w-0">
@@ -552,7 +553,7 @@ export function VignetteTemplate({ data }: { data: PortfolioData }) {
               </div>
               {cert.issueDate && (
                 <span className="shrink-0 text-sm tabular-nums text-[var(--vg-cream-3)]">
-                  {new Date(cert.issueDate).getFullYear()}
+                  {formatDate(cert.issueDate, cert.issueDatePrecision)}
                 </span>
               )}
             </article>
@@ -579,7 +580,7 @@ export function VignetteTemplate({ data }: { data: PortfolioData }) {
                 </div>
                 {ach.date && (
                   <span className="shrink-0 text-sm tabular-nums text-[var(--vg-cream-3)]">
-                    {monthYear(ach.date)}
+                    {formatDate(ach.date, ach.datePrecision)}
                   </span>
                 )}
               </article>

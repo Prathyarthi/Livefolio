@@ -24,7 +24,7 @@ CRITICAL RULES:
 - DO NOT duplicate. If a piece of information fits a well-known schema field (e.g. a school percentage fits "gpa", a project description fits "projects[].description", an email fits "contact.email", a LinkedIn URL fits "socialProfiles"), put it there ONLY. Never repeat the same fact in customSections.
 - PRESERVE TEXT EXACTLY. For emails, phone numbers, handles, URLs, and any verbatim values from the resume — copy them character-for-character. Do NOT paraphrase, normalize formatting, strip leading "@" or "/", or invent wrapper keys like "type"/"value"/"handle". Use the schema field names exactly as defined below.
 - PLATFORM IDENTIFICATION (for socialProfiles): only set "platform" if you can identify it from a URL domain (github.com → "github", linkedin.com → "linkedin", x.com or twitter.com → "twitter", instagram.com → "instagram", medium.com → "medium", dribbble.com → "dribbble", leetcode.com → "leetcode"). If you only see a bare handle like "@username" or "/username" with no URL or unambiguous platform label nearby, set "platform": "unknown" and put the raw text in "username". Do NOT guess.
-- Extract dates if available. For month/year only (e.g. "Jan 2023"), use "2023-01-01". If no date, use null.
+- Copy dates exactly as written in the resume, without adding a month or day that is not there (e.g. "2023", "Jan 2023", "15 Jan 2023"). If no date, use null.
 - Do NOT invent data. If a field isn't in the resume, use null (or "" for required strings like headline/summary, or skip the entry if a REQUIRED field is missing). Never guess company names, dates, GPAs, percentages, or any other facts.
 - Return ONLY valid JSON, no markdown, no code fences.
 - Every top-level field in the schema is required. Use empty arrays, empty strings, or nulls when a section is absent. Do not add extra keys.
@@ -51,8 +51,8 @@ Schema:
         { "type": "heading", "text": "Only if the resume has this subheading" },
         { "type": "list", "items": ["Point one", "Point two"] }
       ],
-      "startDate": "YYYY-MM-DD or null if the resume has no start date",
-      "endDate": "YYYY-MM-DD or null if current or the resume has no end date",
+      "startDate": "Date exactly as written (e.g. 2021, Jan 2021, 15 Jan 2021) or null if the resume has no start date",
+      "endDate": "Date exactly as written, \"Present\" only if the resume says the role is current (Present, Current, Now), or null if the resume has no end date",
       "location": "City, State or null if the resume has no location"
     }
   ],
@@ -61,8 +61,8 @@ Schema:
       "institution": "University Name (REQUIRED)",
       "degree": "Degree Type (REQUIRED)",
       "field": "Field of Study or null",
-      "startDate": "YYYY-MM-DD or null",
-      "endDate": "YYYY-MM-DD or null",
+      "startDate": "Date exactly as written or null",
+      "endDate": "Date exactly as written, \"Present\" only if the resume says the study is ongoing, or null if the resume has no end date",
       "gpa": "GPA, percentage, CGPA, or other score exactly as written, or null"
     }
   ],
@@ -83,7 +83,7 @@ Schema:
   ],
   "achievements": ["Plain achievement text — no bullet characters"],
   "certifications": [
-    { "name": "Certification Name", "issuer": "Issuing Organization", "issueDate": "YYYY-MM-DD or null", "url": "URL or null" }
+    { "name": "Certification Name", "issuer": "Issuing Organization", "issueDate": "Date exactly as written or null", "url": "URL or null" }
   ],
   "sectionLabels": {
     "about": "Original resume heading for summary/about section, or omit",

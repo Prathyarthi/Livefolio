@@ -37,6 +37,8 @@ export function portfolioToTemplateData(portfolio: any): PortfolioData {
           ? e.endDate
           : new Date(e.endDate).toISOString()
         : null,
+      startDatePrecision: e.startDatePrecision ?? null,
+      endDatePrecision: e.endDatePrecision ?? null,
       location: e.location ?? null,
     })),
     educations: (portfolio.educations ?? []).map((e: any) => ({
@@ -54,6 +56,8 @@ export function portfolioToTemplateData(portfolio: any): PortfolioData {
           ? e.endDate
           : new Date(e.endDate).toISOString()
         : null,
+      startDatePrecision: e.startDatePrecision ?? null,
+      endDatePrecision: e.endDatePrecision ?? null,
       gpa: e.gpa ?? null,
     })),
     skills: (portfolio.skills ?? []).map((s: any) => ({
@@ -116,6 +120,7 @@ export function portfolioToTemplateData(portfolio: any): PortfolioData {
           ? c.issueDate
           : new Date(c.issueDate).toISOString()
         : null,
+      issueDatePrecision: c.issueDatePrecision ?? null,
       url: c.url ?? null,
     })),
     achievements: (portfolio.achievements ?? []).map((a: any) => ({
@@ -126,6 +131,7 @@ export function portfolioToTemplateData(portfolio: any): PortfolioData {
           ? a.date
           : new Date(a.date).toISOString()
         : null,
+      datePrecision: a.datePrecision ?? null,
     })),
     customSections: (portfolio.customSections ?? []).map((cs: any) => ({
       id: cs.id,

@@ -7,6 +7,8 @@ import {
 import { serializeDescription, type DescriptionNode } from "@/lib/description";
 import { normalizeSocialProfiles } from "@/lib/social-profile";
 import type { SectionKey } from "@/features/templates/section-labels";
+import { coerceParsedResume } from "@/lib/coerce-parsed-resume";
+import type { DatePrecision, EndDatePrecision } from "@/lib/portfolio-date";
 import {
   parseResumeModel,
   ResumeSchemaError,
@@ -47,6 +49,8 @@ export interface ParsedResume {
     description: string;
     startDate: string | null;
     endDate: string | null;
+    startDatePrecision: DatePrecision | null;
+    endDatePrecision: EndDatePrecision | null;
     location: string | null;
   }[];
   education: {
@@ -55,6 +59,8 @@ export interface ParsedResume {
     field: string | null;
     startDate: string | null;
     endDate: string | null;
+    startDatePrecision: DatePrecision | null;
+    endDatePrecision: EndDatePrecision | null;
     gpa: string | null;
   }[];
   skills: {
@@ -73,6 +79,7 @@ export interface ParsedResume {
     name: string;
     issuer: string;
     issueDate: string | null;
+    issueDatePrecision: DatePrecision | null;
     url: string | null;
   }[];
   customSections: ParsedCustomSection[];
@@ -95,11 +102,25 @@ function storedUrl(value: string | null, fieldName: string): string | null {
 }
 
 /**
- * Validate model output against the resume schema.
- * Invalid types, lengths, dates, or URLs are rejected instead of coerced.
+ * Coerce messy model output into the stored resume shape, then validate it.
+ * Resume formats stay flexible. Caps and the stored schema still apply.
  */
 export function normalizeParsedResume(raw: unknown): ParsedResume {
-  const parsed = parseResumeModel(raw);
+  const coerced = coerceParsedResume(raw);
+  const parsed = parseResumeModel({
+    ...coerced,
+    experiences: coerced.experiences.map(
+      ({ startDatePrecision: _startDatePrecision, endDatePrecision: _endDatePrecision, ...experience }) =>
+        experience,
+    ),
+    education: coerced.education.map(
+      ({ startDatePrecision: _startDatePrecision, endDatePrecision: _endDatePrecision, ...education }) =>
+        education,
+    ),
+    certifications: coerced.certifications.map(
+      ({ issueDatePrecision: _issueDatePrecision, ...certification }) => certification,
+    ),
+  });
   const seenSkills = new Set<string>();
   const skills = parsed.skills.filter((skill) => {
     const key = skill.name.trim().toLowerCase();
@@ -133,20 +154,24 @@ export function normalizeParsedResume(raw: unknown): ParsedResume {
         username: profile.username,
       })),
     ),
-    experiences: parsed.experiences.map((experience) => ({
+    experiences: parsed.experiences.map((experience, index) => ({
       company: experience.company,
       role: experience.role,
       description: descriptionToStored(experience.description),
       startDate: experience.startDate,
       endDate: experience.endDate,
+      startDatePrecision: coerced.experiences[index]?.startDatePrecision ?? null,
+      endDatePrecision: coerced.experiences[index]?.endDatePrecision ?? null,
       location: experience.location,
     })),
-    education: parsed.education.map((education) => ({
+    education: parsed.education.map((education, index) => ({
       institution: education.institution,
       degree: education.degree,
       field: education.field,
       startDate: education.startDate,
       endDate: education.endDate,
+      startDatePrecision: coerced.education[index]?.startDatePrecision ?? null,
+      endDatePrecision: coerced.education[index]?.endDatePrecision ?? null,
       gpa: education.gpa,
     })),
     skills,
@@ -158,10 +183,11 @@ export function normalizeParsedResume(raw: unknown): ParsedResume {
       sourceUrl: storedUrl(project.sourceUrl, "Project source URL"),
     })),
     achievements: parsed.achievements,
-    certifications: parsed.certifications.map((certification) => ({
+    certifications: parsed.certifications.map((certification, index) => ({
       name: certification.name,
       issuer: certification.issuer,
       issueDate: certification.issueDate,
+      issueDatePrecision: coerced.certifications[index]?.issueDatePrecision ?? null,
       url: storedUrl(certification.url, "Certification URL"),
     })),
     customSections: parsed.customSections.map((section) => ({

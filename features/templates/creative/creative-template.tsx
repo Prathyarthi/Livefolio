@@ -238,7 +238,7 @@ export default function CreativeTemplate({ data }: { data: PortfolioData }) {
                 </h3>
                 {(exp.startDate || exp.endDate) && (
                   <span className="rounded-full bg-[#fff6ee] px-2.5 py-1 text-xs tabular-nums text-[#6d645c]">
-                    {formatDateRange(exp.startDate, exp.endDate)}
+                    {formatDateRange(exp.startDate, exp.endDate, exp.startDatePrecision, exp.endDatePrecision)}
                   </span>
                 )}
               </div>
@@ -368,7 +368,7 @@ export default function CreativeTemplate({ data }: { data: PortfolioData }) {
               </p>
               <div className="mt-2 flex flex-wrap gap-3 text-xs text-[#8a8076]">
                 {(edu.startDate || edu.endDate) && (
-                  <span className="tabular-nums">{formatDateRange(edu.startDate, edu.endDate)}</span>
+                  <span className="tabular-nums">{formatDateRange(edu.startDate, edu.endDate, edu.startDatePrecision, edu.endDatePrecision)}</span>
                 )}
                 {edu.gpa && <span>{edu.gpa}</span>}
               </div>
@@ -405,7 +405,7 @@ export default function CreativeTemplate({ data }: { data: PortfolioData }) {
                 <p className="text-xs text-[#8a8076]">{cert.issuer}</p>
               </div>
               {cert.issueDate && (
-                <span className="text-xs tabular-nums text-[#8a8076]">{formatDate(cert.issueDate)}</span>
+                <span className="text-xs tabular-nums text-[#8a8076]">{formatDate(cert.issueDate, cert.issueDatePrecision)}</span>
               )}
             </article>
           ))}
@@ -428,10 +428,7 @@ export default function CreativeTemplate({ data }: { data: PortfolioData }) {
                 </p>
                 {ach.date && (
                   <p className="mt-0.5 text-xs text-[#8a8076]">
-                    {new Date(ach.date).toLocaleDateString("en-US", {
-                      month: "short",
-                      year: "numeric",
-                    })}
+                    {formatDate(ach.date, ach.datePrecision)}
                   </p>
                 )}
               </div>
