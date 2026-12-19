@@ -31,7 +31,7 @@ import {
   getSectionLabels,
 } from "../shared";
 import { CollapsibleList } from "../collapsible-list";
-import { formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
+import { formatDate, formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
 import { TemplateProjectPreview } from "@/components/template-project-preview";
 import { getTemplateSectionLayout } from "../section-layouts";
 import {
@@ -232,7 +232,7 @@ export function ModernTemplate({ data }: { data: PortfolioData }) {
               )}
             >
               <p className={cn("pt-1 text-sm tabular-nums", mute)}>
-                {formatDateRange(exp.startDate, exp.endDate) || "—"}
+                {formatDateRange(exp.startDate, exp.endDate, exp.startDatePrecision, exp.endDatePrecision) || "—"}
               </p>
               <div className="min-w-0">
                 <h3
@@ -350,7 +350,7 @@ export function ModernTemplate({ data }: { data: PortfolioData }) {
               )}
             >
               <p className={cn("pt-1 text-sm tabular-nums", mute)}>
-                {formatDateRange(edu.startDate, edu.endDate) || "—"}
+                {formatDateRange(edu.startDate, edu.endDate, edu.startDatePrecision, edu.endDatePrecision) || "—"}
               </p>
               <div>
                 <h3
@@ -401,10 +401,7 @@ export function ModernTemplate({ data }: { data: PortfolioData }) {
               <p className={cn("mt-1 text-sm", mute)}>
                 {cert.issuer}
                 {cert.issueDate
-                  ? ` · ${new Date(cert.issueDate).toLocaleDateString("en-US", {
-                      month: "short",
-                      year: "numeric",
-                    })}`
+                  ? ` · ${formatDate(cert.issueDate, cert.issueDatePrecision)}`
                   : null}
               </p>
             </article>
@@ -426,10 +423,7 @@ export function ModernTemplate({ data }: { data: PortfolioData }) {
                 </p>
                 {ach.date && (
                   <p className={cn("mt-1 text-xs", mute)}>
-                    {new Date(ach.date).toLocaleDateString("en-US", {
-                      month: "short",
-                      year: "numeric",
-                    })}
+                    {formatDate(ach.date, ach.datePrecision)}
                   </p>
                 )}
               </div>

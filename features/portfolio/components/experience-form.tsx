@@ -9,6 +9,7 @@ import {
 } from "@/features/portfolio/api/use-portfolio";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { FieldLabel } from "@/features/portfolio/components/field-label";
 import { RichTextEditor } from "@/components/rich-text-editor";
 import { RichText } from "@/components/rich-text";
@@ -35,6 +36,11 @@ import {
 } from "lucide-react";
 import { useEditStepDirty } from "@/features/portfolio/context/edit-dirty-context";
 import { useScrollIntoView } from "@/hooks/use-scroll-into-view";
+import {
+  formatDateRange,
+  precisionForManualDate,
+  PRESENT,
+} from "@/lib/portfolio-date";
 import {
   fieldsDiffer,
   fieldDiffers,
@@ -103,6 +109,7 @@ export function ExperienceForm() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isAdding, setIsAdding] = useState(false);
   const [form, setForm] = useState<ExperienceEntry>(emptyEntry);
+  const [isCurrent, setIsCurrent] = useState(false);
   const [fieldErrors, setFieldErrors] =
     useState<FieldErrors<ExperienceField>>({});
   const editingCardRef = useScrollIntoView<HTMLDivElement>(Boolean(editingId));
@@ -133,12 +140,19 @@ export function ExperienceForm() {
       endDate: exp.endDate ? exp.endDate.substring(0, 10) : "",
       location: exp.location ?? "",
     });
+    setIsCurrent(!exp.endDate && exp.endDatePrecision === PRESENT);
+  }
+
+  function handleCurrentChange(checked: boolean) {
+    setIsCurrent(checked);
+    if (checked) setForm((prev) => ({ ...prev, endDate: "" }));
   }
 
   function cancelEditing() {
     setEditingId(null);
     setIsAdding(false);
     setForm(emptyEntry);
+    setIsCurrent(false);
     setFieldErrors({});
   }
 
@@ -153,7 +167,9 @@ export function ExperienceForm() {
         role: form.role.trim(),
         description: form.description,
         startDate: form.startDate || null,
-        endDate: form.endDate || null,
+        endDate: isCurrent ? null : form.endDate || null,
+        startDatePrecision: form.startDate ? "day" : null,
+        endDatePrecision: isCurrent ? PRESENT : form.endDate ? "day" : null,
         location: form.location || null,
       });
       toast.success("Experience added");
@@ -169,6 +185,10 @@ export function ExperienceForm() {
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) return;
 
+    const original = experiences.find(
+      (exp: { id: string }) => exp.id === editingId,
+    );
+
     try {
       await updateExperience.mutateAsync({
         id: editingId,
@@ -176,7 +196,19 @@ export function ExperienceForm() {
         role: form.role.trim(),
         description: form.description,
         startDate: form.startDate || null,
-        endDate: form.endDate || null,
+        endDate: isCurrent ? null : form.endDate || null,
+        startDatePrecision: precisionForManualDate(
+          form.startDate || null,
+          original?.startDate,
+          original?.startDatePrecision,
+        ),
+        endDatePrecision: isCurrent
+          ? PRESENT
+          : precisionForManualDate(
+              form.endDate || null,
+              original?.endDate,
+              original?.endDatePrecision,
+            ),
         location: form.location || null,
       });
       toast.success("Experience updated");
@@ -200,11 +232,13 @@ export function ExperienceForm() {
 
   const isDirty = useMemo(() => {
     if (!isAdding && !editingId) return false;
-    if (isAdding) return hasNonEmptyStringValues(form);
+    if (isAdding) return isCurrent || hasNonEmptyStringValues(form);
     const original = experiences.find(
       (exp: { id: string }) => exp.id === editingId
     );
     if (!original) return true;
+    const savedCurrent = !original.endDate && original.endDatePrecision === PRESENT;
+    if (isCurrent !== savedCurrent) return true;
     return fieldsDiffer(
       form,
       {
@@ -217,7 +251,7 @@ export function ExperienceForm() {
       },
       ["company", "role", "description", "startDate", "endDate", "location"]
     );
-  }, [isAdding, editingId, form, experiences]);
+  }, [isAdding, editingId, form, isCurrent, experiences]);
 
   useEditStepDirty("experience", isDirty);
 
@@ -275,6 +309,7 @@ export function ExperienceForm() {
             onClick={() => {
               setIsAdding(true);
               setForm(emptyEntry);
+              setIsCurrent(false);
               setFieldErrors({});
             }}
           >
@@ -361,8 +396,15 @@ export function ExperienceForm() {
                   type="date"
                   value={form.endDate}
                   onChange={handleChange}
-                  placeholder="Leave blank if current"
+                  disabled={isCurrent}
                 />
+                <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Checkbox
+                    checked={isCurrent}
+                    onCheckedChange={(checked) => handleCurrentChange(checked === true)}
+                  />
+                  I currently work here
+                </label>
               </div>
               <div className="space-y-2">
                 <FieldLabel
@@ -522,7 +564,15 @@ export function ExperienceForm() {
                         type="date"
                         value={form.endDate}
                         onChange={handleChange}
+                        disabled={isCurrent}
                       />
+                      <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <Checkbox
+                          checked={isCurrent}
+                          onCheckedChange={(checked) => handleCurrentChange(checked === true)}
+                        />
+                        I currently work here
+                      </label>
                     </div>
                     <div className="space-y-2">
                       <FieldLabel htmlFor={`exp-location-${exp.id}`} unsaved={isFieldUnsaved("location")}>
@@ -606,9 +656,7 @@ export function ExperienceForm() {
                     {(exp.startDate || exp.endDate) && (
                       <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1.5">
                         <Calendar className="h-3 w-3" />
-                        {exp.startDate ? exp.startDate.substring(0, 10) : ""}
-                        {exp.startDate && exp.endDate && " -- "}
-                        {exp.endDate ? exp.endDate.substring(0, 10) : (exp.startDate ? "Present" : "")}
+                        {formatDateRange(exp.startDate, exp.endDate, exp.startDatePrecision, exp.endDatePrecision)}
                       </p>
                     )}
                     {exp.description && (

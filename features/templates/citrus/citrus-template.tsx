@@ -29,7 +29,7 @@ import { ArticleSourceLabel, RichText,
   getSectionLabels,
 } from "../shared";
 import { TemplateProjectPreview } from "@/components/template-project-preview";
-import { formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
+import { formatDate, formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
 import { GitHubContributionHeatmap, parseContributionCalendar } from "../github-contribution-heatmap";
 import { motion } from "motion/react";
 import { LinkedInSection } from "@/features/templates/components/linkedin-section";
@@ -162,9 +162,9 @@ export function CitrusTemplate({ data }: { data: PortfolioData }) {
                             <h3 className="text-2xl font-black text-[#264653] uppercase"><RichText text={exp.role} /></h3>
                             <p className="text-xl font-bold text-[var(--lf-accent)] mt-1"><RichText text={exp.company} /></p>
                           </div>
-                          {formatDateRange(exp.startDate, exp.endDate) && (
+                          {formatDateRange(exp.startDate, exp.endDate, exp.startDatePrecision, exp.endDatePrecision) && (
                             <span className="bg-[color-mix(in_srgb,var(--lf-accent)_50%,white)] text-[#264653] px-4 py-2 font-bold uppercase tracking-widest border-2 border-[#264653] rounded">
-                              {formatDateRange(exp.startDate, exp.endDate)}
+                              {formatDateRange(exp.startDate, exp.endDate, exp.startDatePrecision, exp.endDatePrecision)}
                             </span>
                           )}
                         </div>
@@ -186,7 +186,7 @@ export function CitrusTemplate({ data }: { data: PortfolioData }) {
                             <RichText text={edu.degree} /> {edu.field ? `in ${stripRichTextToPlain(edu.field)}` : ""}
                           </h3>
                           <p className="text-lg font-bold text-[var(--lf-accent)] mt-2"><RichText text={edu.institution} /></p>
-                          <p className="mt-4 text-sm font-bold tracking-widest text-[#264653]/60 uppercase">{formatDateRange(edu.startDate, edu.endDate)}</p>
+                          <p className="mt-4 text-sm font-bold tracking-widest text-[#264653]/60 uppercase">{formatDateRange(edu.startDate, edu.endDate, edu.startDatePrecision, edu.endDatePrecision)}</p>
                           {edu.gpa ? <p className="mt-2 text-sm font-bold tracking-widest text-[#264653]/60 uppercase">{edu.gpa}</p> : null}
                         </div>
                       ))}
@@ -242,7 +242,7 @@ export function CitrusTemplate({ data }: { data: PortfolioData }) {
                               <h3 className="text-lg font-black text-[#264653] uppercase"><RichText text={ach.title} /></h3>
                               {ach.date && (
                                 <p className="text-sm font-bold tracking-widest text-[#264653]/60 uppercase mt-2">
-                                  {new Date(ach.date).toLocaleDateString("en-US", { month: "short", year: "numeric" })}
+                                  {formatDate(ach.date, ach.datePrecision)}
                                 </p>
                               )}
                             </div>

@@ -2,6 +2,7 @@ import {
   plainTextFromHtml,
   type ImportedArticle,
 } from "@/lib/imported-article";
+import { safeFetch } from "@/lib/safe-fetch";
 
 export interface HashnodeProfile {
   username: string;
@@ -11,6 +12,7 @@ export interface HashnodeProfile {
 }
 
 const HASHNODE_TIMEOUT_MS = 20_000;
+const HASHNODE_MAX_BYTES = 1_500_000;
 
 function feedUrlForInput(input: string): { username: string; feedUrl: string; profileUrl: string } {
   const trimmed = input.trim();
@@ -23,6 +25,9 @@ function feedUrlForInput(input: string): { username: string; feedUrl: string; pr
       parsed = new URL(withProtocol);
     } catch {
       throw new Error("Enter a Hashnode username or a full blog URL");
+    }
+    if (parsed.protocol !== "https:") {
+      throw new Error("Hashnode blog URLs must use HTTPS");
     }
     const host = parsed.hostname.replace(/^www\./, "");
     const username = host.endsWith(".hashnode.dev")
@@ -93,16 +98,16 @@ function parseFeed(xml: string): { name: string; articles: ImportedArticle[] } {
 
 export async function fetchHashnodeArticles(input: string): Promise<HashnodeProfile> {
   const target = feedUrlForInput(input);
-  const res = await fetch(target.feedUrl, {
+  const res = await safeFetch(target.feedUrl, {
     headers: {
       Accept: "application/rss+xml, application/xml, text/xml",
       "User-Agent": "Livefolio",
     },
-    cache: "no-store",
-    signal: AbortSignal.timeout(HASHNODE_TIMEOUT_MS),
+    timeoutMs: HASHNODE_TIMEOUT_MS,
+    maxBytes: HASHNODE_MAX_BYTES,
   });
 
-  const body = await res.text();
+  const body = res.body;
   if (!res.ok || !body.includes("<rss")) {
     throw new Error(
       "Hashnode publication not found. Use your username, or paste the blog URL if it uses a custom domain."

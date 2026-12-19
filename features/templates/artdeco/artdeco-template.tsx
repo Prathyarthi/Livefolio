@@ -29,7 +29,7 @@ import {
   TemplateNavbar,
 } from "../shared";
 import { CollapsibleList } from "../collapsible-list";
-import { formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
+import { formatDate, formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
 import { TemplateProjectPreview } from "@/components/template-project-preview";
 import { getTemplateSectionLayout } from "../section-layouts";
 import {
@@ -197,7 +197,7 @@ export function ArtDecoTemplate({ data }: { data: PortfolioData }) {
         <CollapsibleList initial={4} wrapperClassName="flex flex-col" buttonClassName={moreBtn}>
           {experiences.map((exp) => (
             <article key={exp.id} className={cn("grid grid-cols-1 gap-3 border-t py-7 @md:grid-cols-[10rem_minmax(0,1fr)] @md:gap-10", hairline)}>
-              <p className={cn("pt-1 text-sm tabular-nums", mute)}>{formatDateRange(exp.startDate, exp.endDate) || "—"}</p>
+              <p className={cn("pt-1 text-sm tabular-nums", mute)}>{formatDateRange(exp.startDate, exp.endDate, exp.startDatePrecision, exp.endDatePrecision) || "—"}</p>
               <div className="min-w-0">
                 <h3 className={cn("font-[family-name:var(--font-artdeco-display)] text-xl", ink)}><RichText text={exp.role} /></h3>
                 <p className="mt-1 text-sm text-[var(--lf-accent)]">
@@ -242,7 +242,7 @@ export function ArtDecoTemplate({ data }: { data: PortfolioData }) {
         <CollapsibleList initial={3} wrapperClassName="flex flex-col" buttonClassName={moreBtn}>
           {educations.map((edu) => (
             <article key={edu.id} className={cn("grid grid-cols-1 gap-3 border-t py-6 @md:grid-cols-[10rem_minmax(0,1fr)] @md:gap-10", hairline)}>
-              <p className={cn("pt-1 text-sm tabular-nums", mute)}>{formatDateRange(edu.startDate, edu.endDate) || "—"}</p>
+              <p className={cn("pt-1 text-sm tabular-nums", mute)}>{formatDateRange(edu.startDate, edu.endDate, edu.startDatePrecision, edu.endDatePrecision) || "—"}</p>
               <div>
                 <h3 className={cn("font-[family-name:var(--font-artdeco-display)] text-lg", ink)}>
                   <RichText text={edu.degree} />{edu.field ? <> in <RichText text={edu.field} /></> : null}
@@ -270,7 +270,7 @@ export function ArtDecoTemplate({ data }: { data: PortfolioData }) {
           {certifications.map((cert) => (
             <article key={cert.id} className={cn("border bg-[#10100d] p-5", hairline)}>
               <h3 className={cn("text-base font-medium", ink)}>{cert.url ? <a href={cert.url} target="_blank" rel="noopener noreferrer" className="underline-offset-4 hover:underline">{cert.name}</a> : cert.name}</h3>
-              <p className={cn("mt-1 text-sm", mute)}>{cert.issuer}{cert.issueDate ? ` / ${new Date(cert.issueDate).getFullYear()}` : null}</p>
+              <p className={cn("mt-1 text-sm", mute)}>{cert.issuer}{cert.issueDate ? ` / ${formatDate(cert.issueDate, cert.issueDatePrecision)}` : null}</p>
             </article>
           ))}
         </CollapsibleList>
@@ -286,7 +286,7 @@ export function ArtDecoTemplate({ data }: { data: PortfolioData }) {
               <span className="mt-1.5 size-3 shrink-0 rotate-45 border border-[var(--lf-accent)]" />
               <div className="min-w-0">
                 <h3 className={cn("text-sm leading-6", ink)}><RichText text={ach.title} /></h3>
-                {ach.date && <p className={cn("mt-1 text-xs", mute)}>{new Date(ach.date).toLocaleDateString("en-US", { month: "short", year: "numeric" })}</p>}
+                {ach.date && <p className={cn("mt-1 text-xs", mute)}>{formatDate(ach.date, ach.datePrecision)}</p>}
               </div>
             </article>
           ))}

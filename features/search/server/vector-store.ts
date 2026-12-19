@@ -87,6 +87,7 @@ export async function ensureOpenToWorkPortfolioEmbeddings(
     WHERE "openToWork" = true
       AND "isPublished" = true
       AND "slug" IS NOT NULL
+      AND "resumeReviewStatus" <> 'pending'
       AND (
         "embedding" IS NULL
         OR "embeddingModel" IS NULL
@@ -155,6 +156,7 @@ export async function querySimilarOpenToWorkPortfolios(
     WHERE "openToWork" = true
       AND "isPublished" = true
       AND "slug" IS NOT NULL
+      AND "resumeReviewStatus" <> 'pending'
       AND "embeddingModel" = ${config.model}
       AND "embedding" IS NOT NULL
     ORDER BY "embedding" <=> ${literal}::vector ASC

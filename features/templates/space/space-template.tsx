@@ -34,7 +34,7 @@ import {
   TemplateNavbar,
 } from "../shared";
 import { CollapsibleList } from "../collapsible-list";
-import { formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
+import { formatDate, formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
 import { TemplateProjectPreview } from "@/components/template-project-preview";
 import { LinkedInSection } from "@/features/templates/components/linkedin-section";
 
@@ -247,7 +247,7 @@ export function SpaceTemplate({ data }: { data: PortfolioData }) {
                 )}
               />
               <p className={cn("text-sm tabular-nums", mute)}>
-                {formatDateRange(exp.startDate, exp.endDate) || "—"}
+                {formatDateRange(exp.startDate, exp.endDate, exp.startDatePrecision, exp.endDatePrecision) || "—"}
               </p>
               <h3 className={cn(displayFont, "mt-1.5 text-xl font-semibold tracking-tight", ink)}>
                 <RichText text={exp.role} />
@@ -311,7 +311,7 @@ export function SpaceTemplate({ data }: { data: PortfolioData }) {
               )}
             >
               <p className={cn("pt-0.5 text-sm tabular-nums", mute)}>
-                {formatDateRange(edu.startDate, edu.endDate) || "—"}
+                {formatDateRange(edu.startDate, edu.endDate, edu.startDatePrecision, edu.endDatePrecision) || "—"}
               </p>
               <div className="min-w-0">
                 <h3 className={cn(displayFont, "text-lg font-semibold", ink)}>
@@ -365,7 +365,7 @@ export function SpaceTemplate({ data }: { data: PortfolioData }) {
               </div>
               {cert.issueDate && (
                 <p className="shrink-0 text-sm tabular-nums text-slate-500">
-                  {formatMonthYear(cert.issueDate)}
+                  {formatDate(cert.issueDate, cert.issueDatePrecision)}
                 </p>
               )}
             </article>
@@ -395,7 +395,7 @@ export function SpaceTemplate({ data }: { data: PortfolioData }) {
                   <RichText text={ach.title} />
                 </p>
                 {ach.date && (
-                  <p className="mt-1 text-xs text-slate-500">{formatMonthYear(ach.date)}</p>
+                  <p className="mt-1 text-xs text-slate-500">{formatDate(ach.date, ach.datePrecision)}</p>
                 )}
               </div>
             </article>

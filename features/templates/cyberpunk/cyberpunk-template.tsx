@@ -28,7 +28,7 @@ import {
   getSectionLabels,
 } from "../shared";
 import { CollapsibleList } from "../collapsible-list";
-import { formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
+import { formatDate, formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
 import { TemplateProjectPreview } from "@/components/template-project-preview";
 import { getTemplateSectionLayout } from "../section-layouts";
 import {
@@ -242,7 +242,7 @@ export function CyberpunkTemplate({ data }: { data: PortfolioData }) {
                 />
               )}
               <p className={cn("pt-1 text-xs", monoFont, index === 0 ? "text-[var(--lf-accent)]" : mute)}>
-                {formatDateRange(exp.startDate, exp.endDate) || "—"}
+                {formatDateRange(exp.startDate, exp.endDate, exp.startDatePrecision, exp.endDatePrecision) || "—"}
               </p>
               <div className="min-w-0">
                 <h3 className={cn(displayFont, "text-xl font-semibold", ink)}>
@@ -314,7 +314,7 @@ export function CyberpunkTemplate({ data }: { data: PortfolioData }) {
               )}
             >
               <p className={cn("pt-0.5 text-xs", monoFont, mute)}>
-                {formatDateRange(edu.startDate, edu.endDate) || "—"}
+                {formatDateRange(edu.startDate, edu.endDate, edu.startDatePrecision, edu.endDatePrecision) || "—"}
               </p>
               <div className="min-w-0">
                 <h3 className={cn(displayFont, "text-base font-semibold", ink)}>
@@ -350,7 +350,7 @@ export function CyberpunkTemplate({ data }: { data: PortfolioData }) {
               )}
             >
               <p className={cn("text-xs", monoFont, mute)}>
-                {cert.issueDate ? formatMonthYear(cert.issueDate) : "—"}
+                {cert.issueDate ? formatDate(cert.issueDate, cert.issueDatePrecision) : "—"}
               </p>
               <div className="min-w-0">
                 <h3 className={cn("text-base font-medium", ink)}>
@@ -388,7 +388,7 @@ export function CyberpunkTemplate({ data }: { data: PortfolioData }) {
               )}
             >
               <p className={cn("text-xs", monoFont, mute)}>
-                {ach.date ? formatMonthYear(ach.date) : "—"}
+                {ach.date ? formatDate(ach.date, ach.datePrecision) : "—"}
               </p>
               <p className={cn("min-w-0 text-base leading-relaxed", ink)}>
                 <RichText text={ach.title} />

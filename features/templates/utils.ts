@@ -1,28 +1,12 @@
-export function formatDate(dateStr: string | null): string {
-  if (!dateStr) return "";
-  const date = new Date(dateStr);
-  if (isNaN(date.getTime())) return "";
-  
-  // Detect year-only dates (stored as YYYY-01-01T00:00:00.000Z)
-  // If date is January 1st, assume it's a year-only date and display only the year
-  if (date.getUTCMonth() === 0 && date.getUTCDate() === 1) {
-    return date.getUTCFullYear().toString();
-  }
-  
-  return date.toLocaleDateString("en-US", { month: "short", year: "numeric" });
-}
+import { approximateDateMs, isOngoing } from "@/lib/portfolio-date";
 
-export function formatDateRange(start: string | null, end: string | null): string {
-  if (!start && !end) return "";
-  
-  const startFormatted = start ? formatDate(start) : "";
-  const endFormatted = end ? formatDate(end) : "Present";
-  
-  if (!startFormatted && !end) return "";
-  if (!startFormatted) return endFormatted;
-  
-  return `${startFormatted} - ${endFormatted}`;
-}
+export {
+  approximateDateMs,
+  formatPortfolioDate as formatDate,
+  formatPortfolioDateRange as formatDateRange,
+  formatTenure,
+  isOngoing,
+} from "@/lib/portfolio-date";
 
 function experienceSortTime(date: string | null, fallback: number): number {
   if (!date) return fallback;
@@ -30,14 +14,28 @@ function experienceSortTime(date: string | null, fallback: number): number {
   return Number.isNaN(parsed) ? fallback : parsed;
 }
 
-/** Newest → oldest: current roles first, then by end date, then start date. */
+/**
+ * Newest → oldest: ongoing roles first, then by end date, then start date.
+ * A role with no end date that isn't marked ongoing is placed by its start.
+ */
 export function sortExperiencesNewestFirst<
-  T extends { startDate: string | null; endDate: string | null },
+  T extends {
+    startDate: string | null;
+    endDate: string | null;
+    startDatePrecision?: string | null;
+    endDatePrecision?: string | null;
+  },
 >(experiences: T[]): T[] {
   const now = Date.now();
+  const endTime = (exp: T) => {
+    if (exp.endDate) return experienceSortTime(exp.endDate, 0);
+    if (isOngoing(exp.startDate, exp.endDate, exp.startDatePrecision, exp.endDatePrecision)) {
+      return now;
+    }
+    return experienceSortTime(exp.startDate, 0);
+  };
   return [...experiences].sort((a, b) => {
-    const endDiff =
-      experienceSortTime(b.endDate, now) - experienceSortTime(a.endDate, now);
+    const endDiff = endTime(b) - endTime(a);
     if (endDiff !== 0) return endDiff;
     return (
       experienceSortTime(b.startDate, 0) - experienceSortTime(a.startDate, 0)

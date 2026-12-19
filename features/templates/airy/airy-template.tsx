@@ -18,7 +18,7 @@ import {
   resolveSectionLayout,
   type ReorderableSectionKey,
 } from "../section-order";
-import { formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
+import { formatDate, formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
 import {
   ArticleSourceLabel,
   RichText,
@@ -221,7 +221,7 @@ export function AiryTemplate({ data }: { data: PortfolioData }) {
                     </h3>
                     {(exp.startDate || exp.endDate) && (
                       <span className="text-xs tabular-nums text-[#7a8fa3]">
-                        {formatDateRange(exp.startDate, exp.endDate)}
+                        {formatDateRange(exp.startDate, exp.endDate, exp.startDatePrecision, exp.endDatePrecision)}
                       </span>
                     )}
                   </div>
@@ -339,7 +339,7 @@ export function AiryTemplate({ data }: { data: PortfolioData }) {
               </p>
               <div className="mt-2 flex flex-wrap gap-3 text-xs text-[#7a8fa3]">
                 {(edu.startDate || edu.endDate) && (
-                  <span className="tabular-nums">{formatDateRange(edu.startDate, edu.endDate)}</span>
+                  <span className="tabular-nums">{formatDateRange(edu.startDate, edu.endDate, edu.startDatePrecision, edu.endDatePrecision)}</span>
                 )}
                 {edu.gpa && <span>{edu.gpa}</span>}
               </div>
@@ -377,10 +377,7 @@ export function AiryTemplate({ data }: { data: PortfolioData }) {
               </div>
               {cert.issueDate && (
                 <span className="text-xs tabular-nums text-[#7a8fa3]">
-                  {new Date(cert.issueDate).toLocaleDateString("en-US", {
-                    month: "short",
-                    year: "numeric",
-                  })}
+                  {formatDate(cert.issueDate, cert.issueDatePrecision)}
                 </span>
               )}
             </article>
@@ -402,10 +399,7 @@ export function AiryTemplate({ data }: { data: PortfolioData }) {
                 </p>
                 {ach.date && (
                   <p className="mt-0.5 text-xs text-[#7a8fa3]">
-                    {new Date(ach.date).toLocaleDateString("en-US", {
-                      month: "short",
-                      year: "numeric",
-                    })}
+                    {formatDate(ach.date, ach.datePrecision)}
                   </p>
                 )}
               </div>

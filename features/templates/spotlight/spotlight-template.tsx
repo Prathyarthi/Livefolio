@@ -33,7 +33,7 @@ import {
   getSectionLabels,
 } from "../shared";
 import { CollapsibleList } from "../collapsible-list";
-import { formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
+import { formatDate, formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
 import { getTemplateSectionLayout } from "../section-layouts";
 import {
   renderSections,
@@ -215,7 +215,7 @@ export function SpotlightTemplate({ data }: { data: PortfolioData }) {
         <CollapsibleList initial={4} wrapperClassName="flex flex-col" buttonClassName={moreButton}>
           {experiences.map((exp) => (
             <article key={exp.id} className={cn("grid gap-4 border-t py-5 first:border-t-0 first:pt-0 @md:grid-cols-[11rem_minmax(0,1fr)]", line)}>
-              <p className={cn("text-sm font-semibold tabular-nums", muted)}>{formatDateRange(exp.startDate, exp.endDate) || "Undated"}</p>
+              <p className={cn("text-sm font-semibold tabular-nums", muted)}>{formatDateRange(exp.startDate, exp.endDate, exp.startDatePrecision, exp.endDatePrecision) || "Undated"}</p>
               <div className="min-w-0">
                 <h3 className="font-[family-name:var(--font-spotlight-display)] text-2xl font-semibold tracking-[-0.03em] text-[#17231f]"><RichText text={exp.role} /></h3>
                 <p className="mt-1 text-sm font-semibold text-[var(--lf-accent)]">
@@ -252,7 +252,7 @@ export function SpotlightTemplate({ data }: { data: PortfolioData }) {
                 {edu.field ? <> in <RichText text={edu.field} /></> : null}
               </h3>
               <p className={cn("mt-2 text-sm font-semibold", muted)}><RichText text={edu.institution} /></p>
-              <p className={cn("mt-3 text-sm", muted)}>{formatDateRange(edu.startDate, edu.endDate) || "Undated"}</p>
+              <p className={cn("mt-3 text-sm", muted)}>{formatDateRange(edu.startDate, edu.endDate, edu.startDatePrecision, edu.endDatePrecision) || "Undated"}</p>
               {edu.gpa ? <p className={cn("mt-2 text-sm", muted)}>{edu.gpa}</p> : null}
             </article>
           ))}
@@ -289,10 +289,7 @@ export function SpotlightTemplate({ data }: { data: PortfolioData }) {
               </p>
               <p className={cn("text-sm font-normal @md:text-right", muted)}>
                 {achievement.date
-                  ? new Date(achievement.date).toLocaleDateString("en-US", {
-                      month: "short",
-                      year: "numeric",
-                    })
+                  ? formatDate(achievement.date, achievement.datePrecision)
                   : "Achievement"}
               </p>
             </article>

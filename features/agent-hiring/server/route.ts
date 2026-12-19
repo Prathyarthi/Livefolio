@@ -175,7 +175,12 @@ export const agentHiring = new Elysia({ prefix: "/agent-hiring" })
             ? await prisma.portfolio.findMany({
                 where: {
                   AND: [
-                    { openToWork: true, isPublished: true, slug: { not: null } },
+                    {
+                      openToWork: true,
+                      isPublished: true,
+                      slug: { not: null },
+                      resumeReviewStatus: { not: "pending" },
+                    },
                     recallClauses.length === 1
                       ? recallClauses[0]!
                       : { OR: recallClauses },
@@ -302,7 +307,12 @@ export const agentHiring = new Elysia({ prefix: "/agent-hiring" })
           return { error: "Sourcing is on Pro and above." };
         }
         const portfolio = await prisma.portfolio.findFirst({
-          where: { slug: ctx.body.ref, openToWork: true, isPublished: true },
+          where: {
+            slug: ctx.body.ref,
+            openToWork: true,
+            isPublished: true,
+            resumeReviewStatus: { not: "pending" },
+          },
           select: { contactEmail: true, user: { select: { email: true } } },
         });
         to = portfolio ? portfolio.contactEmail || portfolio.user.email : null;

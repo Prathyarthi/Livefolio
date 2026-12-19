@@ -44,6 +44,8 @@ export interface PortfolioData {
     description: string;
     startDate: string | null;
     endDate: string | null;
+    startDatePrecision?: string | null;
+    endDatePrecision?: string | null;
     location: string | null;
   }>;
   educations: Array<{
@@ -53,6 +55,8 @@ export interface PortfolioData {
     field: string | null;
     startDate: string | null;
     endDate: string | null;
+    startDatePrecision?: string | null;
+    endDatePrecision?: string | null;
     gpa: string | null;
   }>;
   skills: Array<{
@@ -95,12 +99,14 @@ export interface PortfolioData {
     name: string;
     issuer: string;
     issueDate: string | null;
+    issueDatePrecision?: string | null;
     url: string | null;
   }>;
   achievements: Array<{
     id: string;
     title: string;
     date: string | null;
+    datePrecision?: string | null;
   }>;
   customSections: Array<{
     id: string;

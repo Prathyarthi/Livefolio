@@ -144,7 +144,11 @@ export function snapshotSearchBlob(
       e.field ?? undefined,
       e.description ?? undefined,
     ]),
-    ...snapshot.skills.flatMap((s) => [s.name, s.category]),
+    ...Array.from(
+      new Map(
+        snapshot.skills.map((s) => [s.name.trim().toLowerCase(), s] as const),
+      ).values(),
+    ).flatMap((s) => [s.name, s.category]),
     ...snapshot.projects.flatMap((p) => [
       p.title,
       p.description,
@@ -160,11 +164,24 @@ export function snapshotSearchBlob(
     ...customSectionSearchParts(snapshot.customSections),
   ];
 
-  return normalizeSearchText(
+  const joined = normalizeSearchText(
     parts
       .filter((value): value is string => Boolean(value && value.trim()))
       .join(" "),
   );
+  const counts = new Map<string, number>();
+  return joined
+    .split(/(\s+)/)
+    .map((token) => {
+      if (/^\s+$/.test(token) || !token) return token;
+      const key = token.toLowerCase();
+      const next = (counts.get(key) ?? 0) + 1;
+      counts.set(key, next);
+      return next <= 2 ? token : "";
+    })
+    .join("")
+    .replace(/\s{2,}/g, " ")
+    .trim();
 }
 
 export function matchesInterpretedQuery(

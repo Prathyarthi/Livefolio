@@ -170,6 +170,7 @@ export async function generateOpenRouterResumeText(
       session_id: RESUME_PARSE_SESSION_ID,
       messages,
       temperature: 0.2,
+      response_format: { type: "json_object" },
     }),
   });
 

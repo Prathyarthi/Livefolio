@@ -33,7 +33,7 @@ import { ArticleSourceLabel, RichText,
   getSectionLabels,
 } from "../shared";
 import { CollapsibleList } from "../collapsible-list";
-import { formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
+import { formatDate, formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
 import { TemplateProjectPreview } from "@/components/template-project-preview";
 import { getTemplateSectionLayout } from "../section-layouts";
 import {
@@ -247,7 +247,7 @@ export function RetroTemplate({ data }: { data: PortfolioData }) {
                 </div>
                 {(exp.startDate || exp.endDate) && (
                   <p className="border-2 border-black bg-white px-2 py-1 text-xs font-bold uppercase tracking-widest text-black">
-                    {formatDateRange(exp.startDate, exp.endDate)}
+                    {formatDateRange(exp.startDate, exp.endDate, exp.startDatePrecision, exp.endDatePrecision)}
                   </p>
                 )}
               </div>
@@ -381,7 +381,7 @@ export function RetroTemplate({ data }: { data: PortfolioData }) {
               <p className="mt-2 text-sm font-bold text-gray-700"><RichText text={edu.institution} /></p>
               {(edu.startDate || edu.endDate) && (
                 <p className="mt-2 inline-block border-2 border-black bg-white px-2 py-1 text-xs font-bold uppercase tracking-widest text-black">
-                  {formatDateRange(edu.startDate, edu.endDate)}
+                  {formatDateRange(edu.startDate, edu.endDate, edu.startDatePrecision, edu.endDatePrecision)}
                 </p>
               )}
               {edu.gpa && <p className="mt-3 text-xs font-bold text-gray-700">{edu.gpa}</p>}
@@ -424,10 +424,7 @@ export function RetroTemplate({ data }: { data: PortfolioData }) {
               <p className="mt-1 text-sm font-bold text-gray-700">{cert.issuer}</p>
               {cert.issueDate && (
                 <p className="mt-2 inline-block border-2 border-black bg-white px-2 py-1 text-xs font-bold uppercase tracking-widest text-black">
-                  {new Date(cert.issueDate).toLocaleDateString("en-US", {
-                    month: "short",
-                    year: "numeric",
-                  })}
+                  {formatDate(cert.issueDate, cert.issueDatePrecision)}
                 </p>
               )}
             </article>
@@ -457,10 +454,7 @@ export function RetroTemplate({ data }: { data: PortfolioData }) {
                 <p className="text-sm font-bold leading-relaxed text-black"><RichText text={ach.title} /></p>
                 {ach.date && (
                   <p className="mt-2 inline-block border-2 border-black bg-white px-2 py-1 text-xs font-bold text-black">
-                    {new Date(ach.date).toLocaleDateString("en-US", {
-                      month: "short",
-                      year: "numeric",
-                    })}
+                    {formatDate(ach.date, ach.datePrecision)}
                   </p>
                 )}
               </div>

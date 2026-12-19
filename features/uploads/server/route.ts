@@ -9,6 +9,7 @@ import {
 import { requireOrgAdmin, requireWorkspaceApplicantViewer, requireWorkspaceJobManagerForJob } from "@/features/organization/lib/org-access";
 import {
   extractTextAndQualityFromPdf,
+  PdfExtractError,
   PdfLimitError,
 } from "@/lib/pdf-extract";
 import {
@@ -636,6 +637,10 @@ export const uploads = new Elysia({ prefix: "/uploads" })
       return { text: cleaned.slice(0, 50_000) };
     } catch (error) {
       if (error instanceof PdfLimitError) {
+        ctx.set.status = 400;
+        return { error: error.message, code: error.code };
+      }
+      if (error instanceof PdfExtractError) {
         ctx.set.status = 400;
         return { error: error.message, code: error.code };
       }

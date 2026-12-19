@@ -167,7 +167,12 @@ export const talent = new Elysia({ prefix: "/talent" }).get(
     const resolvedLocation = location ?? interpreted.location ?? null;
 
     const filters: Prisma.PortfolioWhereInput[] = [
-      { openToWork: true, isPublished: true, slug: { not: null } },
+      {
+        openToWork: true,
+        isPublished: true,
+        slug: { not: null },
+        resumeReviewStatus: { not: "pending" },
+      },
     ];
     if (resolvedLocation) filters.push({ location: contains(resolvedLocation) });
     const keywordClause = clauseOrUsers(keywordWhere, keywordReferenceIds);
