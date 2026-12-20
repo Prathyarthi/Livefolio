@@ -111,6 +111,15 @@ export function customSectionSearchParts(
   ]);
 }
 
+export function connectedPortfolioSearchParts(
+  connected: ApplicationSnapshotData["connectedPortfolio"],
+): string[] {
+  if (!connected) return [];
+  return [connected.title, connected.description].filter(
+    (value): value is string => Boolean(value),
+  );
+}
+
 /** Flatten snapshot into searchable text for keyword matching. */
 export function snapshotSearchBlob(
   snapshot: ApplicationSnapshotData | null | undefined,
@@ -158,6 +167,7 @@ export function snapshotSearchBlob(
       s.username ?? undefined,
     ]),
     ...customSectionSearchParts(snapshot.customSections),
+    ...connectedPortfolioSearchParts(snapshot.connectedPortfolio),
   ];
 
   return normalizeSearchText(

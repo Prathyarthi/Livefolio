@@ -24,7 +24,7 @@ import {
   type PipelineStage,
 } from "@/features/jobs/constants/labels";
 import { StageBadge } from "@/features/organization/components/workspace-ui";
-import { getPortfolioPublicUrl } from "@/lib/domain";
+import { primaryPortfolioLink } from "@/features/connected-portfolio/lib/primary";
 import { cn } from "@/lib/utils";
 
 export function ApplicantRow({
@@ -47,6 +47,7 @@ export function ApplicantRow({
   busy?: boolean;
 }) {
   const { summary, evidence } = applicant;
+  const portfolioLink = primaryPortfolioLink(summary);
   const score = evidence.rankScore;
   const reasons = evidence.rankReasons ?? [];
   const tiedCount = applicant.tiedCount ?? 0;
@@ -114,9 +115,9 @@ export function ApplicantRow({
       </div>
 
       <div className="hidden shrink-0 items-center gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 md:flex">
-        {summary.slug ? (
+        {portfolioLink ? (
           <Button size="icon" variant="ghost" className="h-8 w-8" asChild>
-            <a href={getPortfolioPublicUrl(summary.slug)} target="_blank" rel="noreferrer" aria-label="Open Livefolio">
+            <a href={portfolioLink.href} target="_blank" rel="noreferrer" aria-label={`Open ${portfolioLink.label}`}>
               <ExternalLink className="h-3.5 w-3.5" />
             </a>
           </Button>
@@ -191,10 +192,10 @@ export function ApplicantRow({
           <DropdownMenuItem asChild>
             <Link href={href}>Open applicant</Link>
           </DropdownMenuItem>
-          {summary.slug ? (
+          {portfolioLink ? (
             <DropdownMenuItem asChild>
-              <a href={getPortfolioPublicUrl(summary.slug)} target="_blank" rel="noreferrer">
-                Open Livefolio
+              <a href={portfolioLink.href} target="_blank" rel="noreferrer">
+                Open {portfolioLink.kind === "site" ? "portfolio" : "Livefolio"}
               </a>
             </DropdownMenuItem>
           ) : null}

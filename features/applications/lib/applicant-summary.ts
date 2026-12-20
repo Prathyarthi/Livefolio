@@ -1,5 +1,6 @@
 import type { ApplicationSnapshotData } from "@/features/applications/lib/types";
 import { withLinkedIn } from "@/features/applications/lib/linkedin-snapshot";
+import { siteLeadsSnapshot } from "@/features/connected-portfolio/lib/primary";
 
 /** Sum of dated experience ranges in whole years (concurrent roles can overlap). */
 export function yearsFromRanges(
@@ -33,6 +34,8 @@ export function summarizeSnapshot(raw: ApplicationSnapshotData | null | undefine
       avatarUrl: null as string | null,
       location: null as string | null,
       slug: null as string | null,
+      /** The candidate's connected site led their profile when they applied. */
+      sitePrimary: false,
       yearsExperience: null as number | null,
       recentRoles: [] as string[],
       skills: [] as string[],
@@ -51,6 +54,7 @@ export function summarizeSnapshot(raw: ApplicationSnapshotData | null | undefine
     avatarUrl: data.profile.avatarUrl,
     location: data.profile.location,
     slug: data.profile.slug?.trim() || null,
+    sitePrimary: siteLeadsSnapshot(data.connectedPortfolio),
     yearsExperience: yearsFromRanges(data.experiences),
     recentRoles,
     skills: data.skills.slice(0, 8).map((s) => s.name),

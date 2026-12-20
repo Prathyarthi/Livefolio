@@ -14,6 +14,7 @@ import { vouches } from "@/features/vouches/server/route";
 import { organizationVerification } from "@/features/verification/server/route";
 import { notifications } from "@/features/notifications/server/route";
 import { badges } from "@/features/badges/server/route";
+import { connectedPortfolio } from "@/features/connected-portfolio/server/route";
 
 export const maxDuration = 300;
 
@@ -32,7 +33,8 @@ const app = new Elysia({ prefix: "/api" })
   .use(vouches)
   .use(organizationVerification)
   .use(notifications)
-  .use(badges);
+  .use(badges)
+  .use(connectedPortfolio);
 
 export const GET = app.fetch;
 export const POST = app.fetch;

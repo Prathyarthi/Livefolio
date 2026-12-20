@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { enforceAnalyticsViewRateLimit } from "@/lib/analytics-rate-limit";
+import { resolveViewerAttribution } from "@/features/connected-portfolio/server/viewer";
 
 export async function POST(request: Request) {
   const rateLimitResponse = await enforceAnalyticsViewRateLimit(request);
@@ -21,15 +22,17 @@ export async function POST(request: Request) {
 
   const portfolio = await prisma.portfolio.findFirst({
     where: { slug, isPublished: true },
-    select: { id: true },
+    select: { id: true, userId: true },
   });
 
   if (!portfolio) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
+  const viewer = await resolveViewerAttribution(request, portfolio.userId);
+
   await prisma.portfolioView.create({
-    data: { portfolioId: portfolio.id },
+    data: { portfolioId: portfolio.id, ...viewer },
   });
 
   return NextResponse.json({ ok: true });

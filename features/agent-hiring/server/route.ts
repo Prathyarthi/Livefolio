@@ -5,6 +5,10 @@ import { generateOpenRouterText } from "@/lib/openrouter";
 import { canUseTalentSearch } from "@/lib/hiring-plans";
 import { ORG_BILLING_SELECT, orgPlanTier } from "@/lib/org-entitlements";
 import { getPortfolioPublicUrl } from "@/lib/domain";
+import {
+  portfolioSiteTrackingUrl,
+  siteLeadsSnapshot,
+} from "@/features/connected-portfolio/lib/primary";
 import { sendEmail } from "@/lib/email";
 import {
   requireWorkspaceAccess,
@@ -220,9 +224,12 @@ export const agentHiring = new Elysia({ prefix: "/agent-hiring" })
             const candidate: PoolCandidate = {
               userId: row.userId,
               name: row.user.name,
-              headline: row.headline || row.title,
+              headline: snapshot.profile.headline || snapshot.profile.title,
               avatarUrl: row.avatarUrl,
               livefolioUrl: getPortfolioPublicUrl(row.slug!),
+              portfolioSiteUrl: siteLeadsSnapshot(snapshot.connectedPortfolio)
+                ? portfolioSiteTrackingUrl(row.slug!)
+                : null,
               score: rank.score,
               reasons: rank.reasons,
               proof: proofKindsOf(snapshot),

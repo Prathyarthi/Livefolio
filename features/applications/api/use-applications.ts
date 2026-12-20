@@ -223,6 +223,7 @@ export type ApplicantCard = {
     avatarUrl: string | null;
     location: string | null;
     slug: string | null;
+    sitePrimary?: boolean;
     yearsExperience: number | null;
     recentRoles: string[];
     skills: string[];

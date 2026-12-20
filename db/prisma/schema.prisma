@@ -276,6 +276,8 @@ model Portfolio {
   storedFiles    StoredFile[]
   vouches        Vouch[]
   linkedinImport LinkedInImport?
+  connectedPortfolio       ConnectedPortfolio?
+  connectedPortfolioClicks ConnectedPortfolioClick[]
 
   @@index([slug])
   @@index([openToWork, isPublished])
@@ -287,10 +289,105 @@ model PortfolioView {
   portfolioId String
   viewedAt    DateTime @default(now())
 
+  /// Set only when the viewer is a signed-in member of a company on Livefolio.
+  viewerUserId     String?
+  organizationId   String?
+  organizationName String?
+
   portfolio Portfolio @relation(fields: [portfolioId], references: [id], onDelete: Cascade)
 
   @@index([portfolioId, viewedAt])
+  @@index([portfolioId, organizationId])
   @@map("portfolio_views")
+}
+
+/// A portfolio site the user designed elsewhere (own domain, Framer, Behance, ...). One per portfolio.
+model ConnectedPortfolio {
+  id          String @id @default(uuid())
+  portfolioId String @unique
+  /// Normalized https URL as submitted.
+  url         String
+  /// framer | webflow | behance | dribbble | notion | custom
+  platform    String @default("custom")
+
+  title           String?
+  description     String?  @db.Text
+  previewImageUrl String?
+  faviconUrl      String?
+
+  /// pending | ok | blocked | timeout | failed
+  fetchStatus   String    @default("pending")
+  fetchError    String?
+  lastFetchedAt DateTime?
+
+  verificationToken String
+  verified          Boolean   @default(false)
+  verifiedAt        DateTime?
+  /// meta | link
+  verifiedMethod    String?
+
+  /// When true the public link and recruiter views lead with this site instead of the Livefolio template.
+  isPrimary Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  portfolio   Portfolio    @relation(fields: [portfolioId], references: [id], onDelete: Cascade)
+  siteProfile SiteProfile?
+
+  @@index([lastFetchedAt])
+  @@map("connected_portfolios")
+}
+
+model SiteProfile {
+  id                   String @id @default(uuid())
+  connectedPortfolioId String @unique
+  /// The URL that was read. A changed link deletes this row and starts a fresh read.
+  sourceUrl            String
+
+  /// reading | ready | empty | failed. Details from the last good read stay when a later read fails.
+  status        String    @default("reading")
+  error         String?
+  
+  readStartedAt DateTime
+  readAt        DateTime?
+
+  name           String  @default("")
+  headline       String  @default("")
+  summary        String  @default("") @db.Text
+  location       String?
+  experiences    Json    @default("[]")
+  educations     Json    @default("[]")
+  skills         Json    @default("[]")
+  projects       Json    @default("[]")
+  certifications Json    @default("[]")
+  achievements   Json    @default("[]")
+  socialProfiles Json    @default("[]")
+  customSections Json    @default("[]")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  connectedPortfolio ConnectedPortfolio @relation(fields: [connectedPortfolioId], references: [id], onDelete: Cascade)
+
+  @@map("site_profiles")
+}
+
+/// Outbound visit to a connected portfolio through the Livefolio tracking link.
+model ConnectedPortfolioClick {
+  id          String   @id @default(uuid())
+  portfolioId String
+  clickedAt   DateTime @default(now())
+
+  viewerUserId     String?
+  organizationId   String?
+  organizationName String?
+
+  portfolio Portfolio @relation(fields: [portfolioId], references: [id], onDelete: Cascade)
+
+  @@index([portfolioId, clickedAt])
+  @@index([portfolioId, organizationId])
+  @@map("connected_portfolio_clicks")
 }
 
 model PortfolioClick {

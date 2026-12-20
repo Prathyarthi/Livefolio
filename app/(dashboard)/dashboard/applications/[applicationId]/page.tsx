@@ -15,6 +15,7 @@ import {
 } from "@/features/jobs/constants/labels";
 import type { ApplicationSnapshotData } from "@/features/applications/lib/types";
 import { ScreeningAnswersSection } from "@/features/applications/components/screening-answers-section";
+import { ConnectedPortfolioCard } from "@/features/connected-portfolio/components/connected-portfolio-card";
 
 export default function ApplicationDetailPage() {
   const params = useParams<{ applicationId: string }>();
@@ -97,6 +98,15 @@ export default function ApplicationDetailPage() {
         answers={data.screeningAnswers}
         title="Your answers"
       />
+
+      {snapshot?.connectedPortfolio ? (
+        <ConnectedPortfolioCard
+          portfolio={snapshot.connectedPortfolio}
+          href={snapshot.connectedPortfolio.url}
+          eyebrow="Attached portfolio"
+          compact
+        />
+      ) : null}
 
       {snapshot && profile ? (
         <section className="space-y-4 rounded-[var(--radius-lg)] border border-border-default bg-surface-raised p-6">

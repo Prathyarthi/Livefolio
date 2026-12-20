@@ -318,12 +318,12 @@ export default function CompanyTalentPage() {
                 </div>
                 <Button size="sm" variant="outline" asChild>
                   <a
-                    href={person.livefolioUrl}
+                    href={person.portfolioSiteUrl ?? person.livefolioUrl}
                     target="_blank"
                     rel="noreferrer"
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
-                    Livefolio
+                    {person.portfolioSiteUrl ? "Portfolio" : "Livefolio"}
                   </a>
                 </Button>
               </li>

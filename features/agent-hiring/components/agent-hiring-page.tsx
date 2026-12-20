@@ -539,7 +539,11 @@ export function AgentHiringPage() {
                             View application
                           </Link>
                         ) : null}
-                        {c.livefolioUrl ? (
+                        {c.portfolioSiteUrl ? (
+                          <a className="underline" href={c.portfolioSiteUrl} target="_blank" rel="noreferrer">
+                            View portfolio
+                          </a>
+                        ) : c.livefolioUrl ? (
                           <a className="underline" href={c.livefolioUrl} target="_blank" rel="noreferrer">
                             View Livefolio
                           </a>

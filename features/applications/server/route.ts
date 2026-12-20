@@ -4,6 +4,7 @@ import { getSession } from "@/lib/session";
 import {
   buildApplicationSnapshot,
   snapshotAsJson,
+  type ApplicationSnapshotResult,
 } from "@/features/applications/lib/snapshot";
 import {
   requireWorkspaceApplicantManager,
@@ -33,6 +34,25 @@ import { refreshJobSearchProfile } from "@/features/jobs/lib/extract-search-prof
 import { listNamedVouchesForUser } from "@/features/vouches/lib/public";
 import { parseJobSearchProfile } from "@/features/jobs/lib/search-profile";
 import { parsePageParams } from "@/lib/pagination";
+import { snapshotHasDetails } from "@/features/connected-portfolio/lib/site-profile";
+
+/** Why a snapshot with no details cannot be sent, or null when it has details. */
+function missingDetailsError(snapshot: ApplicationSnapshotResult) {
+  if (snapshotHasDetails(snapshot.data)) return null;
+  if (snapshot.siteDetailsReading) {
+    return {
+      error: "We're still reading your portfolio site. We'll notify you when it's done, then you can apply.",
+      code: "SITE_READING",
+    };
+  }
+  if (snapshot.sitePrimary) {
+    return {
+      error: "Your portfolio site is your primary portfolio. Read your site's details from the dashboard before applying.",
+      code: "SITE_NOT_READ",
+    };
+  }
+  return { error: "Add your details to Livefolio before applying.", code: "EMPTY_PROFILE" };
+}
 
 /** Stale rows re-scored per pool request; the client polls while `indexing.pending > 0`. */
 const INDEX_PER_REQUEST = 300;
@@ -303,12 +323,10 @@ export const applications = new Elysia({ prefix: "/applications" })
     }
 
     const snapshot = await buildApplicationSnapshot(session.userId);
-    if (!snapshot) {
+    const missing = missingDetailsError(snapshot);
+    if (missing) {
       ctx.set.status = 400;
-      return {
-        error: "Create your Livefolio before applying",
-        code: "NO_PORTFOLIO",
-      };
+      return missing;
     }
 
     return {
@@ -378,15 +396,6 @@ export const applications = new Elysia({ prefix: "/applications" })
         return { error: "You have already applied to this job" };
       }
 
-      const snapshot = await buildApplicationSnapshot(session.userId);
-      if (!snapshot) {
-        ctx.set.status = 400;
-        return {
-          error: "Create your Livefolio before applying",
-          code: "NO_PORTFOLIO",
-        };
-      }
-
       const screeningQuestions = parseScreeningQuestions(job.screeningQuestions);
       const screening = validateScreeningAnswers(
         screeningQuestions,
@@ -395,6 +404,13 @@ export const applications = new Elysia({ prefix: "/applications" })
       if (!screening.ok) {
         ctx.set.status = 400;
         return { error: screening.error };
+      }
+
+      const snapshot = await buildApplicationSnapshot(session.userId);
+      const missing = missingDetailsError(snapshot);
+      if (missing) {
+        ctx.set.status = 400;
+        return missing;
       }
 
       const coverNote = optionalTrim(ctx.body.coverNote);
