@@ -32,9 +32,6 @@ CREATE TABLE IF NOT EXISTS "connected_portfolios" (
 
 CREATE UNIQUE INDEX IF NOT EXISTS "connected_portfolios_portfolioId_key"
   ON "connected_portfolios" ("portfolioId");
-CREATE INDEX IF NOT EXISTS "connected_portfolios_lastFetchedAt_idx"
-  ON "connected_portfolios" ("lastFetchedAt");
-
 ALTER TABLE "connected_portfolios"
   ADD CONSTRAINT "connected_portfolios_portfolioId_fkey"
   FOREIGN KEY ("portfolioId") REFERENCES "portfolios"("id") ON DELETE CASCADE ON UPDATE CASCADE;

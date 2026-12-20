@@ -335,7 +335,6 @@ model ConnectedPortfolio {
   portfolio   Portfolio    @relation(fields: [portfolioId], references: [id], onDelete: Cascade)
   siteProfile SiteProfile?
 
-  @@index([lastFetchedAt])
   @@map("connected_portfolios")
 }
 
