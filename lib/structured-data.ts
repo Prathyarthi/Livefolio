@@ -97,7 +97,7 @@ export function getRecruiterSoftwareApplicationSchema() {
     applicationCategory: "BusinessApplication",
     operatingSystem: "Web",
     description:
-      "Describe who you need; get a shortlist backed by their work and references. Rank applicants for any role on proven impact, not resume keywords, with up to four plain reasons per score. Free plan: 1 seat, 1 open job.",
+      "Describe who you need; get a shortlist backed by their work and references. Hire people for what they can do, not what they claim: applicants for any role are ranked with up to four plain reasons per score. Free plan: 1 seat, 1 open job.",
     featureList: [
       "Hiring agent: describe who you need in plain words and get a top-10 shortlist with plain reasons and source labels. The recruiter approves the job and sends the invites.",
       "Proof-based ranking with a 0 to 100 score and up to four plain reasons",

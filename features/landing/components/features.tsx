@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bot } from "lucide-react";
+import { BadgeCheck, Bot, Eye, Globe } from "lucide-react";
 import {
   DevtoIcon,
   HashnodeIcon,
@@ -213,6 +213,47 @@ export function Features() {
               and send recruiters a single link that can stay current with the
               work you connect.
             </p>
+          </article>
+
+          <article className="flex min-h-[240px] flex-col justify-between gap-8 rounded-[28px] bg-[#efeee9] p-6 text-[#2a241f] sm:p-8 lg:col-span-12 lg:flex-row lg:items-center">
+            <div className="max-w-xl">
+              <p className="inline-flex items-center gap-2 text-[11px] font-medium tracking-[0.16em] text-[#6d675f]">
+                <Globe className="size-3.5" aria-hidden />
+                YOUR OWN WEBSITE
+              </p>
+              <h3 className="mt-3 font-sans text-[clamp(1.875rem,1.55rem+0.9vw,2.35rem)] font-semibold leading-[1.15] tracking-[-0.04em] text-[#2a241f]">
+                Already have a website? Add it.
+              </h3>
+              <p className="mt-3 text-base leading-relaxed text-[#5c574f]">
+                Paste your link and confirm it is yours. Make it your main
+                portfolio and recruiters open your website first, with your
+                GitHub and LinkedIn alongside. You can see which companies
+                visited.
+              </p>
+            </div>
+            <div className="w-full max-w-sm rounded-2xl border border-black/10 bg-white p-4 shadow-[0_14px_30px_rgba(26,24,40,0.08)]">
+              <div className="flex items-center gap-2.5">
+                <span className="grid size-8 place-items-center rounded-lg bg-[#efeee9] text-[#6d675f]">
+                  <Globe className="size-4" aria-hidden />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-mono text-[13px] text-[#2a241f]">
+                    yourname.dev
+                  </p>
+                  <p className="inline-flex items-center gap-1 text-[11px] text-[#6d675f]">
+                    <BadgeCheck className="size-3 text-[#e86a5a]" aria-hidden />
+                    Verified as yours
+                  </p>
+                </div>
+                <span className="rounded-full bg-[#e86a5a] px-2.5 py-1 text-[11px] font-medium text-white">
+                  Main portfolio
+                </span>
+              </div>
+              <p className="mt-4 flex items-center gap-2 border-t border-black/5 pt-3 text-[13px] text-[#5c574f]">
+                <Eye className="size-3.5 text-[#6d675f]" aria-hidden />
+                3 companies visited this week
+              </p>
+            </div>
           </article>
 
           <article className="flex min-h-[220px] flex-col justify-between gap-8 rounded-[28px] bg-[#2a2744] p-6 text-white sm:p-8 lg:col-span-12 lg:flex-row lg:items-center">

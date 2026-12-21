@@ -68,7 +68,7 @@ const SOCIAL = [
 ] as const;
 
 const RECRUITER_TAGLINE =
-  "Hire on proven impact, not resume keywords. Post a role free and get a ranked shortlist that explains itself.";
+  "Hire people for what they can do, not what they claim. Post a role free and get a ranked shortlist that explains itself.";
 
 export type FooterProps = {
   /**
