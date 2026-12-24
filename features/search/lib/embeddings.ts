@@ -90,6 +90,11 @@ export function buildCandidateEmbeddingText(
   for (const art of snapshot.articles.slice(0, 3)) {
     parts.push(`${art.title}: ${art.description}`);
   }
+  const connected = snapshot.connectedPortfolio;
+  if (connected) {
+    const heading = [connected.title, connected.description].filter(Boolean).join(": ");
+    if (heading) parts.push(`Portfolio: ${heading}`);
+  }
   return parts
     .map((p) => stripRichTextToPlain(p).trim())
     .filter(Boolean)

@@ -10,6 +10,8 @@ export const NOTIFICATION_TYPES = [
   "badge_earned",
   "application.submitted",
   "application.stage_changed",
+  "portfolio_site.details_ready",
+  "portfolio_site.details_failed",
   "system",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
@@ -29,6 +31,8 @@ export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
   badge_earned: "Badges earned",
   "application.submitted": "Application submitted",
   "application.stage_changed": "Hiring decisions",
+  "portfolio_site.details_ready": "Portfolio site details read",
+  "portfolio_site.details_failed": "Portfolio site could not be read",
   system: "Product & account updates",
 };
 

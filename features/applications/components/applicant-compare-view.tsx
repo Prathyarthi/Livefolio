@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { RichText } from "@/components/rich-text";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import type { ApplicantCard } from "@/features/applications/api/use-applications";
-import { getPortfolioPublicUrl } from "@/lib/domain";
+import { primaryPortfolioLink } from "@/features/connected-portfolio/lib/primary";
 
 export const MAX_COMPARE_CANDIDATES = 4;
 export const MIN_COMPARE_CANDIDATES = 2;
@@ -197,18 +197,17 @@ export function ApplicantCompareView({
                         Open
                       </Link>
                     </Button>
-                    {applicant.summary.slug ? (
-                      <Button size="sm" variant="ghost" asChild>
-                        <a
-                          href={getPortfolioPublicUrl(applicant.summary.slug)}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          <ExternalLink className="h-3.5 w-3.5" />
-                          Livefolio
-                        </a>
-                      </Button>
-                    ) : null}
+                    {(() => {
+                      const link = primaryPortfolioLink(applicant.summary);
+                      return link ? (
+                        <Button size="sm" variant="ghost" asChild>
+                          <a href={link.href} target="_blank" rel="noreferrer">
+                            <ExternalLink className="h-3.5 w-3.5" />
+                            {link.label}
+                          </a>
+                        </Button>
+                      ) : null;
+                    })()}
                     {applicant.resumeFileId ? (
                       <Button size="sm" variant="ghost" asChild>
                         <a

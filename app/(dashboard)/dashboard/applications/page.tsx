@@ -50,7 +50,7 @@ export default function MyApplicationsPage() {
         </div>
       ) : (
         <div className="space-y-3">
-          <ul className="divide-y divide-border-default rounded-[var(--radius-lg)] border border-border-default bg-surface-raised">
+          <ul className="divide-y divide-border-default overflow-hidden rounded-[var(--radius-lg)] border border-border-default bg-surface-raised">
             {applications.map((application) => (
               <li key={application.id}>
                 <Link

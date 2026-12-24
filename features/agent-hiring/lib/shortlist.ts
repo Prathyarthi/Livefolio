@@ -8,6 +8,8 @@ export type PoolCandidate = {
   headline: string;
   avatarUrl: string | null;
   livefolioUrl: string | null;
+  /** Tracked link to the candidate's site when they made it their primary portfolio. */
+  portfolioSiteUrl?: string | null;
   score: number;
   reasons: string[];
   proof: string[];

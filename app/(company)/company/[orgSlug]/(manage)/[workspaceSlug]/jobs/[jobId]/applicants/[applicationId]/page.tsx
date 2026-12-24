@@ -30,8 +30,12 @@ import {
 import type { ApplicationSnapshotData } from "@/features/applications/lib/types";
 import { ApplicationStageSelect } from "@/features/applications/components/application-stage-select";
 import { ScreeningAnswersSection } from "@/features/applications/components/screening-answers-section";
-import { getPortfolioPublicUrl } from "@/lib/domain";
+import {
+  portfolioSiteTrackingUrl,
+  primaryPortfolioLink,
+} from "@/features/connected-portfolio/lib/primary";
 import { NamedReferences } from "@/features/vouches/components/named-references";
+import { ConnectedPortfolioCard } from "@/features/connected-portfolio/components/connected-portfolio-card";
 
 export default function ApplicantDetailPage() {
   const params = useParams<{
@@ -97,9 +101,11 @@ export default function ApplicantDetailPage() {
 
   const snapshot = data.snapshotData;
   const summary = data.summary;
-  const livefolioUrl = summary.slug
-    ? getPortfolioPublicUrl(summary.slug)
-    : null;
+  const attachedSite = snapshot?.connectedPortfolio ?? null;
+  const primaryLink = primaryPortfolioLink({
+    slug: summary.slug,
+    sitePrimary: summary.sitePrimary,
+  });
 
   async function handleStage(stage: string) {
     try {
@@ -197,11 +203,11 @@ export default function ApplicantDetailPage() {
         <Button variant="outline" asChild>
           <a href={`mailto:${data.user.email}`}>Contact candidate</a>
         </Button>
-        {livefolioUrl ? (
+        {primaryLink ? (
           <Button variant="outline" asChild>
-            <a href={livefolioUrl} target="_blank" rel="noreferrer">
+            <a href={primaryLink.href} target="_blank" rel="noreferrer">
               <ExternalLink className="h-4 w-4" />
-              View Livefolio
+              View {primaryLink.kind === "site" ? "portfolio" : "Livefolio"}
             </a>
           </Button>
         ) : null}
@@ -218,6 +224,14 @@ export default function ApplicantDetailPage() {
           </Button>
         ) : null}
       </div>
+
+      {attachedSite ? (
+        <ConnectedPortfolioCard
+          portfolio={attachedSite}
+          href={summary.slug ? portfolioSiteTrackingUrl(summary.slug) : attachedSite.url}
+          eyebrow={summary.sitePrimary ? "Portfolio" : "Attached portfolio"}
+        />
+      ) : null}
 
       {data.coverNote ? (
         <section className="space-y-2 rounded-[var(--radius-lg)] border border-border-default bg-surface-raised p-5 md:p-6">

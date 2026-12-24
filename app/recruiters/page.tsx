@@ -21,9 +21,9 @@ import {
 } from "@/lib/structured-data";
 
 export const metadata: Metadata = createPageMetadata({
-  title: "Hire on Impact: Ranked Shortlists for Any Role",
+  title: "Hire People for What They Can Do: Ranked Shortlists for Any Role",
   description:
-    "Rank applicants for any role on proven impact, not resume keywords. Post a role free and get a ranked shortlist that explains itself.",
+    "Hire people for what they can do, not what they claim. Post a role free and get a ranked shortlist that explains itself.",
   path: "/recruiters",
 });
 

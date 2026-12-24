@@ -37,6 +37,8 @@ export type TalentPerson = {
   score: number;
   reasons: string[];
   livefolioUrl: string;
+  /** Tracked link to the candidate's site when they made it their primary portfolio. */
+  portfolioSiteUrl: string | null;
   vouches: NamedVouch[];
 };
 

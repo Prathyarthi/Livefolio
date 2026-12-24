@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { ConnectedPortfolioCard } from "@/features/connected-portfolio/components/connected-portfolio-card";
 import { RichText } from "@/components/rich-text";
 import { LogoMark } from "@/components/logo";
 import { siteConfig } from "@/lib/site";
@@ -62,25 +63,63 @@ export default function ApplyJobPage() {
 
   if (status === "unauthenticated") return null;
 
-  const noPortfolio =
-    error instanceof Error &&
-    ((error as Error & { code?: string }).code === "NO_PORTFOLIO" ||
-      error.message.toLowerCase().includes("livefolio"));
+  const errorCode =
+    error instanceof Error ? (error as Error & { code?: string }).code : undefined;
 
-  if (noPortfolio) {
+  if (errorCode === "SITE_READING") {
     return (
       <div className="mx-auto flex min-h-screen w-full max-w-lg flex-col justify-center gap-4 px-6 py-16">
-        <h1 className="text-h2 text-text-primary">Create your Livefolio first</h1>
+        <h1 className="text-h2 text-text-primary">Still reading your portfolio site</h1>
         <p className="text-body-sm text-text-secondary">
-          You need a professional profile before applying. Import a resume or
-          fill in the basics — you can refine it later.
+          We&apos;re reading your experience, skills and projects from your site.
+          This usually takes a minute or two, and we&apos;ll notify you when
+          it&apos;s done. You can keep using Livefolio in the meantime.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={() => void refetch()}>Check again</Button>
+          <Button variant="outline" asChild>
+            <Link href="/dashboard/portfolio-site?tab=details">See your site&apos;s details</Link>
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (errorCode === "SITE_NOT_READ") {
+    return (
+      <div className="mx-auto flex min-h-screen w-full max-w-lg flex-col justify-center gap-4 px-6 py-16">
+        <h1 className="text-h2 text-text-primary">Read your portfolio site first</h1>
+        <p className="text-body-sm text-text-secondary">
+          Your site is your primary portfolio, so the hiring team gets the details
+          we read from it. Read your site from the dashboard, then come back to apply.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild>
+            <Link href="/dashboard/portfolio-site?tab=details">Read my site</Link>
+          </Button>
+          <Button variant="outline" onClick={() => void refetch()}>
+            Check again
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (errorCode === "EMPTY_PROFILE") {
+    return (
+      <div className="mx-auto flex min-h-screen w-full max-w-lg flex-col justify-center gap-4 px-6 py-16">
+        <h1 className="text-h2 text-text-primary">Add your details first</h1>
+        <p className="text-body-sm text-text-secondary">
+          The hiring team needs your experience and skills to review. Import a
+          resume, or connect the portfolio site you already have and make it
+          your primary portfolio.
         </p>
         <div className="flex flex-wrap gap-2">
           <Button asChild>
             <Link href="/dashboard/import">Import resume</Link>
           </Button>
           <Button variant="outline" asChild>
-            <Link href="/dashboard">Open dashboard</Link>
+            <Link href="/dashboard/portfolio-site">Connect your portfolio site</Link>
           </Button>
         </div>
       </div>
@@ -145,7 +184,7 @@ export default function ApplyJobPage() {
       <div className="mx-auto flex min-h-screen w-full max-w-lg flex-col justify-center gap-4 px-6 py-16">
         <h1 className="text-h2 text-text-primary">Unable to apply</h1>
         <p className="text-body-sm text-text-secondary">
-          Create your Livefolio before applying.
+          We could not load your profile. Refresh the page to try again.
         </p>
         <Button asChild>
           <Link href="/dashboard">Open dashboard</Link>
@@ -155,6 +194,7 @@ export default function ApplyJobPage() {
   }
 
   const snapshot = data.snapshot;
+  const site = snapshot.connectedPortfolio;
   const screeningQuestions = data.job.screeningQuestions ?? [];
   const companyName = data.job.organization.name;
 
@@ -219,12 +259,22 @@ export default function ApplyJobPage() {
             </h1>
             <p className="text-body-sm text-text-secondary">
               <RichText as="span" text={companyName} /> receives this copy of
-              your Livefolio when you submit. Later edits to your profile will
-              not change this application.
+              your {site ? "portfolio site's details" : "Livefolio"}{" "}
+              when you submit. Later edits will not change this application.
             </p>
           </header>
 
           <div className="order-3 space-y-8 lg:order-none">
+            {site ? (
+              <ConnectedPortfolioCard
+                portfolio={site}
+                href={site.url}
+                eyebrow="Portfolio site"
+                compact
+                className="shadow-none"
+              />
+            ) : null}
+
             <div className="space-y-2">
               <Label htmlFor="cover">Note to the hiring team</Label>
               <p className="text-xs text-text-muted">

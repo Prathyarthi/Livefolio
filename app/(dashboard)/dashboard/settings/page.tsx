@@ -18,6 +18,7 @@ import {
 import { CreatePortfolioPrompt, PORTFOLIO_ACTION_BUTTON_CLASS } from "@/features/portfolio/components/create-portfolio-prompt";
 import type { PortfolioCustomization, TemplateSectionId } from "@/features/templates/types";
 import { getSectionLabel, NAVBAR_SECTION_TO_KEY } from "@/features/templates/section-labels";
+import { PortfolioSiteSummaryCard } from "@/features/connected-portfolio/components/portfolio-site-summary-card";
 
 const defaultNavbarSettings: {
   enabled: boolean;
@@ -116,6 +117,8 @@ export default function SettingsPage() {
           </div>
         </CardContent>
       </Card>
+
+      {portfolio ? <PortfolioSiteSummaryCard showViewers={false} /> : null}
 
       {portfolio ? (
         <Card>
