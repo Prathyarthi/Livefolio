@@ -25,6 +25,13 @@ function feedUrlForInput(input: string): { username: string; feedUrl: string; pr
       throw new Error("Enter a Hashnode username or a full blog URL");
     }
     const host = parsed.hostname.replace(/^www\./, "");
+    if (host === "hashnode.com") {
+      const profileHandle = parsed.pathname.match(/^\/@([A-Za-z0-9-]+)/)?.[1];
+      if (!profileHandle) {
+        throw new Error("Enter a Hashnode username or a full blog URL");
+      }
+      return feedUrlForInput(profileHandle);
+    }
     const username = host.endsWith(".hashnode.dev")
       ? host.slice(0, -".hashnode.dev".length)
       : host;
