@@ -123,6 +123,12 @@ export function JobChangeItems({
   );
 }
 
+/** What the menu needs, so a full job works as well as a card. */
+export type JobMenuJob = Pick<
+  JobCard,
+  "id" | "title" | "slug" | "status" | "stageId" | "priority" | "recruiter" | "hiringManager"
+> & { workspace: { id: string }; _count: { applications: number } };
+
 export function JobMenu({
   orgSlug,
   job,
@@ -130,14 +136,17 @@ export function JobMenu({
   members,
   canManage,
   onChange,
+  onJobPage = false,
   className,
 }: {
   orgSlug: string;
-  job: JobCard;
+  job: JobMenuJob;
   stages: readonly JobStage[];
   members: readonly OrgMember[] | undefined;
   canManage: boolean;
   onChange: (changes: JobChanges) => void;
+  /** Leaves out the links to the page it is already on. */
+  onJobPage?: boolean;
   className?: string;
 }) {
   const people = assignablePeople(members, job.workspace.id);
@@ -165,14 +174,18 @@ export function JobMenu({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-48">
-        <DropdownMenuItem asChild>
-          <Link href={jobPath(orgSlug, job.id)}>Open job</Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link href={jobPath(orgSlug, job.id, "applicants")}>
-            View candidates ({job._count.applications})
-          </Link>
-        </DropdownMenuItem>
+        {onJobPage ? null : (
+          <>
+            <DropdownMenuItem asChild>
+              <Link href={jobPath(orgSlug, job.id)}>Open job</Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link href={jobPath(orgSlug, job.id, "applicants")}>
+                View candidates ({job._count.applications})
+              </Link>
+            </DropdownMenuItem>
+          </>
+        )}
         {isPublic ? (
           <>
             <DropdownMenuItem asChild>
@@ -187,7 +200,7 @@ export function JobMenu({
         ) : null}
         {canManage ? (
           <>
-            <DropdownMenuSeparator />
+            {onJobPage && !isPublic ? null : <DropdownMenuSeparator />}
             {JOB_CHANGE_KINDS.map((kind) => (
               <DropdownMenuSub key={kind}>
                 <DropdownMenuSubTrigger>{JOB_CHANGE_LABELS[kind]}</DropdownMenuSubTrigger>

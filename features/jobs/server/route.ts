@@ -288,7 +288,18 @@ export const jobs = new Elysia({ prefix: "/jobs" })
       return { error: "Forbidden" };
     }
 
-    return job;
+    const stages = await prisma.application.groupBy({
+      by: ["stage"],
+      where: { jobId: job.id },
+      _count: { _all: true },
+    });
+    return {
+      ...job,
+      applicantStages: stages.map((row) => ({
+        stage: row.stage,
+        count: row._count._all,
+      })),
+    };
   })
 
   // Company: create job

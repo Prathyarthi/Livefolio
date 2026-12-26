@@ -11,6 +11,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
+import { useJob } from "@/features/jobs/api/use-jobs";
 import { useOrganization } from "@/features/organization/api/use-organization";
 import {
   orgDashboardPath,
@@ -73,16 +74,24 @@ const SECTION_LABELS: Record<string, string> = {
   agent: "Hiring agent",
 };
 
+const JOB_SECTION_LABELS: Record<string, string> = {
+  tasks: "Tasks",
+  activity: "Activity",
+  settings: "Settings",
+};
+
 export function buildHiringCrumbs({
   pathname,
   orgSlug,
   orgName,
   workspaceName,
+  jobTitle,
 }: {
   pathname: string;
   orgSlug: string;
   orgName: string;
   workspaceName?: string | null;
+  jobTitle?: string | null;
 }): HiringCrumb[] {
   const base = orgPath(orgSlug);
   const dashboardHref = orgDashboardPath(orgSlug);
@@ -117,13 +126,17 @@ export function buildHiringCrumbs({
     if (!jobId) return [...items, { label: "Jobs" }];
     items.push({ label: "Jobs", href: jobsHref });
     if (jobId === "new") return [...items, { label: "New" }];
-    if (section !== "applicants") return [...items, { label: "Job" }];
-    items.push({ label: "Job", href: `${jobsHref}/${jobId}` });
-    if (!applicant) return [...items, { label: "Applicants" }];
+    const job = jobTitle?.trim() || "Job";
+    if (!section) return [...items, { label: job }];
+    items.push({ label: job, href: `${jobsHref}/${jobId}` });
+    if (section !== "applicants") {
+      return [...items, { label: JOB_SECTION_LABELS[section] ?? section }];
+    }
+    if (!applicant) return [...items, { label: "Candidates" }];
     return [
       ...items,
-      { label: "Applicants", href: `${jobsHref}/${jobId}/applicants` },
-      { label: applicant === "compare" ? "Compare" : "Applicant" },
+      { label: "Candidates", href: `${jobsHref}/${jobId}/applicants` },
+      { label: applicant === "compare" ? "Compare" : "Candidate" },
     ];
   }
 
@@ -150,7 +163,10 @@ export function CompanyBreadcrumbs({
   const { data: org } = useOrganization(orgSlug);
 
   const orgName = stripRichTextToPlain(org?.name ?? "") || orgSlug;
-  const { workspaceId } = useParams<{ workspaceId?: string }>();
+  const { workspaceId, jobId } = useParams<{ workspaceId?: string; jobId?: string }>();
+  const { data: job } = useJob(jobId);
+  const jobTitle =
+    job?.organization.slug === orgSlug ? stripRichTextToPlain(job.title) : null;
   const workspaceName = org?.workspaces?.find(
     (workspace) => workspace.id === workspaceId,
   )?.name;
@@ -162,8 +178,9 @@ export function CompanyBreadcrumbs({
         orgSlug,
         orgName,
         workspaceName,
+        jobTitle,
       }),
-    [pathname, orgSlug, orgName, workspaceName],
+    [pathname, orgSlug, orgName, workspaceName, jobTitle],
   );
 
   return (

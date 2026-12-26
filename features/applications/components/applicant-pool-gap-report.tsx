@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/accordion";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
+import { jobPath } from "@/features/organization/lib/paths";
 import type { PoolGapReport } from "@/features/applications/lib/pool-gaps";
 import { stripRichTextToPlain } from "@/lib/rich-text";
 
@@ -17,14 +18,17 @@ export function ApplicantPoolGapReport({
   report,
   orgSlug,
   jobId,
+  canEditJob,
   caption,
 }: {
   report: PoolGapReport;
   orgSlug: string;
   jobId: string;
+  canEditJob: boolean;
   caption: string;
 }) {
   if (report.rows.length === 0) {
+    if (!canEditJob) return null;
     return (
       <section className="rounded-[var(--radius-lg)] border border-dashed border-border-default px-5 py-4">
         <h2 className="text-h3 text-text-primary">Pool coverage</h2>
@@ -32,7 +36,7 @@ export function ApplicantPoolGapReport({
           Add structured requirements on this job to see which must-haves nobody
           in the pool can prove.{" "}
           <Link
-            href={`/company/${orgSlug}/jobs/${jobId}`}
+            href={jobPath(orgSlug, jobId, "settings")}
             className="underline underline-offset-2"
           >
             Edit job

@@ -116,7 +116,7 @@ function notifyAssignee(input: {
     type: "task.assigned",
     title: `New task: ${input.title}`,
     href: input.jobId
-      ? jobPath(input.orgSlug, input.jobId)
+      ? jobPath(input.orgSlug, input.jobId, "tasks")
       : orgPath(input.orgSlug, "dashboard"),
   });
 }

@@ -1,18 +1,15 @@
 "use client";
 
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { ExternalLink, Search, SlidersHorizontal, X } from "lucide-react";
+import { Search, SlidersHorizontal, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { RichText } from "@/components/rich-text";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   ListSkeleton,
-  PageHeader,
   Panel,
   QueryError,
 } from "@/features/organization/components/workspace-ui";
@@ -37,6 +34,7 @@ import {
   CompareSelectionBar,
   MAX_COMPARE_CANDIDATES,
 } from "@/features/applications/components/applicant-compare-view";
+import { useJobWorkspace } from "@/features/jobs/components/workspace/job-context";
 import { ApplicantPoolGapReport } from "@/features/applications/components/applicant-pool-gap-report";
 import {
   PIPELINE_STAGE_LABELS,
@@ -50,6 +48,7 @@ type PoolTab = "all" | PipelineStage;
 
 export default function JobApplicantsPage() {
   const params = useParams<{ orgSlug: string; jobId: string }>();
+  const { canManage } = useJobWorkspace();
   const orgSlug = params.orgSlug;
   const jobId = params.jobId;
   const [tab, setTab] = useState<PoolTab>("all");
@@ -198,34 +197,11 @@ export default function JobApplicantsPage() {
 
   return (
     <div className="mx-auto w-full max-w-[1200px] space-y-5 p-4 md:p-8">
-      <PageHeader
-        eyebrow="Applicants"
-        title={
-          data?.job.title ? (
-            <span className="inline-flex items-center gap-2">
-              <RichText as="span" text={data.job.title} />
-              {data.job.slug ? (
-                <Link
-                  href={`/jobs/${data.job.slug}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label="Open public job page"
-                  className="inline-flex text-text-muted transition-colors hover:text-brand-primary"
-                >
-                  <ExternalLink className="size-4 md:size-5" />
-                </Link>
-              ) : null}
-            </span>
-          ) : (
-            "Applicant pool"
-          )
-        }
-        description={
-          hasActiveFilters
-            ? `${data?.matchedCount ?? 0}${data?.truncated ? "+" : ""} matching · ${counts?.all ?? 0} total in this job`
-            : `${counts?.all ?? 0} applicants · ranked by proof · select 2–${MAX_COMPARE_CANDIDATES} to compare`
-        }
-      />
+      <p className="text-body-sm text-text-secondary">
+        {hasActiveFilters
+          ? `${data?.matchedCount ?? 0}${data?.truncated ? "+" : ""} of ${counts?.all ?? 0} candidates match`
+          : `Ranked by proof. Select 2 to ${MAX_COMPARE_CANDIDATES} to compare them.`}
+      </p>
 
       {/* Slim sticky toolbar */}
       <div className="sticky top-0 z-30 -mx-4 border-b border-border-default bg-surface-base/90 px-4 py-2 backdrop-blur-md md:mx-0 md:rounded-[var(--radius-lg)] md:border md:px-3">
@@ -324,6 +300,7 @@ export default function JobApplicantsPage() {
           report={data.gaps}
           orgSlug={orgSlug}
           jobId={jobId}
+          canEditJob={canManage}
           caption={
             tab === "all"
               ? `Evidence across ${data.gaps.poolSize} applicant${data.gaps.poolSize === 1 ? "" : "s"} for this role.`

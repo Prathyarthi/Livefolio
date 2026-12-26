@@ -3,6 +3,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiRequestError, throwApiError } from "@/lib/api-request";
 import { invalidateHiring } from "@/features/organization/api/hiring-queries";
+import type { JobStage, Person } from "@/features/jobs/api/use-job-board";
 import type { JobPriority } from "@/features/jobs/lib/stages";
 import type { ScreeningQuestion } from "@/features/jobs/lib/screening-questions";
 
@@ -58,6 +59,14 @@ export type Job = {
   updatedAt: string;
   organization: JobOrganization;
   workspace?: { id: string; name: string };
+  stageId: string | null;
+  priority: JobPriority;
+  stage?: Pick<JobStage, "id" | "name" | "category"> | null;
+  recruiter?: Person | null;
+  hiringManager?: Person | null;
+  lastActivityAt: string;
+  /** Only on the single job endpoint. */
+  applicantStages?: Array<{ stage: string; count: number }>;
   requirements: JobRequirement[];
   _count?: { applications: number };
   storedFiles?: Array<{
@@ -71,7 +80,18 @@ export type Job = {
 /** What the public job endpoint returns: no internal hiring fields. */
 export type PublicJob = Omit<
   Job,
-  "organizationId" | "workspaceId" | "workspace" | "_count" | "storedFiles"
+  | "organizationId"
+  | "workspaceId"
+  | "workspace"
+  | "stageId"
+  | "priority"
+  | "stage"
+  | "recruiter"
+  | "hiringManager"
+  | "lastActivityAt"
+  | "applicantStages"
+  | "_count"
+  | "storedFiles"
 >;
 
 export type JobInput = {
