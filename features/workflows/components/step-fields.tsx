@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -12,7 +13,9 @@ import { PRIORITY_LABELS } from "@/features/jobs/components/job-bits";
 import { EMPLOYMENT_TYPE_LABELS, WORKPLACE_TYPE_LABELS } from "@/features/jobs/constants/labels";
 import type { JobFieldDef } from "@/features/jobs/lib/job-fields";
 import { JOB_PRIORITIES } from "@/features/jobs/lib/stages";
-import type { Condition, WorkflowStep } from "@/features/workflows/lib/definition";
+import { CANDIDATE, type Condition, type WorkflowStep } from "@/features/workflows/lib/definition";
+import { Textarea } from "@/components/ui/textarea";
+import type { Integration } from "@/features/integrations/api/use-integrations";
 import { cn } from "@/lib/utils";
 
 export type Option = { value: string; label: string };
@@ -39,6 +42,12 @@ export function newStep(type: WorkflowStep["type"]): WorkflowStep {
       return { type, title: "", assignee: "recruiter", dueDays: null };
     case "notify":
       return { type, to: "recruiter", message: "" };
+    case "email":
+      return { type, to: "recruiter", subject: "", message: "" };
+    case "slack":
+      return { type, integrationId: "", message: "" };
+    case "webhook":
+      return { type, integrationId: "" };
   }
 }
 
@@ -108,16 +117,73 @@ function Days({
 
 const LINE = "flex flex-wrap items-center gap-2 text-sm text-text-secondary";
 
+/** Chooses where to send to, or says how to get somewhere to send to. */
+function Destination({
+  kind,
+  value,
+  integrations,
+  settingsHref,
+  onChange,
+}: {
+  kind: Integration["kind"];
+  value: string;
+  integrations: Integration[];
+  settingsHref: string | null;
+  onChange: (integrationId: string) => void;
+}) {
+  const what = kind === "slack" ? "Slack channel" : "webhook";
+  const options = integrations
+    .filter((item) => item.kind === kind)
+    .map((item) => ({ value: item.id, label: item.name }));
+  if (options.length > 0) {
+    return (
+      <Choice
+        label={kind === "slack" ? "Slack channel" : "Webhook"}
+        placeholder={`Choose a ${what}`}
+        value={value}
+        options={options}
+        onChange={onChange}
+      />
+    );
+  }
+  return (
+    <p className="text-sm text-text-secondary">
+      No {what} is connected for these jobs.{" "}
+      {settingsHref ? (
+        // A new tab, so what is being written here isn't lost.
+        <Link
+          href={settingsHref}
+          target="_blank"
+          className="font-medium text-text-primary underline underline-offset-4"
+        >
+          Connect one in Settings
+        </Link>
+      ) : (
+        "Ask an owner or admin to connect one."
+      )}
+    </p>
+  );
+}
+
 /** The settings of one step. */
 export function StepFields({
   step,
   people,
   stages,
+  integrations,
+  settingsHref,
+  hasCandidate,
   onChange,
 }: {
   step: WorkflowStep;
   people: Option[];
   stages: Option[];
+  /** The ones this workflow's jobs can use. */
+  integrations: Integration[];
+  /** Where to connect more. Null for someone who can't. */
+  settingsHref: string | null;
+  /** Whether it starts with someone applying, so there is a candidate to email. */
+  hasCandidate: boolean;
   onChange: (change: Partial<WorkflowStep>) => void;
 }) {
   const anyone = [...ROLE_OPTIONS, ...people];
@@ -211,6 +277,73 @@ export function StepFields({
             onChange={(event) => onChange({ message: event.target.value })}
           />
         </div>
+      );
+    case "email":
+      return (
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Choice
+              label="Who to email"
+              value={step.to}
+              options={[
+                ...(hasCandidate ? [{ value: CANDIDATE, label: "The candidate" }] : []),
+                ...anyone,
+              ]}
+              onChange={(to) => onChange({ to })}
+            />
+            <Input
+              aria-label="Subject"
+              value={step.subject}
+              required
+              maxLength={150}
+              placeholder="Subject"
+              onChange={(event) => onChange({ subject: event.target.value })}
+            />
+          </div>
+          <Textarea
+            aria-label="Email"
+            value={step.message}
+            required
+            rows={4}
+            maxLength={3000}
+            placeholder="What the email says"
+            onChange={(event) => onChange({ message: event.target.value })}
+          />
+        </div>
+      );
+    case "slack":
+      return (
+        <div className="flex flex-col gap-2">
+          <Destination
+            kind="slack"
+            value={step.integrationId}
+            integrations={integrations}
+            settingsHref={settingsHref}
+            onChange={(integrationId) => onChange({ integrationId })}
+          />
+          <Input
+            aria-label="Slack message"
+            value={step.message}
+            required
+            maxLength={1000}
+            placeholder={
+              hasCandidate
+                ? "Message. Links to the candidate and job are added."
+                : "Message. A link to the job is added."
+            }
+            onChange={(event) => onChange({ message: event.target.value })}
+          />
+        </div>
+      );
+    case "webhook":
+      return (
+        <Destination
+          kind="webhook"
+          value={step.integrationId}
+          integrations={integrations}
+          settingsHref={settingsHref}
+          onChange={(integrationId) => onChange({ integrationId })}
+        />
       );
   }
 }

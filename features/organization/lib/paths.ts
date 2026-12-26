@@ -42,7 +42,7 @@ export function agentPath(orgSlug: string, workspaceId?: string | null) {
 
 export function settingsPath(
   orgSlug: string,
-  section?: "branding" | "stages" | "workspaces" | "team",
+  section?: "branding" | "stages" | "integrations" | "workspaces" | "team",
 ) {
   return orgPath(orgSlug, "settings", ...(section ? [section] : []));
 }

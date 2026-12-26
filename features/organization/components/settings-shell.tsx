@@ -20,6 +20,7 @@ export function SettingsShell({ orgSlug, children }: { orgSlug: string; children
           { label: "Company details", href: settingsPath(orgSlug) },
           { label: "Branding", href: settingsPath(orgSlug, "branding") },
           { label: "Job stages", href: settingsPath(orgSlug, "stages") },
+          { label: "Integrations", href: settingsPath(orgSlug, "integrations") },
         ]
       : []),
     { label: "Workspaces", href: settingsPath(orgSlug, "workspaces") },
@@ -27,7 +28,7 @@ export function SettingsShell({ orgSlug, children }: { orgSlug: string; children
   ];
   const isActive = (href: string) =>
     pathname === href || (href !== settingsPath(orgSlug) && pathname.startsWith(`${href}/`));
-  // Company details, branding and stages are for owners and admins.
+  // Company details, branding, stages and integrations are for owners and admins.
   const hidden = Boolean(org) && !sections.some((section) => isActive(section.href));
   const fallback = settingsPath(orgSlug, "workspaces");
 
