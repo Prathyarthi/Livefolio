@@ -18,6 +18,7 @@ import {
   orgJobsPath,
   orgPath,
   settingsPath,
+  workflowPath,
 } from "@/features/organization/lib/paths";
 import { stripRichTextToPlain } from "@/lib/rich-text";
 import { cn } from "@/lib/utils";
@@ -76,11 +77,13 @@ const SECTION_LABELS: Record<string, string> = {
   billing: "Billing",
   talent: "Talent",
   agent: "Hiring agent",
+  workflows: "Workflows",
 };
 
 const JOB_SECTION_LABELS: Record<string, string> = {
   tasks: "Tasks",
   activity: "Activity",
+  workflows: "Workflows",
   edit: "Edit",
 };
 
@@ -148,6 +151,14 @@ export function buildHiringCrumbs({
       { label: "Settings", href: settingsPath(orgSlug) },
       { label: "Workspaces", href: settingsPath(orgSlug, "workspaces") },
       { label: workspaceName?.trim() || "Workspace" },
+    ];
+  }
+
+  if (first === "workflows" && parts[1]) {
+    return [
+      ...items,
+      { label: "Workflows", href: workflowPath(orgSlug) },
+      { label: parts[1] === "new" ? "New" : "Edit" },
     ];
   }
 

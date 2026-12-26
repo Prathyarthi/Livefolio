@@ -25,6 +25,7 @@ import {
   Bot,
   ExternalLink,
   Search,
+  Workflow,
   type LucideIcon,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -67,6 +68,7 @@ import {
   orgJobsPath,
   orgPath,
   orgPublicPath,
+  workflowPath,
 } from "@/features/organization/lib/paths";
 import { stripRichTextToPlain } from "@/lib/rich-text";
 
@@ -160,6 +162,9 @@ function CompanySidebar({
             icon: Bot,
           },
         ]
+      : []),
+    ...(hasWorkspace && org?.permissions.manageWorkflows
+      ? [{ title: "Workflows", href: workflowPath(orgSlug), icon: Workflow }]
       : []),
     { title: "Settings", href: orgPath(orgSlug, "settings"), icon: Settings },
     ...(canManageCompany

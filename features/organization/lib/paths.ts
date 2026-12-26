@@ -31,6 +31,11 @@ export function jobPath(orgSlug: string, jobId: string, ...rest: string[]) {
   return orgPath(orgSlug, "jobs", jobId, ...rest);
 }
 
+/** The list of workflows, or one of them. */
+export function workflowPath(orgSlug: string, id?: string) {
+  return orgPath(orgSlug, "workflows", ...(id ? [id] : []));
+}
+
 export function agentPath(orgSlug: string, workspaceId?: string | null) {
   return withWorkspace(orgPath(orgSlug, "agent"), workspaceId);
 }
