@@ -3,6 +3,7 @@
 import { useEffect, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { Button } from "@/components/ui/button";
 import { useOrganization } from "@/features/organization/api/use-organization";
 import { PageSkeleton, QueryError } from "@/features/organization/components/workspace-ui";
 import { settingsPath } from "@/features/organization/lib/paths";
@@ -48,25 +49,26 @@ export function SettingsShell({ orgSlug, children }: { orgSlug: string; children
       <div className="grid items-start gap-6 lg:grid-cols-[11rem_minmax(0,1fr)] lg:gap-12">
         <nav
           aria-label="Settings"
-          className="-mx-4 overflow-x-auto px-4 lg:sticky lg:top-8 lg:mx-0 lg:-ml-2.5 lg:px-0"
+          className="-mx-4 overflow-x-auto px-4 lg:sticky lg:top-8 lg:mx-0 lg:-ml-3 lg:px-0"
         >
           <ul className="flex w-max gap-1 lg:w-auto lg:flex-col">
             {sections.map((section) => {
               const active = isActive(section.href);
               return (
                 <li key={section.href}>
-                  <Link
-                    href={section.href}
-                    aria-current={active ? "page" : undefined}
+                  <Button
+                    asChild
+                    variant="ghost"
+                    size="sm"
                     className={cn(
-                      "flex h-8 items-center rounded-[var(--radius-md)] px-2.5 text-sm whitespace-nowrap transition-colors",
-                      active
-                        ? "bg-surface-sunken font-medium text-text-primary"
-                        : "text-text-secondary hover:text-text-primary",
+                      "w-full justify-start",
+                      active ? "bg-surface-sunken text-text-primary" : "text-text-secondary",
                     )}
                   >
-                    {section.label}
-                  </Link>
+                    <Link href={section.href} aria-current={active ? "page" : undefined}>
+                      {section.label}
+                    </Link>
+                  </Button>
                 </li>
               );
             })}

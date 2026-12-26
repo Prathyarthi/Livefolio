@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ChevronRight, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@/components/ui/item";
 import { useOrganization } from "@/features/organization/api/use-organization";
 import { CreateWorkspaceDialog } from "@/features/organization/components/create-workspace-dialog";
 import { SettingsHeader } from "@/features/organization/components/settings-shell";
@@ -41,36 +42,33 @@ export function WorkspacesSection({ orgSlug }: { orgSlug: string }) {
             : "You haven't been added to a workspace yet. Ask an owner or admin."}
         </p>
       ) : (
-        <ul className="divide-y divide-border-default border-y border-border-default">
+        <ItemGroup className="divide-y divide-border-default border-y border-border-default">
           {org.workspaces.map((workspace) => (
-            <li key={workspace.id}>
-              <Link
-                href={workspaceSettingsPath(orgSlug, workspace.id)}
-                className="-mx-2 flex items-center gap-4 rounded-[var(--radius-md)] px-2 py-3 transition-colors hover:bg-surface-sunken"
-              >
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium text-text-primary">
-                    {workspace.name}
-                  </span>
-                  {workspace.description ? (
-                    <span className="block truncate text-[13px] text-text-secondary">
-                      {workspace.description}
+            <div key={workspace.id} role="listitem">
+              <Item asChild size="sm" className="-mx-2 flex-nowrap gap-4 border-0 px-2">
+                <Link href={workspaceSettingsPath(orgSlug, workspace.id)}>
+                  <ItemContent className="min-w-0 gap-0">
+                    <ItemTitle className="max-w-full truncate">{workspace.name}</ItemTitle>
+                    {workspace.description ? (
+                      <ItemDescription className="line-clamp-1">
+                        {workspace.description}
+                      </ItemDescription>
+                    ) : null}
+                  </ItemContent>
+                  <ItemActions className="shrink-0 gap-4 text-[13px] text-text-secondary">
+                    <span>{jobSummary(workspace.totalJobs, workspace.publishedJobs)}</span>
+                    <span className="hidden w-24 text-right sm:block">
+                      {workspace.applicants > 0
+                        ? `${workspace.applicants} ${workspace.applicants === 1 ? "candidate" : "candidates"}`
+                        : null}
                     </span>
-                  ) : null}
-                </span>
-                <span className="shrink-0 text-[13px] text-text-secondary">
-                  {jobSummary(workspace.totalJobs, workspace.publishedJobs)}
-                </span>
-                <span className="hidden w-24 shrink-0 text-right text-[13px] text-text-secondary sm:block">
-                  {workspace.applicants > 0
-                    ? `${workspace.applicants} ${workspace.applicants === 1 ? "candidate" : "candidates"}`
-                    : null}
-                </span>
-                <ChevronRight className="size-4 shrink-0 text-text-muted" aria-hidden />
-              </Link>
-            </li>
+                    <ChevronRight className="size-4 text-text-muted" aria-hidden />
+                  </ItemActions>
+                </Link>
+              </Item>
+            </div>
           ))}
-        </ul>
+        </ItemGroup>
       )}
       <CreateWorkspaceDialog orgSlug={orgSlug} open={creating} onOpenChange={setCreating} />
     </section>

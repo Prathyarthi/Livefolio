@@ -177,18 +177,19 @@ function CompanySidebar({
     <Sidebar collapsible="icon">
       <SidebarHeader className="h-16 justify-center border-b border-border-default">
         {isCollapsed && !isMobile ? (
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="icon"
             onClick={toggleSidebar}
-            className="group/logo relative mx-auto flex h-9 w-9 items-center justify-center rounded-md transition-colors hover:bg-sidebar-accent"
+            className="group/logo relative mx-auto size-9"
             aria-label="Open sidebar"
           >
-            <LogoMark className="h-8 w-8 shrink-0 transition-opacity duration-150 group-hover/logo:opacity-0" />
+            <LogoMark className="size-8 shrink-0 transition-opacity duration-150 group-hover/logo:opacity-0" />
             <PanelLeft
-              className="absolute h-5 w-5 text-text-primary opacity-0 transition-opacity duration-150 group-hover/logo:opacity-100"
+              className="absolute size-5 text-text-primary opacity-0 transition-opacity duration-150 group-hover/logo:opacity-100"
               aria-hidden
             />
-          </button>
+          </Button>
         ) : (
           <div className="flex min-w-0 items-center gap-1 px-2 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
             <Link

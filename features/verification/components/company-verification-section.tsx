@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { BadgeCheck, Loader2 } from "lucide-react";
+import { BadgeCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Spinner } from "@/components/ui/spinner";
 import {
   useCompanyVerification,
   useConfirmCompanyVerification,
@@ -112,8 +113,8 @@ export function CompanyVerificationSection({
         </p>
       ) : pendingMasked ? (
         <div className="space-y-3">
-          <div className="space-y-2">
-            <Label htmlFor="company-email">Email at {host}</Label>
+          <Field>
+            <FieldLabel htmlFor="company-email">Email at {host}</FieldLabel>
             <Input
               id="company-email"
               type="email"
@@ -125,13 +126,13 @@ export function CompanyVerificationSection({
                 setCode("");
               }}
             />
-            <p className="text-xs text-text-muted">
+            <FieldDescription>
               Code sent to {pendingMasked}. Wrong address? Enter the correct
               email and send a new code.
-            </p>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="company-code">Code</Label>
+            </FieldDescription>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="company-code">Code</FieldLabel>
             <Input
               id="company-code"
               inputMode="numeric"
@@ -143,11 +144,11 @@ export function CompanyVerificationSection({
                 setCode(event.target.value.replace(/\D/g, "").slice(0, 6))
               }
             />
-          </div>
+          </Field>
           <div className="flex gap-2">
             <Button onClick={handleSend} disabled={pending || !email.trim()}>
               {requestCode.isPending ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                <Spinner data-icon="inline-start" />
               ) : null}
               Email code
             </Button>
@@ -157,7 +158,7 @@ export function CompanyVerificationSection({
               disabled={pending || code.length !== 6}
             >
               {confirmCode.isPending ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                <Spinner data-icon="inline-start" />
               ) : null}
               Verify company
             </Button>
@@ -165,8 +166,8 @@ export function CompanyVerificationSection({
         </div>
       ) : (
         <div className="space-y-3">
-          <div className="space-y-2">
-            <Label htmlFor="company-email">Email at {host}</Label>
+          <Field>
+            <FieldLabel htmlFor="company-email">Email at {host}</FieldLabel>
             <Input
               id="company-email"
               type="email"
@@ -175,10 +176,10 @@ export function CompanyVerificationSection({
               placeholder={`you@${host}`}
               onChange={(event) => setEmail(event.target.value)}
             />
-          </div>
+          </Field>
           <Button onClick={handleSend} disabled={pending || !email.trim()}>
             {requestCode.isPending ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              <Spinner data-icon="inline-start" />
             ) : null}
             Email code
           </Button>

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { toast } from "sonner";
+import { ItemGroup } from "@/components/ui/item";
 import {
   useAddWorkspaceMember,
   useRemoveWorkspaceMember,
@@ -130,7 +131,7 @@ export function WorkspaceTeamSection({
       ) : (members ?? []).length === 0 ? (
         <p className="text-sm text-text-secondary">Nobody is in this workspace yet.</p>
       ) : (
-        <ul className="divide-y divide-border-default border-y border-border-default">
+        <ItemGroup className="border-y border-border-default">
           {(members ?? []).map((member) => (
             <MemberRow
               key={member.id}
@@ -143,7 +144,7 @@ export function WorkspaceTeamSection({
               onRemove={() => void handleRemove(member)}
             />
           ))}
-        </ul>
+        </ItemGroup>
       )}
     </section>
   );

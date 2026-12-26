@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Field, FieldTitle } from "@/components/ui/field";
+import { Item, ItemActions, ItemContent, ItemGroup, ItemTitle } from "@/components/ui/item";
 import {
   useAddOrgMember,
   useOrganization,
@@ -27,10 +29,6 @@ import {
   orgRoleLabel,
   type AssignableOrgRole,
 } from "@/features/organization/lib/permissions";
-
-function toggled(ids: string[], id: string) {
-  return ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id];
-}
 
 export function CompanyTeamSection({ orgSlug }: { orgSlug: string }) {
   const router = useRouter();
@@ -87,11 +85,11 @@ export function CompanyTeamSection({ orgSlug }: { orgSlug: string }) {
     }
   }
 
-  async function handleWorkspaces(member: OrgMember, workspaceId: string) {
+  async function handleWorkspaces(member: OrgMember, workspaceIds: string[]) {
     try {
       await updateRole.mutateAsync({
         memberId: member.id,
-        workspaceIds: toggled(member.workspaceIds, workspaceId),
+        workspaceIds,
       });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Couldn't change workspaces");
@@ -145,14 +143,14 @@ export function CompanyTeamSection({ orgSlug }: { orgSlug: string }) {
           onSubmit={() => void handleAdd()}
         >
           {workspaces.length > 1 && !canManageOrganization(role) ? (
-            <div className="flex flex-col gap-1.5">
-              <p className="text-sm font-medium text-text-primary">Workspaces</p>
+            <Field>
+              <FieldTitle>Workspaces</FieldTitle>
               <WorkspacePicker
                 workspaces={workspaces}
                 selected={invitedTo}
-                onToggle={(id) => setPicked(toggled(invitedTo, id))}
+                onChange={setPicked}
               />
-            </div>
+            </Field>
           ) : null}
         </AddPersonForm>
       ) : null}
@@ -162,7 +160,7 @@ export function CompanyTeamSection({ orgSlug }: { orgSlug: string }) {
       ) : error ? (
         <QueryError error={error} onRetry={() => void refetch()} />
       ) : (
-        <ul className="divide-y divide-border-default border-y border-border-default">
+        <ItemGroup className="border-y border-border-default">
           {(members ?? []).map((member) => (
             <MemberRow
               key={member.id}
@@ -179,7 +177,7 @@ export function CompanyTeamSection({ orgSlug }: { orgSlug: string }) {
                   workspaces={workspaces}
                   selected={member.workspaceIds}
                   disabled={updateRole.isPending}
-                  onToggle={(id) => void handleWorkspaces(member, id)}
+                  onChange={(ids) => void handleWorkspaces(member, ids)}
                 />
               ) : (
                 <p className="text-[13px] text-text-secondary">
@@ -191,34 +189,38 @@ export function CompanyTeamSection({ orgSlug }: { orgSlug: string }) {
               )}
             </MemberRow>
           ))}
-        </ul>
+        </ItemGroup>
       )}
 
       {canManage && invites && invites.length > 0 ? (
         <section>
           <h3 className="text-sm font-semibold text-text-primary">Waiting to accept</h3>
-          <ul className="mt-2 divide-y divide-border-default border-y border-border-default">
+          <ItemGroup className="mt-2 border-y border-border-default">
             {invites.map((invite) => (
-              <li key={invite.id} className="flex items-center gap-3 py-2.5">
-                <p className="min-w-0 flex-1 truncate text-sm text-text-primary">{invite.email}</p>
-                <span className="text-sm text-text-secondary">{orgRoleLabel(invite.role)}</span>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={revokeInvite.isPending}
-                  aria-label={`Revoke the invite to ${invite.email}`}
-                  onClick={() =>
-                    revokeInvite.mutate(invite.id, {
-                      onSuccess: () => toast.success("Invite revoked"),
-                      onError: (failure) => toast.error(failure.message),
-                    })
-                  }
-                >
-                  Revoke
-                </Button>
-              </li>
+              <Item key={invite.id} role="listitem" size="sm" className="rounded-none border-0 border-b border-border-default last:border-b-0 px-0">
+                <ItemContent className="min-w-0">
+                  <ItemTitle className="max-w-full truncate">{invite.email}</ItemTitle>
+                </ItemContent>
+                <ItemActions>
+                  <span className="text-text-secondary">{orgRoleLabel(invite.role)}</span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={revokeInvite.isPending}
+                    aria-label={`Revoke the invite to ${invite.email}`}
+                    onClick={() =>
+                      revokeInvite.mutate(invite.id, {
+                        onSuccess: () => toast.success("Invite revoked"),
+                        onError: (failure) => toast.error(failure.message),
+                      })
+                    }
+                  >
+                    Revoke
+                  </Button>
+                </ItemActions>
+              </Item>
             ))}
-          </ul>
+          </ItemGroup>
         </section>
       ) : null}
     </section>

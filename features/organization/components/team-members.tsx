@@ -14,6 +14,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Item, ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@/components/ui/item";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { OrgMember } from "@/features/organization/api/use-organization";
 import {
   ASSIGNABLE_ORG_ROLES,
@@ -128,37 +130,36 @@ export function WorkspacePicker({
   workspaces,
   selected,
   disabled,
-  onToggle,
+  onChange,
 }: {
   workspaces: Array<{ id: string; name: string }>;
   selected: string[];
   disabled?: boolean;
-  onToggle: (workspaceId: string) => void;
+  onChange: (workspaceIds: string[]) => void;
 }) {
   return (
-    <div role="group" aria-label="Workspaces" className="flex flex-wrap gap-1.5">
-      {workspaces.map((workspace) => {
-        const on = selected.includes(workspace.id);
-        return (
-          <button
-            key={workspace.id}
-            type="button"
-            aria-pressed={on}
-            disabled={disabled}
-            onClick={() => onToggle(workspace.id)}
-            className={cn(
-              "flex h-7 items-center gap-1 rounded-[var(--radius-md)] border px-2 text-[13px] transition-colors outline-none focus-visible:shadow-[var(--shadow-focus)] disabled:opacity-60",
-              on
-                ? "border-border-strong bg-surface-raised text-text-primary"
-                : "border-border-default text-text-muted hover:text-text-primary",
-            )}
-          >
-            {on ? <Check className="size-3.5" aria-hidden /> : null}
-            {workspace.name}
-          </button>
-        );
-      })}
-    </div>
+    <ToggleGroup
+      type="multiple"
+      variant="outline"
+      size="sm"
+      spacing={1.5}
+      value={selected}
+      disabled={disabled}
+      onValueChange={onChange}
+      aria-label="Workspaces"
+      className="flex-wrap"
+    >
+      {workspaces.map((workspace) => (
+        <ToggleGroupItem
+          key={workspace.id}
+          value={workspace.id}
+          className="group/workspace h-7 gap-1 px-2 text-[13px] text-text-secondary shadow-none data-[state=on]:border-border-strong data-[state=on]:bg-surface-raised data-[state=on]:text-text-primary"
+        >
+          <Check className="hidden group-data-[state=on]/workspace:block" aria-hidden />
+          {workspace.name}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
   );
 }
 
@@ -183,24 +184,26 @@ export function MemberRow({
 }) {
   const name = member.user.name?.trim() || member.user.email;
   return (
-    <li className="flex flex-wrap items-start gap-x-3 gap-y-2 py-3">
-      <Avatar className="size-8">
-        <AvatarImage src={member.user.avatar ?? undefined} alt="" />
-        <AvatarFallback className="bg-surface-sunken text-xs text-text-secondary dark:bg-white/12">{name.slice(0, 1).toUpperCase()}</AvatarFallback>
-      </Avatar>
-      <div className="flex min-w-0 flex-1 basis-48 flex-col gap-2">
-        <div>
-          <p className="truncate text-sm font-medium text-text-primary">
-            {name}
-            {isSelf ? <span className="font-normal text-text-muted"> (you)</span> : null}
-          </p>
-          {name === member.user.email ? null : (
-            <p className="truncate text-[13px] text-text-secondary">{member.user.email}</p>
-          )}
-        </div>
-        {children}
-      </div>
-      <div className={cn("flex items-center gap-1.5", editable && "w-full pl-11 sm:w-auto sm:pl-0")}>
+    <Item role="listitem" size="sm" className="items-start gap-x-3 rounded-none border-0 border-b border-border-default last:border-b-0 px-0">
+      <ItemMedia>
+        <Avatar>
+          <AvatarImage src={member.user.avatar ?? undefined} alt="" />
+          <AvatarFallback className="bg-surface-sunken text-xs text-text-secondary dark:bg-white/12">
+            {name.slice(0, 1).toUpperCase()}
+          </AvatarFallback>
+        </Avatar>
+      </ItemMedia>
+      <ItemContent className="min-w-0 basis-48 gap-0">
+        <ItemTitle className="max-w-full">
+          <span className="truncate">{name}</span>
+          {isSelf ? <span className="font-normal text-text-muted">(you)</span> : null}
+        </ItemTitle>
+        {name === member.user.email ? null : (
+          <ItemDescription className="truncate">{member.user.email}</ItemDescription>
+        )}
+        {children ? <div className="pt-2">{children}</div> : null}
+      </ItemContent>
+      <ItemActions className={cn("gap-1.5", editable && "w-full pl-11 sm:w-auto sm:pl-0")}>
         {editable ? (
           <RoleSelect
             label={`Role of ${name}`}
@@ -209,7 +212,7 @@ export function MemberRow({
             onChange={onRole}
           />
         ) : (
-          <span className="px-1 text-sm text-text-secondary">{orgRoleLabel(member.role)}</span>
+          <span className="px-1 text-text-secondary">{orgRoleLabel(member.role)}</span>
         )}
         {removable ? (
           <Button
@@ -222,7 +225,7 @@ export function MemberRow({
             {isSelf ? "Leave" : "Remove"}
           </Button>
         ) : null}
-      </div>
-    </li>
+      </ItemActions>
+    </Item>
   );
 }

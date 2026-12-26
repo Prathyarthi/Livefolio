@@ -13,7 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Field, FieldLabel } from "@/components/ui/field";
 import { useCreateWorkspace } from "@/features/organization/api/use-organization";
 import { orgPath } from "@/features/organization/lib/paths";
 import { ApiRequestError } from "@/lib/api-request";
@@ -76,8 +76,8 @@ export function CreateWorkspaceDialog({
               managers only see the workspaces they are added to.
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-2">
-            <Label htmlFor="new-workspace-name">Name</Label>
+          <Field>
+            <FieldLabel htmlFor="new-workspace-name">Name</FieldLabel>
             <Input
               id="new-workspace-name"
               value={name}
@@ -86,7 +86,7 @@ export function CreateWorkspaceDialog({
               maxLength={80}
               autoFocus
             />
-          </div>
+          </Field>
           <DialogFooter>
             <Button
               type="button"

@@ -1,10 +1,11 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ImageIcon, Loader2, Upload, X } from "lucide-react";
+import { ImageIcon, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import {
   uploadStoredFile,
   UploadRequestError,
@@ -144,7 +145,7 @@ export function OrgBrandingImageField({
           onClick={() => inputRef.current?.click()}
         >
           {uploading ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
+            <Spinner data-icon="inline-start" />
           ) : (
             <Upload className="h-4 w-4" />
           )}
