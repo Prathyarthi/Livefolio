@@ -19,6 +19,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { CandidateTrack } from "@/features/applications/components/candidate-track";
 import {
   useJobSearch,
   type JobCard,
@@ -106,6 +107,7 @@ const COLUMNS: Column[] = [
   {
     id: "manager",
     label: "Hiring manager",
+    hidden: true,
     cell: (job) => <PersonCell person={job.hiringManager} />,
   },
   { id: "department", label: "Department", cell: (job) => job.department },
@@ -113,10 +115,17 @@ const COLUMNS: Column[] = [
   { id: "location", label: "Location", hidden: true, cell: (job) => job.location },
   {
     id: "applicants",
-    label: "Applicants",
+    label: "Candidates",
     sort: "applicants",
-    numeric: true,
-    cell: (job) => job._count.applications,
+    cell: (job) =>
+      job._count.applications > 0 ? (
+        <span className="flex items-center gap-2.5">
+          <span className="w-5 text-right tabular-nums text-text-primary">
+            {job._count.applications}
+          </span>
+          <CandidateTrack counts={job.pipeline ?? {}} className="w-24" />
+        </span>
+      ) : null,
   },
   {
     id: "tasks",
@@ -294,7 +303,7 @@ export function JobsTable({
       <button
         type="button"
         onClick={() => sortBy(column)}
-        className="inline-flex cursor-pointer items-center gap-1 rounded-sm hover:text-text-primary"
+        className="inline-flex cursor-pointer items-center gap-1 rounded-sm font-medium hover:text-text-primary"
       >
         {label}
         {sort === column ? <Arrow className="size-3" aria-hidden /> : null}
@@ -307,10 +316,10 @@ export function JobsTable({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="overflow-hidden rounded-[var(--radius-lg)] border border-border-default bg-surface-raised">
+      <div className="border-b border-border-default">
         {selected.length > 0 ? (
           <div
-            className="flex flex-wrap items-center gap-1 border-b border-border-default bg-surface-sunken px-3 py-1.5"
+            className="flex flex-wrap items-center gap-1 rounded-[var(--radius-md)] bg-surface-sunken px-3 py-1.5"
             role="group"
             aria-label="Change selected jobs"
           >
@@ -356,7 +365,7 @@ export function JobsTable({
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               {canManage ? (
-                <TableHead className="w-10 pl-4">
+                <TableHead className="w-9 pl-1">
                   <Checkbox
                     checked={allSelected ? true : selected.length > 0 ? "indeterminate" : false}
                     onCheckedChange={(on) =>
@@ -368,7 +377,7 @@ export function JobsTable({
               ) : null}
               <TableHead
                 aria-sort={ariaSort("title")}
-                className={cn("text-xs text-text-muted", !canManage && "pl-4")}
+                className={cn("text-[13px] font-medium text-text-secondary", !canManage && "pl-1")}
               >
                 {header("Job", "title")}
               </TableHead>
@@ -376,7 +385,7 @@ export function JobsTable({
                 <TableHead
                   key={column.id}
                   aria-sort={ariaSort(column.sort)}
-                  className={cn("text-xs text-text-muted", column.numeric && "text-right")}
+                  className={cn("text-[13px] font-medium text-text-secondary", column.numeric && "text-right")}
                 >
                   {header(column.label, column.sort)}
                 </TableHead>
@@ -393,7 +402,7 @@ export function JobsTable({
               return (
                 <TableRow key={job.id} data-state={isPicked ? "selected" : undefined}>
                   {canManage ? (
-                    <TableCell className="pl-4">
+                    <TableCell className="pl-1">
                       <Checkbox
                         checked={isPicked}
                         onCheckedChange={(on) => toggle(job.id, on === true)}
@@ -401,10 +410,10 @@ export function JobsTable({
                       />
                     </TableCell>
                   ) : null}
-                  <TableCell className={cn("max-w-80 min-w-52", !canManage && "pl-4")}>
+                  <TableCell className={cn("max-w-72 min-w-52", !canManage && "pl-1")}>
                     <Link
                       href={jobPath(orgSlug, job.id)}
-                      className="block truncate font-medium text-text-primary underline-offset-4 hover:underline"
+                      className="block truncate font-semibold text-text-primary underline-offset-4 hover:underline"
                     >
                       {title}
                     </Link>

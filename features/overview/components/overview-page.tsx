@@ -2,21 +2,19 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { Bar, BarChart, XAxis } from "recharts";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { BrandButton } from "@/components/ui/button";
-import {
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-  type ChartConfig,
-} from "@/components/ui/chart";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  CandidateTrack,
+  CandidateTrackSummary,
+} from "@/features/applications/components/candidate-track";
+import type { StageCounts } from "@/features/applications/lib/pipeline";
 import type { JobCard, JobStage } from "@/features/jobs/api/use-job-board";
 import { PersonAvatar, StageLabel } from "@/features/jobs/components/job-bits";
-import { JOB_STATUS_LABELS, PIPELINE_STAGE_LABELS } from "@/features/jobs/constants/labels";
+import { JOB_STATUS_LABELS } from "@/features/jobs/constants/labels";
 import { QUIET_JOB_DAYS, jobFilterParams, type JobFilters } from "@/features/jobs/lib/job-filters";
 import { formatRelativeTime } from "@/features/notifications/lib/time";
 import { QueryError } from "@/features/organization/components/workspace-ui";
@@ -31,10 +29,6 @@ import { cn } from "@/lib/utils";
 
 const TASKS_SHOWN = 6;
 
-const trendConfig = {
-  count: { label: "Applications", color: "var(--chart-1)" },
-} satisfies ChartConfig;
-
 function dayLabel(date: string) {
   return new Date(`${date.slice(0, 10)}T12:00:00`).toLocaleDateString("en-US", {
     month: "short",
@@ -43,101 +37,43 @@ function dayLabel(date: string) {
 }
 
 function Section({
-  id,
   title,
-  link,
+  links = [],
   children,
 }: {
-  id?: string;
   title: string;
-  link?: { href: string; label: string };
+  links?: Array<{ href: string; label: string; title?: string }>;
   children: ReactNode;
 }) {
   return (
-    <section id={id} className="flex min-w-0 scroll-mt-20 flex-col gap-2">
-      <div className="flex items-baseline justify-between gap-3">
+    <section className="min-w-0">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border-default pb-2">
         <h2 className="text-sm font-semibold text-text-primary">{title}</h2>
-        {link ? (
-          <Link
-            href={link.href}
-            className="text-xs text-text-secondary underline-offset-4 hover:text-text-primary hover:underline"
-          >
-            {link.label}
-          </Link>
+        {links.length > 0 ? (
+          <p className="flex gap-4 text-[13px] text-text-secondary">
+            {links.map((link) => (
+              <Link
+                key={link.label}
+                href={link.href}
+                title={link.title}
+                className="underline-offset-4 hover:text-text-primary hover:underline"
+              >
+                {link.label}
+              </Link>
+            ))}
+          </p>
         ) : null}
       </div>
-      <div className="overflow-hidden rounded-[var(--radius-lg)] border border-border-default bg-surface-raised">
-        {children}
-      </div>
+      {children}
     </section>
   );
 }
 
-function Nothing({ children }: { children: ReactNode }) {
-  return <p className="px-4 py-5 text-sm text-text-secondary">{children}</p>;
-}
+const ROW =
+  "-mx-2 flex items-center gap-3 rounded-[var(--radius-md)] px-2 py-2.5 transition-colors hover:bg-surface-sunken";
 
-function Figures({
-  data,
-  jobsHref,
-}: {
-  data: Overview;
-  jobsHref: (filters: Partial<JobFilters>) => string;
-}) {
-  const { counts } = data;
-  const figures = [
-    { label: "Active jobs", value: counts.active, href: jobsHref({ statuses: ["published"] }) },
-    ...(data.awaitingStageIds.length
-      ? [
-          {
-            label: "Awaiting approval",
-            value: counts.awaitingApproval,
-            href: jobsHref({ stages: data.awaitingStageIds }),
-          },
-        ]
-      : []),
-    { label: "New applicants", value: counts.newApplicants, href: "#applicants" },
-    {
-      label: "Open tasks",
-      value: counts.openTasks,
-      note: counts.overdueTasks ? `${counts.overdueTasks} overdue` : null,
-      href: "#tasks",
-    },
-    {
-      label: "No recent activity",
-      value: counts.quiet,
-      href: jobsHref({ quiet: true }),
-      title: `Open jobs nobody has touched in ${QUIET_JOB_DAYS} days`,
-    },
-  ];
-  return (
-    <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-[var(--radius-lg)] border border-border-default bg-border-default sm:flex">
-      {figures.map((figure) => (
-        <li key={figure.label} className="flex-1 bg-surface-raised last:odd:col-span-2">
-          <Link
-            href={figure.href}
-            title={figure.title}
-            className="flex h-full flex-col gap-0.5 px-4 py-3 transition-colors hover:bg-surface-sunken"
-          >
-            <span className="text-xs text-text-secondary">{figure.label}</span>
-            <span className="flex items-baseline gap-2">
-              <span
-                className={cn(
-                  "text-lg font-semibold tabular-nums",
-                  figure.value ? "text-text-primary" : "text-text-muted",
-                )}
-              >
-                {figure.value.toLocaleString()}
-              </span>
-              {figure.note ? (
-                <span className="text-xs text-danger">{figure.note}</span>
-              ) : null}
-            </span>
-          </Link>
-        </li>
-      ))}
-    </ul>
-  );
+function Nothing({ children }: { children: ReactNode }) {
+  return <p className="py-4 text-sm text-text-secondary">{children}</p>;
 }
 
 function JobRows({
@@ -148,48 +84,55 @@ function JobRows({
 }: {
   orgSlug: string;
   jobs: JobCard[];
-  stages: JobStage[];
+  /** Left out where every row is in the same stage. */
+  stages?: JobStage[];
   showWorkspace: boolean;
 }) {
-  const stageNames = new Map(stages.map((stage) => [stage.id, stage.name]));
+  const stageNames = new Map(stages?.map((stage) => [stage.id, stage.name]));
   return (
     <ul className="divide-y divide-border-default">
-      {jobs.map((job) => (
-        <li key={job.id}>
-          <Link
-            href={jobPath(orgSlug, job.id)}
-            className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-surface-sunken"
-          >
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-medium text-text-primary">
-                {stripRichTextToPlain(job.title)}
+      {jobs.map((job) => {
+        const candidates = job._count.applications;
+        return (
+          <li key={job.id}>
+            <Link href={jobPath(orgSlug, job.id)} className={ROW}>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium text-text-primary">
+                  {stripRichTextToPlain(job.title)}
+                </span>
+                {showWorkspace ? (
+                  <span className="block truncate text-[13px] text-text-secondary">
+                    {job.workspace.name}
+                  </span>
+                ) : null}
               </span>
-              <span className="block truncate text-xs text-text-muted">
-                {showWorkspace ? `${job.workspace.name}, ` : ""}
-                {job._count.applications}{" "}
-                {job._count.applications === 1 ? "applicant" : "applicants"}
+              {stages && candidates > 0 ? (
+                <span className="hidden w-36 shrink-0 items-center gap-2.5 sm:flex">
+                  <CandidateTrack counts={job.pipeline ?? {}} />
+                  <span className="w-6 text-right text-[13px] tabular-nums text-text-secondary">
+                    {candidates}
+                  </span>
+                </span>
+              ) : null}
+              {stages ? (
+                <span className="w-32 shrink-0">
+                  <StageLabel
+                    name={
+                      (job.stageId && stageNames.get(job.stageId)) ||
+                      JOB_STATUS_LABELS[job.status]
+                    }
+                    status={job.status}
+                    className="max-w-full"
+                  />
+                </span>
+              ) : null}
+              <span className="hidden w-14 shrink-0 text-right text-[13px] text-text-muted sm:block">
+                {formatRelativeTime(job.lastActivityAt)}
               </span>
-            </span>
-            <StageLabel
-              name={
-                (job.stageId && stageNames.get(job.stageId)) ||
-                JOB_STATUS_LABELS[job.status]
-              }
-              status={job.status}
-              className="max-w-32"
-            />
-            <span
-              title={job.recruiter ? `Recruiter: ${job.recruiter.name}` : undefined}
-              className="hidden w-5 shrink-0 sm:block"
-            >
-              {job.recruiter ? <PersonAvatar person={job.recruiter} /> : null}
-            </span>
-            <span className="hidden w-16 shrink-0 text-right text-xs text-text-muted sm:block">
-              {formatRelativeTime(job.lastActivityAt)}
-            </span>
-          </Link>
-        </li>
-      ))}
+            </Link>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -210,7 +153,7 @@ function OpenTasks({
 
   if (isLoading) return <RowsSkeleton rows={3} />;
   if (error || !tasks) {
-    return <QueryError error={error} onRetry={() => void refetch()} className="border-0" />;
+    return <QueryError error={error} onRetry={() => void refetch()} className="mt-3" />;
   }
   if (tasks.length === 0) {
     return <Nothing>No open tasks. Add them from a job&apos;s Tasks tab.</Nothing>;
@@ -238,7 +181,7 @@ function OpenTasks({
       {tasks.slice(0, TASKS_SHOWN).map((task) => {
         const due = dueState(task, today);
         return (
-          <li key={task.id} className="flex items-center gap-3 px-4 py-2.5">
+          <li key={task.id} className="flex items-center gap-3 py-2.5">
             <Checkbox
               checked={updateTask.isPending && updateTask.variables?.id === task.id}
               disabled={!task.canEdit || updateTask.isPending}
@@ -250,7 +193,7 @@ function OpenTasks({
               {task.job ? (
                 <Link
                   href={jobPath(orgSlug, task.job.id)}
-                  className="block truncate text-xs text-text-muted underline-offset-4 hover:underline"
+                  className="block truncate text-[13px] text-text-secondary underline-offset-4 hover:underline"
                 >
                   {stripRichTextToPlain(task.job.title)}
                 </Link>
@@ -259,7 +202,7 @@ function OpenTasks({
             {task.dueDate ? (
               <span
                 className={cn(
-                  "shrink-0 text-xs",
+                  "shrink-0 text-[13px]",
                   due === "overdue" ? "text-danger" : "text-text-muted",
                 )}
               >
@@ -275,7 +218,7 @@ function OpenTasks({
         );
       })}
       {tasks.length > TASKS_SHOWN ? (
-        <li className="px-4 py-2 text-xs text-text-muted">
+        <li className="py-2 text-[13px] text-text-secondary">
           {tasks.length - TASKS_SHOWN} more, sorted by due date
         </li>
       ) : null}
@@ -293,18 +236,18 @@ function NewApplicants({ orgSlug, data }: { orgSlug: string; data: Overview }) {
         <li key={applicant.id}>
           <Link
             href={jobPath(orgSlug, applicant.job.id, "applicants", applicant.id)}
-            className="flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-surface-sunken"
+            className={ROW}
           >
             <PersonAvatar person={applicant.user} className="size-7" />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-medium text-text-primary">
                 {applicant.user.name}
               </span>
-              <span className="block truncate text-xs text-text-muted">
+              <span className="block truncate text-[13px] text-text-secondary">
                 {stripRichTextToPlain(applicant.job.title)}
               </span>
             </span>
-            <span className="shrink-0 text-xs text-text-muted">
+            <span className="shrink-0 text-[13px] text-text-muted">
               {formatRelativeTime(applicant.submittedAt)}
             </span>
           </Link>
@@ -315,68 +258,38 @@ function NewApplicants({ orgSlug, data }: { orgSlug: string; data: Overview }) {
 }
 
 function Candidates({ data }: { data: Overview }) {
-  const rows = data.pipeline.filter((row) => row.stage !== "rejected");
-  const most = Math.max(1, ...rows.map((row) => row.count));
+  const counts: StageCounts = Object.fromEntries(
+    data.pipeline.map((row) => [row.stage, row.count]),
+  );
   const recent = data.trend.reduce((sum, row) => sum + row.count, 0);
+  const total = data.pipeline.reduce((sum, row) => sum + row.count, 0);
   return (
-    <div className="flex flex-col divide-y divide-border-default">
-      <dl className="flex flex-col gap-1.5 px-4 py-3">
-        {rows.map((row) => (
-          <div
-            key={row.stage}
-            className="grid grid-cols-[6.5rem_minmax(0,1fr)_2.5rem] items-center gap-2 text-xs"
-          >
-            <dt className="truncate text-text-secondary">
-              {PIPELINE_STAGE_LABELS[row.stage]}
-            </dt>
-            <dd className="contents">
-              <span className="h-1.5 rounded-full bg-surface-sunken" aria-hidden>
-                <span
-                  className="block h-full rounded-full bg-text-muted"
-                  style={{ width: `${(row.count / most) * 100}%` }}
-                />
-              </span>
-              <span className="text-right tabular-nums text-text-primary">
-                {row.count.toLocaleString()}
-              </span>
-            </dd>
-          </div>
-        ))}
-      </dl>
-      <div className="flex flex-col gap-2 px-4 py-3">
-        <p className="text-xs text-text-secondary">
-          {recent === 0
-            ? "No applications in the last 14 days"
-            : `${recent.toLocaleString()} ${recent === 1 ? "application" : "applications"} in the last 14 days`}
-        </p>
-        {recent > 0 ? (
-          <ChartContainer config={trendConfig} className="aspect-auto h-20 w-full">
-            <BarChart data={data.trend} margin={{ left: 0, right: 0, top: 0, bottom: 0 }}>
-              <XAxis dataKey="date" hide />
-              <ChartTooltip
-                content={
-                  <ChartTooltipContent
-                    labelFormatter={(value) => dayLabel(String(value))}
-                  />
-                }
-              />
-              <Bar
-                dataKey="count"
-                fill="var(--color-count)"
-                radius={2}
-                isAnimationActive={false}
-              />
-            </BarChart>
-          </ChartContainer>
+    <section aria-labelledby="overview-candidates" className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 id="overview-candidates" className="text-sm font-semibold text-text-primary">
+          Candidates
+        </h2>
+        {total > 0 ? (
+          <p className="text-[13px] text-text-secondary">
+            {recent === 0 ? "Nobody" : recent.toLocaleString()} applied in the last{" "}
+            {data.trend.length} days
+          </p>
         ) : null}
       </div>
-    </div>
+      {total > 0 ? (
+        <CandidateTrackSummary counts={counts} />
+      ) : (
+        <p className="text-sm text-text-secondary">
+          Nobody has applied yet. Candidates show up here once a job is published.
+        </p>
+      )}
+    </section>
   );
 }
 
 function RowsSkeleton({ rows }: { rows: number }) {
   return (
-    <div className="flex flex-col gap-3 p-4" aria-busy="true" aria-label="Loading">
+    <div className="flex flex-col gap-3 py-4" aria-busy="true" aria-label="Loading">
       {Array.from({ length: rows }, (_, index) => (
         <Skeleton key={index} className="h-5 w-full" />
       ))}
@@ -387,7 +300,7 @@ function RowsSkeleton({ rows }: { rows: number }) {
 function OverviewSkeleton() {
   return (
     <div className="flex flex-col gap-6" aria-busy="true" aria-label="Loading">
-      <Skeleton className="h-[4.5rem] w-full" />
+      <Skeleton className="h-16 w-full" />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         <Skeleton className="h-80 w-full" />
         <Skeleton className="h-80 w-full" />
@@ -406,8 +319,25 @@ export function OverviewPage({ orgSlug }: { orgSlug: string }) {
     return query ? `${orgJobsPath(orgSlug)}?${query}` : orgJobsPath(orgSlug);
   }
 
+  const showWorkspace = !workspace && workspaces.length > 1;
+  const jobLinks = [
+    ...(data?.counts.active
+      ? [{ href: jobsHref({ statuses: ["published"] }), label: `${data.counts.active} active` }]
+      : []),
+    ...(data?.counts.quiet
+      ? [
+          {
+            href: jobsHref({ quiet: true }),
+            label: `${data.counts.quiet} quiet`,
+            title: `Open jobs nobody has touched in ${QUIET_JOB_DAYS} days`,
+          },
+        ]
+      : []),
+    { href: jobsHref({}), label: "All jobs" },
+  ];
+
   return (
-    <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-6 p-4 pb-12 md:p-8">
+    <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-8 p-4 pb-12 md:p-8">
       <header className="flex items-center justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-xl font-semibold tracking-tight text-text-primary">
@@ -417,7 +347,7 @@ export function OverviewPage({ orgSlug }: { orgSlug: string }) {
             {workspace?.name ?? "All workspaces"}
           </p>
         </div>
-        {workspaces.length > 0 ? (
+        {workspaces.length > 0 && data?.permissions.manageJobs ? (
           <BrandButton asChild>
             <Link href={newJobPath(orgSlug, workspaceId)}>
               <Plus aria-hidden />
@@ -447,62 +377,59 @@ export function OverviewPage({ orgSlug }: { orgSlug: string }) {
             )
           ) : (
             <>
-              <Figures data={data} jobsHref={jobsHref} />
-              <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-                <div className="flex min-w-0 flex-col gap-6">
+              <Candidates data={data} />
+              <div className="grid items-start gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+                <div className="flex min-w-0 flex-col gap-8">
                   {data.awaitingJobs.length > 0 ? (
                     <Section
                       title="Awaiting approval"
-                      link={
+                      links={
                         data.counts.awaitingApproval > data.awaitingJobs.length
-                          ? {
-                              href: jobsHref({ stages: data.awaitingStageIds }),
-                              label: `See all ${data.counts.awaitingApproval}`,
-                            }
-                          : undefined
+                          ? [
+                              {
+                                href: jobsHref({ stages: data.awaitingStageIds }),
+                                label: `See all ${data.counts.awaitingApproval}`,
+                              },
+                            ]
+                          : []
                       }
                     >
                       <JobRows
                         orgSlug={orgSlug}
                         jobs={data.awaitingJobs}
-                        stages={data.stages}
-                        showWorkspace={!workspace && workspaces.length > 1}
+                        showWorkspace={showWorkspace}
                       />
                     </Section>
                   ) : null}
-                  <Section
-                    title="Recently updated"
-                    link={{ href: jobsHref({}), label: "All jobs" }}
-                  >
+                  <Section title="Recent jobs" links={jobLinks}>
                     {data.recentJobs.length === 0 ? (
                       <Nothing>
                         No jobs yet.{" "}
-                        <Link
-                          href={newJobPath(orgSlug, workspaceId)}
-                          className="text-text-primary underline underline-offset-4"
-                        >
-                          Create the first one
-                        </Link>
+                        {data.permissions.manageJobs ? (
+                          <Link
+                            href={newJobPath(orgSlug, workspaceId)}
+                            className="text-text-primary underline underline-offset-4"
+                          >
+                            Create the first one
+                          </Link>
+                        ) : null}
                       </Nothing>
                     ) : (
                       <JobRows
                         orgSlug={orgSlug}
                         jobs={data.recentJobs}
                         stages={data.stages}
-                        showWorkspace={!workspace && workspaces.length > 1}
+                        showWorkspace={showWorkspace}
                       />
                     )}
                   </Section>
-                  <Section id="tasks" title="Open tasks">
-                    <OpenTasks orgSlug={orgSlug} workspaceId={workspaceId} />
-                  </Section>
                 </div>
-                <div className="flex min-w-0 flex-col gap-6">
-                  <Section id="applicants" title="New applicants">
+                <div className="flex min-w-0 flex-col gap-8">
+                  <Section title="Waiting for a first review">
                     <NewApplicants orgSlug={orgSlug} data={data} />
                   </Section>
-                  <Section title="Candidates by stage">
-                    <Candidates data={data} />
+                  <Section title="Open tasks">
+                    <OpenTasks orgSlug={orgSlug} workspaceId={workspaceId} />
                   </Section>
                 </div>
               </div>

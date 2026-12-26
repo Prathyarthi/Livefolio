@@ -295,11 +295,10 @@ function Column<T extends { id: string }>({
     <section
       ref={setNodeRef}
       aria-labelledby={titleId}
-      className="flex w-[17rem] shrink-0 flex-col rounded-[var(--radius-lg)] bg-surface-sunken"
+      className="flex w-[17rem] shrink-0 flex-col rounded-[var(--radius-lg)] bg-surface-sunken dark:bg-white/3 md:w-auto md:max-w-[26rem] md:min-w-[13.25rem] md:flex-1"
     >
       <header className="flex h-10 shrink-0 items-center gap-2 px-3">
         {column.icon}
-        {/* A plain paragraph: headings use the display font site-wide. */}
         <p
           id={titleId}
           className="min-w-0 truncate text-sm font-medium text-text-primary"

@@ -12,6 +12,7 @@ import {
   type JobFilters,
   type JobSort,
 } from "@/features/jobs/lib/job-filters";
+import type { StageCounts } from "@/features/applications/lib/pipeline";
 import type { JobPriority, JobStatus } from "@/features/jobs/lib/stages";
 import { hiringKey, invalidateHiring } from "@/features/organization/api/hiring-queries";
 
@@ -44,6 +45,8 @@ export type JobCard = {
   hiringManager: Person | null;
   /** `tasks` counts the open ones only. */
   _count: { applications: number; tasks: number };
+  /** Candidates per stage. Only sent where a list shows it. */
+  pipeline?: StageCounts;
 };
 
 export type JobColumn = JobStage & { count: number; jobs: JobCard[] };

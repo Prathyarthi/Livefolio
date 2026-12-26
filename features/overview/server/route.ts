@@ -1,7 +1,7 @@
 import Elysia from "elysia";
 import { prisma } from "@/lib/prisma";
 import { toErrorResponse } from "@/lib/service-error";
-import { JOB_CARD_SELECT, quietSince } from "@/features/jobs/server/job-queries";
+import { JOB_CARD_SELECT, quietSince, withPipeline } from "@/features/jobs/server/job-queries";
 import { getJobStages, repairJobStages } from "@/features/jobs/server/job-stages";
 import { stagesAwaitingApproval } from "@/features/jobs/lib/stages";
 import { PIPELINE_STAGES } from "@/features/jobs/constants/labels";
@@ -156,7 +156,7 @@ export const overview = new Elysia({ prefix: "/overview" })
       awaitingStageIds,
       stages,
       awaitingJobs,
-      recentJobs,
+      recentJobs: await withPipeline(recentJobs),
       newApplicants,
       pipeline: PIPELINE_STAGES.map((stage) => ({
         stage,

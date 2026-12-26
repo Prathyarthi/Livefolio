@@ -88,6 +88,24 @@ function orderBy(sort: JobSort, dir: "asc" | "desc"): Prisma.JobOrderByWithRelat
   return [primary[sort], { id: "asc" }];
 }
 
+/** Adds how many candidates each job has in each stage. */
+export async function withPipeline<T extends { id: string }>(jobs: T[]) {
+  const groups = jobs.length
+    ? await prisma.application.groupBy({
+        by: ["jobId", "stage"],
+        where: { jobId: { in: jobs.map((job) => job.id) } },
+        _count: { _all: true },
+      })
+    : [];
+  const byJob = new Map<string, Record<string, number>>();
+  for (const row of groups) {
+    const counts = byJob.get(row.jobId) ?? {};
+    counts[row.stage] = row._count._all;
+    byJob.set(row.jobId, counts);
+  }
+  return jobs.map((job) => ({ ...job, pipeline: byJob.get(job.id) ?? {} }));
+}
+
 /** Stages with how many jobs match, ignoring the stage filter itself. */
 async function stagesWithCounts(
   scope: { organizationId: string; workspaceIds: string[] },
@@ -128,7 +146,7 @@ export async function searchJobs(input: {
     skip: (page - 1) * pageSize,
     take: pageSize,
   });
-  return { jobs, total, page, pageSize, pageCount, stages };
+  return { jobs: await withPipeline(jobs), total, page, pageSize, pageCount, stages };
 }
 
 /** One column per stage, each with its first `perStage` jobs in board order. */
@@ -156,7 +174,15 @@ export async function loadJobBoard(input: {
         : [],
     })),
   );
-  return { columns };
+  const jobs = new Map(
+    (await withPipeline(columns.flatMap((column) => column.jobs))).map((job) => [job.id, job]),
+  );
+  return {
+    columns: columns.map((column) => ({
+      ...column,
+      jobs: column.jobs.flatMap((job) => jobs.get(job.id) ?? []),
+    })),
+  };
 }
 
 export async function listJobDepartments(organizationId: string, workspaceIds: string[]) {

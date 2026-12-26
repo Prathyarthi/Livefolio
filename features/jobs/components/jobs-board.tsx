@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { CalendarClock, ListChecks, Plus, Users } from "lucide-react";
+import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { CandidateTrack } from "@/features/applications/components/candidate-track";
 import { Board } from "@/features/board/components/board";
 import {
   useJobBoard,
@@ -69,7 +70,7 @@ export function JobsBoard({
   return (
     <Board<JobCard>
       label="Jobs by stage"
-      className="flex-1 pb-2"
+      className="flex-1"
       columns={columns.map((column) => {
         const hidden = column.count - column.jobs.length;
         return {
@@ -144,26 +145,47 @@ function JobBoardCard({
   showWorkspace: boolean;
   onChange: (changes: JobChanges) => void;
 }) {
-  const details = [
-    showWorkspace ? job.workspace.name : null,
-    job.department,
-    job.location,
-  ].filter((value, index, all) => value && all.indexOf(value) === index);
+  const details = [showWorkspace ? job.workspace.name : null, job.department, job.location]
+    .filter((value, index, all) => value && all.indexOf(value) === index)
+    .join(", ");
   const deadline = job.applicationDeadline;
   const closing =
     deadline && job.status === "published" && deadline.slice(0, 10) >= localDay()
-      ? deadline
+      ? new Date(deadline).toLocaleDateString("en-US", {
+          month: "short",
+          day: "numeric",
+          timeZone: "UTC",
+        })
       : null;
+  const candidates = job._count.applications;
+  const waiting = job.pipeline?.new ?? 0;
+  const tasks = job._count.tasks;
+  const people = [
+    job.recruiter && { person: job.recruiter, role: "Recruiter" },
+    job.hiringManager &&
+      job.hiringManager.id !== job.recruiter?.id && {
+        person: job.hiringManager,
+        role: "Hiring manager",
+      },
+  ].filter((entry) => entry !== null && entry !== false);
+  const hasFooter =
+    job.priority !== "none" || tasks > 0 || closing !== null || people.length > 0;
+
   return (
-    <article className="flex flex-col gap-2 rounded-[var(--radius-md)] border border-border-default bg-surface-raised p-3 transition-colors hover:border-border-strong">
+    <article className="flex flex-col gap-3 rounded-[var(--radius-md)] border border-border-default bg-surface-raised p-3 transition-colors hover:border-border-strong">
       <div className="flex items-start gap-1">
-        <Link
-          href={jobPath(orgSlug, job.id)}
-          draggable={false}
-          className="line-clamp-2 min-w-0 flex-1 text-sm leading-snug font-medium text-text-primary underline-offset-4 hover:underline"
-        >
-          {stripRichTextToPlain(job.title)}
-        </Link>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <Link
+            href={jobPath(orgSlug, job.id)}
+            draggable={false}
+            className="line-clamp-2 text-sm leading-snug font-semibold text-text-primary underline-offset-4 hover:underline"
+          >
+            {stripRichTextToPlain(job.title)}
+          </Link>
+          {details ? (
+            <p className="truncate text-[13px] text-text-secondary">{details}</p>
+          ) : null}
+        </div>
         <JobMenu
           orgSlug={orgSlug}
           job={job}
@@ -174,65 +196,49 @@ function JobBoardCard({
           className="-mt-1 -mr-1.5"
         />
       </div>
-      {details.length > 0 ? (
-        <p className="truncate text-xs text-text-secondary">{details.join(", ")}</p>
+      {candidates > 0 ? (
+        <div className="flex flex-col gap-1.5">
+          <CandidateTrack counts={job.pipeline ?? {}} />
+          <p className="flex justify-between gap-2 text-[13px] text-text-secondary">
+            <span>
+              {candidates} {candidates === 1 ? "candidate" : "candidates"}
+            </span>
+            {waiting > 0 ? (
+              <span className="font-medium text-text-primary">{waiting} to review</span>
+            ) : null}
+          </p>
+        </div>
       ) : null}
-      <div className="flex h-5 items-center gap-3 text-xs text-text-muted">
-        {job.priority !== "none" ? (
-          <span title={`Priority: ${PRIORITY_LABELS[job.priority]}`}>
-            <PriorityIcon priority={job.priority} />
-            <span className="sr-only">Priority: {PRIORITY_LABELS[job.priority]}</span>
-          </span>
-        ) : null}
-        <Count icon={Users} value={job._count.applications} one="applicant" many="applicants" />
-        {job._count.tasks > 0 ? (
-          <Count icon={ListChecks} value={job._count.tasks} one="open task" many="open tasks" />
-        ) : null}
-        {closing ? (
-          <span className="flex items-center gap-1" title="Application deadline">
-            <CalendarClock className="size-3.5" aria-hidden />
-            {new Date(closing).toLocaleDateString("en-US", {
-              month: "short",
-              day: "numeric",
-              timeZone: "UTC",
-            })}
-          </span>
-        ) : null}
-        <span className="ml-auto flex -space-x-1">
-          {job.recruiter ? (
-            <span title={`Recruiter: ${job.recruiter.name}`}>
-              <PersonAvatar person={job.recruiter} className="ring-2 ring-surface-raised" />
+      {hasFooter ? (
+        <div className="flex min-h-5 items-center gap-3 text-[13px] text-text-secondary">
+          {job.priority !== "none" ? (
+            <span
+              className={cn(
+                "flex items-center gap-1.5",
+                job.priority === "urgent" && "font-medium text-danger",
+              )}
+            >
+              <PriorityIcon priority={job.priority} />
+              <span className="sr-only">Priority:</span>
+              {PRIORITY_LABELS[job.priority]}
             </span>
           ) : null}
-          {job.hiringManager && job.hiringManager.id !== job.recruiter?.id ? (
-            <span title={`Hiring manager: ${job.hiringManager.name}`}>
-              <PersonAvatar person={job.hiringManager} className="ring-2 ring-surface-raised" />
+          {tasks > 0 ? (
+            <span className="whitespace-nowrap">
+              {tasks} {tasks === 1 ? "task" : "tasks"}
             </span>
           ) : null}
-        </span>
-      </div>
+          {closing ? <span className="truncate">Closes {closing}</span> : null}
+          <span className="ml-auto flex -space-x-1">
+            {people.map(({ person, role }) => (
+              <span key={role} title={`${role}: ${person.name}`}>
+                <PersonAvatar person={person} className="ring-2 ring-surface-raised" />
+              </span>
+            ))}
+          </span>
+        </div>
+      ) : null}
     </article>
-  );
-}
-
-function Count({
-  icon: Icon,
-  value,
-  one,
-  many,
-}: {
-  icon: typeof Users;
-  value: number;
-  one: string;
-  many: string;
-}) {
-  const label = `${value} ${value === 1 ? one : many}`;
-  return (
-    <span className="flex items-center gap-1 tabular-nums" title={label}>
-      <Icon className="size-3.5" aria-hidden />
-      <span aria-hidden>{value}</span>
-      <span className="sr-only">{label}</span>
-    </span>
   );
 }
 

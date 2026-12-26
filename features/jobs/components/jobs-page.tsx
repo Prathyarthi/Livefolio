@@ -130,7 +130,7 @@ export function JobsPage({ orgSlug }: { orgSlug: string }) {
       className={cn(
         "flex w-full flex-col gap-4 p-4 md:px-8 md:py-6",
         // The board fills the window, and each column scrolls on its own.
-        board && hasJobs && "h-[calc(100svh-8rem)] min-h-[30rem] md:h-[calc(100svh-4rem)]",
+        board && hasJobs && "h-[calc(100svh-4rem)] min-h-[30rem] md:h-svh",
       )}
     >
       <header className="flex items-center justify-between gap-4">

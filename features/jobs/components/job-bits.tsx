@@ -1,11 +1,3 @@
-import {
-  AlertTriangle,
-  Minus,
-  SignalHigh,
-  SignalLow,
-  SignalMedium,
-  type LucideIcon,
-} from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import type { Person } from "@/features/jobs/api/use-job-board";
 import type { JobPriority, JobStatus } from "@/features/jobs/lib/stages";
@@ -46,7 +38,7 @@ export function StageLabel({
   return (
     <span
       className={cn(
-        "inline-flex min-w-0 items-center gap-1.5 text-xs text-text-secondary",
+        "inline-flex min-w-0 items-center gap-1.5 text-[13px] text-text-secondary",
         className,
       )}
     >
@@ -64,14 +56,15 @@ export const PRIORITY_LABELS: Record<JobPriority, string> = {
   urgent: "Urgent",
 };
 
-const PRIORITY_ICON: Record<JobPriority, LucideIcon> = {
-  none: Minus,
-  low: SignalLow,
-  medium: SignalMedium,
-  high: SignalHigh,
-  urgent: AlertTriangle,
+const PRIORITY_BARS: Record<JobPriority, number> = {
+  none: 0,
+  low: 1,
+  medium: 2,
+  high: 3,
+  urgent: 3,
 };
 
+/** Three bars that fill up with priority. All of them turn red when urgent. */
 export function PriorityIcon({
   priority,
   className,
@@ -79,16 +72,29 @@ export function PriorityIcon({
   priority: JobPriority;
   className?: string;
 }) {
-  const Icon = PRIORITY_ICON[priority];
   return (
-    <Icon
+    <svg
+      viewBox="0 0 14 14"
+      fill="currentColor"
       className={cn(
-        "size-4 shrink-0",
-        priority === "urgent" ? "text-danger" : "text-text-muted",
+        "size-3.5 shrink-0",
+        priority === "urgent" ? "text-danger" : "text-text-secondary",
         className,
       )}
       aria-hidden
-    />
+    >
+      {[5, 8.5, 12].map((height, index) => (
+        <rect
+          key={height}
+          x={1 + index * 4.5}
+          y={13 - height}
+          width="3"
+          height={height}
+          rx="1"
+          opacity={index < PRIORITY_BARS[priority] ? 1 : 0.25}
+        />
+      ))}
+    </svg>
   );
 }
 
@@ -102,7 +108,7 @@ export function PersonAvatar({
   return (
     <Avatar className={cn("size-5", className)}>
       <AvatarImage src={person.avatar ?? undefined} alt="" />
-      <AvatarFallback className="bg-surface-sunken text-[10px] font-medium text-text-secondary">
+      <AvatarFallback className="bg-surface-sunken text-[10px] dark:bg-white/12 font-medium text-text-secondary">
         {person.name.trim().charAt(0).toUpperCase() || "?"}
       </AvatarFallback>
     </Avatar>
