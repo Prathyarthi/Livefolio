@@ -78,29 +78,40 @@ export function sanitizeRichHtml(html: string): string {
   return withNewTabLinks(sanitizeHtml(html, SANITIZE_OPTIONS));
 }
 
-/** Fenced blocks and inline code are left untouched. */
-const CODE_SEGMENT = /(```[\s\S]*?```|`[^`\n]*`)/g;
+/** Code (left untouched), or a word followed by closing stars. */
+const CODE_OR_CLOSER =
+  /(```[\s\S]*?```|`[^`\n]*`)|(^|[\s([{"'])([^\s*_([{]+)(\*{2,3})(?!\*|\w)/g;
 
 /**
  * The old markdown serializer dropped the opening `**` / `***` on a leading
  * word, leaving `Hello**` instead of `**Hello**`. Put the opener back so
  * already-saved text renders. Balanced markers and code are left alone.
  */
-function repairDroppedOpeningEmphasis(text: string): string {
-  return text.replace(
-    /(^|[\s([{"'])([^\s*_([{]+)(\*{2,3})(?!\*|\w)/g,
-    (_full, lead: string, word: string, stars: string) =>
-      `${lead}${stars}${word}${stars}`,
-  );
-}
-
 export function repairLegacyEmphasis(text: string): string {
-  const parts = text.split(CODE_SEGMENT);
-  return parts
-    .map((part, index) =>
-      index % 2 === 1 ? part : repairDroppedOpeningEmphasis(part),
-    )
-    .join("");
+  let line = -1;
+  let added = 0;
+  return text.replace(
+    CODE_OR_CLOSER,
+    (full, code: string | undefined, lead: string, word: string, stars: string, at: number) => {
+      if (code !== undefined) return full;
+      const wordAt = at + lead.length;
+      const lineStart = text.lastIndexOf("\n", wordAt - 1) + 1;
+      if (lineStart !== line) {
+        line = lineStart;
+        added = 0;
+      }
+      // An odd number of markers so far means these stars close a phrase that
+      // was opened properly, as in `**two words**`.
+      const before =
+        text
+          .slice(lineStart, wordAt)
+          .replace(/`[^`\n]*`/g, "")
+          .match(/\*{2,3}/g)?.length ?? 0;
+      if ((before + added) % 2 === 1) return full;
+      added += 1;
+      return `${lead}${stars}${word}${stars}`;
+    },
+  );
 }
 
 /**
