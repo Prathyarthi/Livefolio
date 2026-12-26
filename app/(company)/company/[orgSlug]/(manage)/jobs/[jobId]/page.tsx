@@ -38,13 +38,12 @@ import { JOB_STATUS_LABELS } from "@/features/jobs/constants/labels";
 import { getAppOrigin } from "@/lib/domain";
 
 export default function ManageJobPage() {
-  const params = useParams<{ orgSlug: string; workspaceSlug: string; jobId: string }>();
+  const params = useParams<{ orgSlug: string; jobId: string }>();
   const orgSlug = params.orgSlug;
-  const workspaceSlug = params.workspaceSlug;
   const jobId = params.jobId;
   const router = useRouter();
   const { data: job, isLoading, error } = useJob(jobId);
-  const { data: workspace } = useWorkspace(orgSlug, workspaceSlug);
+  const { data: workspace } = useWorkspace(orgSlug, job?.workspaceId);
   const { data: organization } = useOrganization(orgSlug);
   const updateJob = useUpdateJob(orgSlug);
   const deleteJob = useDeleteJob(orgSlug);
@@ -86,7 +85,7 @@ export default function ManageJobPage() {
       <div className="p-8">
         <h1 className="text-h3">Job not found</h1>
         <Button asChild className="mt-4" variant="outline">
-          <Link href={`/company/${orgSlug}/${workspaceSlug}/jobs`}>Jobs</Link>
+          <Link href={`/company/${orgSlug}/jobs`}>Jobs</Link>
         </Button>
       </div>
     );
@@ -155,7 +154,7 @@ export default function ManageJobPage() {
     try {
       await deleteJob.mutateAsync(jobId);
       toast.success("Draft deleted");
-      router.push(`/company/${orgSlug}/${workspaceSlug}/jobs`);
+      router.push(`/company/${orgSlug}/jobs`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Delete failed");
     }
@@ -207,7 +206,7 @@ export default function ManageJobPage() {
 
       <div className="flex flex-wrap gap-2">
         <Button asChild>
-          <Link href={`/company/${orgSlug}/${workspaceSlug}/jobs/${jobId}/applicants`}>
+          <Link href={`/company/${orgSlug}/jobs/${jobId}/applicants`}>
             View applicants ({job._count?.applications ?? 0})
           </Link>
         </Button>

@@ -7,9 +7,7 @@ import {
   listAccessibleWorkspaces,
   requireOrgMember,
   requireWorkspaceAccess,
-  requireWorkspaceAccessById,
   requireWorkspaceJobManager,
-  requireWorkspaceJobManagerById,
 } from "@/features/organization/lib/org-access";
 import {
   OrgPlanLimitError,
@@ -181,7 +179,6 @@ const jobPublicInclude = {
     select: {
       id: true,
       name: true,
-      slug: true,
     },
   },
   requirements: { orderBy: { sortOrder: "asc" as const } },
@@ -295,13 +292,13 @@ export const jobs = new Elysia({ prefix: "/jobs" })
       return { error: "Forbidden" };
     }
 
-    const workspaceSlug = ctx.query.workspace;
+    const requestedWorkspaceId = ctx.query.workspace;
     let workspaceIdFilter: string | { in: string[] } | undefined;
 
-    if (workspaceSlug) {
+    if (requestedWorkspaceId) {
       const access = await requireWorkspaceAccess(
         org.id,
-        workspaceSlug,
+        requestedWorkspaceId,
         session.userId,
       );
       if (!access) {
@@ -364,7 +361,7 @@ export const jobs = new Elysia({ prefix: "/jobs" })
       return { error: "Forbidden" };
     }
 
-    const workspaceAccess = await requireWorkspaceAccessById(
+    const workspaceAccess = await requireWorkspaceAccess(
       job.organizationId,
       job.workspaceId,
       session.userId,
@@ -396,15 +393,9 @@ export const jobs = new Elysia({ prefix: "/jobs" })
         return { error: "Organization not found" };
       }
 
-      const workspaceSlug = ctx.body.workspaceSlug?.trim();
-      if (!workspaceSlug) {
-        ctx.set.status = 400;
-        return { error: "Workspace is required" };
-      }
-
       const access = await requireWorkspaceJobManager(
         org.id,
-        workspaceSlug,
+        ctx.body.workspaceId,
         session.userId,
       );
       if (!access) {
@@ -507,7 +498,7 @@ export const jobs = new Elysia({ prefix: "/jobs" })
     },
     {
       body: t.Object({
-        workspaceSlug: t.String({ minLength: 2, maxLength: 60 }),
+        workspaceId: t.String({ minLength: 1, maxLength: 64 }),
         title: t.String({ minLength: 1, maxLength: 200 }),
         description: t.String({ minLength: 1, maxLength: 50000 }),
         department: t.Optional(t.Nullable(t.String({ maxLength: 120 }))),
@@ -572,7 +563,7 @@ export const jobs = new Elysia({ prefix: "/jobs" })
         return { error: "Job not found" };
       }
 
-      const membership = await requireWorkspaceJobManagerById(
+      const membership = await requireWorkspaceJobManager(
         existing.organizationId,
         existing.workspaceId,
         session.userId,
@@ -798,7 +789,7 @@ export const jobs = new Elysia({ prefix: "/jobs" })
       return { error: "Job not found" };
     }
 
-    const membership = await requireWorkspaceJobManagerById(
+    const membership = await requireWorkspaceJobManager(
       existing.organizationId,
       existing.workspaceId,
       session.userId,

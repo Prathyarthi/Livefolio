@@ -48,7 +48,6 @@ async function throwApiError(
 export type OrganizationWorkspace = {
   id: string;
   name: string;
-  slug: string;
   description: string | null;
   publishedJobs: number;
   totalJobs: number;
@@ -109,7 +108,6 @@ export type OrganizationDetail = Omit<OrganizationSummary, "workspaces"> & {
 export type WorkspaceDetail = {
   id: string;
   name: string;
-  slug: string;
   description: string | null;
   customJobFields?: any;
   organization: { id: string; slug: string; name: string };
@@ -141,7 +139,6 @@ export type WorkspaceDashboard = {
   workspace: {
     id: string;
     name: string;
-    slug: string;
     description: string | null;
   };
   metrics: {
@@ -176,7 +173,6 @@ export type WorkspaceDashboard = {
 export type OrganizationDashboardWorkspace = {
   id: string;
   name: string;
-  slug: string;
   description: string | null;
   publishedJobs: number;
   totalJobs: number;
@@ -232,14 +228,14 @@ export function useOrganization(slug: string | undefined) {
 
 export function useWorkspace(
   orgSlug: string | undefined,
-  workspaceSlug: string | undefined,
+  workspaceId: string | undefined,
 ) {
   return useQuery({
-    queryKey: ["organizations", orgSlug, "workspaces", workspaceSlug],
-    enabled: Boolean(orgSlug && workspaceSlug),
+    queryKey: ["organizations", orgSlug, "workspaces", workspaceId],
+    enabled: Boolean(orgSlug && workspaceId),
     queryFn: async () => {
       const res = await fetch(
-        `/api/organizations/${orgSlug}/workspaces/${workspaceSlug}`,
+        `/api/organizations/${orgSlug}/workspaces/${workspaceId}`,
         { cache: "no-store" },
       );
       if (!res.ok) await throwApiError(res, "Failed to load workspace");
@@ -250,20 +246,20 @@ export function useWorkspace(
 
 export function useWorkspaceDashboard(
   orgSlug: string | undefined,
-  workspaceSlug: string | undefined,
+  workspaceId: string | undefined,
 ) {
   return useQuery({
     queryKey: [
       "organizations",
       orgSlug,
       "workspaces",
-      workspaceSlug,
+      workspaceId,
       "dashboard",
     ],
-    enabled: Boolean(orgSlug && workspaceSlug),
+    enabled: Boolean(orgSlug && workspaceId),
     queryFn: async () => {
       const res = await fetch(
-        `/api/organizations/${orgSlug}/workspaces/${workspaceSlug}/dashboard`,
+        `/api/organizations/${orgSlug}/workspaces/${workspaceId}/dashboard`,
         { cache: "no-store" },
       );
       if (!res.ok) await throwApiError(res, "Failed to load workspace dashboard");
@@ -291,7 +287,6 @@ export function useCreateWorkspace(orgSlug: string) {
   return useMutation({
     mutationFn: async (data: {
       name: string;
-      slug?: string;
       description?: string;
     }) => {
       const res = await fetch(`/api/organizations/${orgSlug}/workspaces`, {
@@ -303,7 +298,6 @@ export function useCreateWorkspace(orgSlug: string) {
       return res.json() as Promise<{
         id: string;
         name: string;
-        slug: string;
         description: string | null;
       }>;
     },
@@ -315,12 +309,12 @@ export function useCreateWorkspace(orgSlug: string) {
   });
 }
 
-export function useUpdateWorkspace(orgSlug: string, workspaceSlug: string) {
+export function useUpdateWorkspace(orgSlug: string, workspaceId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (data: Record<string, unknown>) => {
       const res = await fetch(
-        `/api/organizations/${orgSlug}/workspaces/${workspaceSlug}`,
+        `/api/organizations/${orgSlug}/workspaces/${workspaceId}`,
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
@@ -333,7 +327,7 @@ export function useUpdateWorkspace(orgSlug: string, workspaceSlug: string) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["organizations"] });
       qc.invalidateQueries({ queryKey: ["organizations", orgSlug] });
-      qc.invalidateQueries({ queryKey: ["organizations", orgSlug, "workspaces", workspaceSlug] });
+      qc.invalidateQueries({ queryKey: ["organizations", orgSlug, "workspaces", workspaceId] });
     },
   });
 }
@@ -456,21 +450,21 @@ export function useOrgInvites(slug: string | undefined, enabled: boolean) {
 
 function workspaceMembersKey(
   orgSlug: string,
-  workspaceSlug: string,
+  workspaceId: string,
 ) {
-  return ["organizations", orgSlug, "workspaces", workspaceSlug, "members"] as const;
+  return ["organizations", orgSlug, "workspaces", workspaceId, "members"] as const;
 }
 
 export function useWorkspaceMembers(
   orgSlug: string | undefined,
-  workspaceSlug: string | undefined,
+  workspaceId: string | undefined,
 ) {
   return useQuery({
-    queryKey: workspaceMembersKey(orgSlug ?? "", workspaceSlug ?? ""),
-    enabled: Boolean(orgSlug && workspaceSlug),
+    queryKey: workspaceMembersKey(orgSlug ?? "", workspaceId ?? ""),
+    enabled: Boolean(orgSlug && workspaceId),
     queryFn: async () => {
       const res = await fetch(
-        `/api/organizations/${orgSlug}/workspaces/${workspaceSlug}/members`,
+        `/api/organizations/${orgSlug}/workspaces/${workspaceId}/members`,
         { cache: "no-store" },
       );
       if (!res.ok) await throwApiError(res, "Failed to load members");
@@ -482,20 +476,20 @@ export function useWorkspaceMembers(
 function invalidateWorkspaceMembers(
   qc: ReturnType<typeof useQueryClient>,
   orgSlug: string,
-  workspaceSlug: string,
+  workspaceId: string,
 ) {
   qc.invalidateQueries({
-    queryKey: workspaceMembersKey(orgSlug, workspaceSlug),
+    queryKey: workspaceMembersKey(orgSlug, workspaceId),
   });
   invalidateOrgMembers(qc, orgSlug);
 }
 
-export function useAddWorkspaceMember(orgSlug: string, workspaceSlug: string) {
+export function useAddWorkspaceMember(orgSlug: string, workspaceId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (data: { email: string; role: string }) => {
       const res = await fetch(
-        `/api/organizations/${orgSlug}/workspaces/${workspaceSlug}/members`,
+        `/api/organizations/${orgSlug}/workspaces/${workspaceId}/members`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -508,25 +502,25 @@ export function useAddWorkspaceMember(orgSlug: string, workspaceSlug: string) {
         | { invited: true; id: string; email: string; role: string }
       >;
     },
-    onSuccess: () => invalidateWorkspaceMembers(qc, orgSlug, workspaceSlug),
+    onSuccess: () => invalidateWorkspaceMembers(qc, orgSlug, workspaceId),
   });
 }
 
 export function useRemoveWorkspaceMember(
   orgSlug: string,
-  workspaceSlug: string,
+  workspaceId: string,
 ) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (memberId: string) => {
       const res = await fetch(
-        `/api/organizations/${orgSlug}/workspaces/${workspaceSlug}/members/${memberId}`,
+        `/api/organizations/${orgSlug}/workspaces/${workspaceId}/members/${memberId}`,
         { method: "DELETE" },
       );
       if (!res.ok) await throwApiError(res, "Failed to remove member");
       return res.json() as Promise<{ ok: boolean }>;
     },
-    onSuccess: () => invalidateWorkspaceMembers(qc, orgSlug, workspaceSlug),
+    onSuccess: () => invalidateWorkspaceMembers(qc, orgSlug, workspaceId),
   });
 }
 

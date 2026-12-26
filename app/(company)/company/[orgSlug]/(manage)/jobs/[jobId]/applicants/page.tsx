@@ -49,9 +49,8 @@ import { DEFAULT_PAGE_SIZE } from "@/lib/pagination";
 type PoolTab = "all" | PipelineStage;
 
 export default function JobApplicantsPage() {
-  const params = useParams<{ orgSlug: string; workspaceSlug: string; jobId: string }>();
+  const params = useParams<{ orgSlug: string; jobId: string }>();
   const orgSlug = params.orgSlug;
-  const workspaceSlug = params.workspaceSlug;
   const jobId = params.jobId;
   const [tab, setTab] = useState<PoolTab>("all");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -195,7 +194,7 @@ export default function JobApplicantsPage() {
   }
 
   const detailHref = (id: string) =>
-    `/company/${orgSlug}/${workspaceSlug}/jobs/${jobId}/applicants/${id}`;
+    `/company/${orgSlug}/jobs/${jobId}/applicants/${id}`;
 
   return (
     <div className="mx-auto w-full max-w-[1200px] space-y-5 p-4 md:p-8">
@@ -324,7 +323,6 @@ export default function JobApplicantsPage() {
         <ApplicantPoolGapReport
           report={data.gaps}
           orgSlug={orgSlug}
-          workspaceSlug={workspaceSlug}
           jobId={jobId}
           caption={
             tab === "all"
@@ -391,7 +389,6 @@ export default function JobApplicantsPage() {
 
       <CompareSelectionBar
         orgSlug={orgSlug}
-        workspaceSlug={workspaceSlug}
         jobId={jobId}
         selectedIds={selectedIds}
         selectedApplicants={selectedApplicants}

@@ -8,28 +8,47 @@ export function orgPublicPath(orgSlug: string) {
   return orgPath(orgSlug);
 }
 
-/** Organization hiring dashboard. */
-export function orgDashboardPath(orgSlug: string) {
-  return orgPath(orgSlug, "dashboard");
+function withWorkspace(path: string, workspaceId?: string | null) {
+  return workspaceId
+    ? `${path}?workspace=${encodeURIComponent(workspaceId)}`
+    : path;
 }
 
-/** Legacy alias — redirects to the org dashboard. */
-export function orgWorkspacesPath(orgSlug: string) {
-  return orgPath(orgSlug, "workspaces");
+/** Hiring dashboard for the company, or for one workspace. */
+export function orgDashboardPath(orgSlug: string, workspaceId?: string | null) {
+  return withWorkspace(orgPath(orgSlug, "dashboard"), workspaceId);
 }
 
-export function workspacePath(
-  orgSlug: string,
-  workspaceSlug: string,
-  ...rest: string[]
-) {
-  return orgPath(orgSlug, workspaceSlug, ...rest);
+export function orgJobsPath(orgSlug: string, workspaceId?: string | null) {
+  return withWorkspace(orgPath(orgSlug, "jobs"), workspaceId);
 }
 
-/** Reserved org-level segments that are not workspace slugs. */
-export const ORG_ROUTE_SEGMENTS = new Set([
-  "dashboard",
-  "workspaces",
-  "settings",
-  "billing",
-]);
+export function newJobPath(orgSlug: string, workspaceId?: string | null) {
+  return withWorkspace(orgPath(orgSlug, "jobs", "new"), workspaceId);
+}
+
+export function jobPath(orgSlug: string, jobId: string, ...rest: string[]) {
+  return orgPath(orgSlug, "jobs", jobId, ...rest);
+}
+
+export function agentPath(orgSlug: string, workspaceId?: string | null) {
+  return withWorkspace(orgPath(orgSlug, "agent"), workspaceId);
+}
+
+export function workspaceSettingsPath(orgSlug: string, workspaceId: string) {
+  return orgPath(orgSlug, "settings", "workspaces", workspaceId);
+}
+
+/**
+ * Where an old workspace link goes now. `segments` is everything after the
+ * company, starting with the workspace slug it used to carry.
+ */
+export function legacyWorkspacePath(orgSlug: string, segments: string[]) {
+  const [section, ...rest] = segments.slice(1);
+  const encoded = rest.map(encodeURIComponent);
+  if (section === "jobs") return orgPath(orgSlug, "jobs", ...encoded);
+  if (section === "talent" || section === "agent" || section === "settings") {
+    return orgPath(orgSlug, section);
+  }
+  return orgDashboardPath(orgSlug);
+}

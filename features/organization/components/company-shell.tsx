@@ -43,19 +43,14 @@ import { useOrganization } from "@/features/organization/api/use-organization";
 import { CompanyBreadcrumbs } from "@/features/organization/components/company-breadcrumb";
 import { OrgLogo } from "@/features/organization/components/org-logo";
 import {
-  ORG_ROUTE_SEGMENTS,
+  newJobPath,
   orgDashboardPath,
+  orgJobsPath,
+  orgPath,
   orgPublicPath,
-  workspacePath,
 } from "@/features/organization/lib/paths";
 
-function CompanySidebar({
-  orgSlug,
-  workspaceSlug,
-}: {
-  orgSlug: string;
-  workspaceSlug?: string;
-}) {
+function CompanySidebar({ orgSlug }: { orgSlug: string }) {
   const pathname = usePathname();
   const { data: session } = useSession();
   const { data: org } = useOrganization(orgSlug);
@@ -64,12 +59,8 @@ function CompanySidebar({
   const isCollapsed = state === "collapsed";
 
   const canManageBilling = Boolean(org?.permissions.manageOrganization);
-  const activeWorkspaceSlug =
-    workspaceSlug ?? org?.workspaces?.[0]?.slug ?? null;
+  const hasWorkspace = Boolean(org?.workspaces?.length);
   const orgHome = orgDashboardPath(orgSlug);
-  const workspaceBase = activeWorkspaceSlug
-    ? workspacePath(orgSlug, activeWorkspaceSlug)
-    : orgHome;
 
   const nav = [
     {
@@ -78,17 +69,17 @@ function CompanySidebar({
       icon: LayoutDashboard,
       exact: true,
     },
-    ...(activeWorkspaceSlug
+    ...(hasWorkspace
       ? [
           {
             title: "Jobs",
-            href: `${workspaceBase}/jobs`,
+            href: orgJobsPath(orgSlug),
             icon: Briefcase,
             exact: false,
           },
           {
             title: "Talent",
-            href: `${workspaceBase}/talent`,
+            href: orgPath(orgSlug, "talent"),
             icon: Users,
             exact: false,
             badge: org?.planTier === "free" ? "Pro" : undefined,
@@ -223,7 +214,7 @@ function CompanySidebar({
 
       <SidebarFooter className="border-t border-sidebar-border gap-2 group-data-[collapsible=icon]:p-1">
         <SidebarMenu className="group-data-[collapsible=icon]:items-center">
-          {activeWorkspaceSlug ? (
+          {hasWorkspace ? (
             <SidebarMenuItem>
               <SidebarMenuButton
                 asChild
@@ -232,7 +223,7 @@ function CompanySidebar({
                 className="gap-3 text-base [&_svg]:size-5 group-data-[collapsible=icon]:size-10! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0 group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:[&_span]:hidden group-data-[collapsible=icon]:[&_svg]:size-5"
               >
                 <Link
-                  href={`${workspaceBase}/jobs/new`}
+                  href={newJobPath(orgSlug)}
                   onClick={() => {
                     if (isMobile) setOpenMobile(false);
                   }}
@@ -302,12 +293,7 @@ function CompanySidebar({
 }
 
 export function CompanyShell({ children }: { children: React.ReactNode }) {
-  const params = useParams<{ orgSlug: string; workspaceSlug?: string }>();
-  const orgSlug = params.orgSlug;
-  const workspaceSlug =
-    params.workspaceSlug && !ORG_ROUTE_SEGMENTS.has(params.workspaceSlug)
-      ? params.workspaceSlug
-      : undefined;
+  const { orgSlug } = useParams<{ orgSlug: string }>();
 
   useEffect(() => {
     document.body.dataset.hiring = "company";
@@ -327,7 +313,7 @@ export function CompanyShell({ children }: { children: React.ReactNode }) {
         } as React.CSSProperties
       }
     >
-      <CompanySidebar orgSlug={orgSlug} workspaceSlug={workspaceSlug} />
+      <CompanySidebar orgSlug={orgSlug} />
       <SidebarInset className="relative min-w-0 overflow-x-hidden bg-surface-base">
         <CompanyHeader />
         <CompanyBreadcrumbs orgSlug={orgSlug} />

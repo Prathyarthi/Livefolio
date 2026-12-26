@@ -104,6 +104,34 @@ export function emptyJobRoleForm(): JobRoleFormState {
   };
 }
 
+/** A field a workspace adds to every job form. */
+export type WorkspaceFieldDef = { id?: string; label?: string };
+
+/**
+ * Swaps in a workspace's fields when it is chosen or changed. Anything the
+ * person already filled in, or added themselves, stays.
+ */
+export function applyWorkspaceFields(
+  current: CustomFieldDraft[],
+  next: WorkspaceFieldDef[],
+  previous: WorkspaceFieldDef[] = [],
+): CustomFieldDraft[] {
+  const labelKey = (label?: string) => (label ?? "").trim().toLowerCase();
+  const previousLabels = new Set(previous.map((def) => labelKey(def.label)));
+  const kept = current.filter(
+    (field) => field.value.trim() || !previousLabels.has(labelKey(field.label)),
+  );
+  const labels = new Set(kept.map((field) => labelKey(field.label)));
+  const added = next
+    .filter((def) => labelKey(def.label) && !labels.has(labelKey(def.label)))
+    .map((def) => ({
+      id: def.id ?? crypto.randomUUID(),
+      label: def.label!,
+      value: "",
+    }));
+  return [...kept, ...added];
+}
+
 export function jobToFormState(job: Job): JobRoleFormState {
   return {
     title: job.title,

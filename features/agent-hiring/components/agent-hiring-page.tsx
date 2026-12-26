@@ -24,6 +24,11 @@ import {
   PageSkeleton,
   Panel,
 } from "@/features/organization/components/workspace-ui";
+import {
+  WorkspaceSelect,
+  useWorkspaceParam,
+} from "@/features/organization/components/workspace-select";
+import { jobPath, newJobPath } from "@/features/organization/lib/paths";
 import { useOrganization } from "@/features/organization/api/use-organization";
 import { useCurrent } from "@/features/auth/api/use-current";
 import { useCreateJob, type Job } from "@/features/jobs/api/use-jobs";
@@ -66,18 +71,68 @@ function errorInfo(error: unknown) {
 }
 
 export function AgentHiringPage() {
-  const params = useParams<{ orgSlug: string; workspaceSlug: string }>();
-  const { orgSlug, workspaceSlug } = params;
+  const { orgSlug } = useParams<{ orgSlug: string }>();
+  const { workspaces, workspace, setWorkspaceId, isLoading } =
+    useWorkspaceParam(orgSlug);
+  // With one workspace there is nothing to choose.
+  const workspaceId =
+    workspace?.id ?? (workspaces.length === 1 ? workspaces[0].id : null);
+
+  if (isLoading) return <PageSkeleton />;
+
+  return (
+    <div className="mx-auto w-full max-w-5xl space-y-6 p-4 md:p-8">
+      <PageHeader
+        eyebrow="Hiring agent"
+        title="Describe the hire. The agent finds the people."
+        description="Write what you need in plain words. The agent drafts the job for you to approve, then finds people who opted in to be found for this role, and drafts invites you send yourself."
+      />
+      {workspaces.length === 0 ? (
+        <p className="text-body-sm text-text-secondary">
+          Every job belongs to a workspace, and you aren&apos;t in one yet. Ask an
+          owner or admin to add you.
+        </p>
+      ) : null}
+      {workspaces.length > 1 ? (
+        <div className="space-y-2">
+          <Label htmlFor="agent-workspace">Workspace for this job</Label>
+          <WorkspaceSelect
+            id="agent-workspace"
+            workspaces={workspaces}
+            value={workspaceId}
+            onChange={setWorkspaceId}
+            className="w-full sm:w-72"
+          />
+        </div>
+      ) : null}
+      {workspaceId ? (
+        <AgentHiringFlow
+          key={workspaceId}
+          orgSlug={orgSlug}
+          workspaceId={workspaceId}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function AgentHiringFlow({
+  orgSlug,
+  workspaceId,
+}: {
+  orgSlug: string;
+  workspaceId: string;
+}) {
   const router = useRouter();
   const { data: org } = useOrganization(orgSlug);
   const { user } = useCurrent();
   const config = useAgentConfig();
-  const draftJob = useDraftJob(orgSlug, workspaceSlug);
+  const draftJob = useDraftJob(orgSlug, workspaceId);
   const createJob = useCreateJob(orgSlug);
-  const shortlist = useShortlist(orgSlug, workspaceSlug);
-  const sendInvite = useSendInvite(orgSlug, workspaceSlug);
+  const shortlist = useShortlist(orgSlug, workspaceId);
+  const sendInvite = useSendInvite(orgSlug, workspaceId);
 
-  const sessionKey = agentSessionKey(orgSlug, workspaceSlug);
+  const sessionKey = agentSessionKey(orgSlug, workspaceId);
   const [ready, setReady] = useState(false);
   const [brief, setBrief] = useState("");
   const [draft, setDraft] = useState<DraftJob | null>(null);
@@ -180,7 +235,7 @@ export function AgentHiringPage() {
           ...draft,
           requirements: draft.requirements.filter((r) => r.label.trim()),
         }),
-        workspaceSlug,
+        workspaceId,
         status: publish ? "published" : "draft",
       });
       setJob(rememberJob(created));
@@ -248,20 +303,14 @@ export function AgentHiringPage() {
   if (!ready) return <PageSkeleton />;
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6 p-4 md:p-8">
-      <PageHeader
-        eyebrow="Hiring agent"
-        title="Describe the hire. The agent finds the people."
-        description="Write what you need in plain words. The agent drafts the job for you to approve, then finds people who opted in to be found for this role, and drafts invites you send yourself."
-      />
-
+    <>
       {llmOff ? (
         <Alert>
           <Sparkles className="size-4" />
           <AlertTitle>Hiring agent is not configured</AlertTitle>
           <AlertDescription>
             Drafting needs an AI key on the server (OPENROUTER_API_KEY). You can still{" "}
-            <Link className="underline" href={`/company/${orgSlug}/${workspaceSlug}/jobs/new`}>
+            <Link className="underline" href={newJobPath(orgSlug, workspaceId)}>
               create a job by hand
             </Link>
             .
@@ -449,7 +498,7 @@ export function AgentHiringPage() {
               Saved as{" "}
               <Link
                 className="underline"
-                href={`/company/${orgSlug}/${workspaceSlug}/jobs/${job.id}`}
+                href={jobPath(orgSlug, job.id)}
               >
                 {job.title}
               </Link>{" "}
@@ -534,7 +583,7 @@ export function AgentHiringPage() {
                         {c.source === "applicant" && c.appliedJobId ? (
                           <Link
                             className="underline"
-                            href={`/company/${orgSlug}/${workspaceSlug}/jobs/${c.appliedJobId}/applicants/${c.ref}`}
+                            href={jobPath(orgSlug, c.appliedJobId, "applicants", c.ref)}
                           >
                             View application
                           </Link>
@@ -601,6 +650,6 @@ export function AgentHiringPage() {
           </ul>
         </Panel>
       ) : null}
-    </div>
+    </>
   );
 }

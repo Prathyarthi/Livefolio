@@ -43,12 +43,12 @@ function initials(name: string | null, email: string) {
 
 export function WorkspaceTeamSection({
   orgSlug,
-  workspaceSlug,
+  workspaceId,
   canManage,
   viewerRole,
 }: {
   orgSlug: string;
-  workspaceSlug: string;
+  workspaceId: string;
   canManage: boolean;
   viewerRole: string;
 }) {
@@ -57,11 +57,11 @@ export function WorkspaceTeamSection({
   const viewerUserId = session?.user?.id;
   const { data: members, isLoading } = useWorkspaceMembers(
     orgSlug,
-    workspaceSlug,
+    workspaceId,
   );
-  const addMember = useAddWorkspaceMember(orgSlug, workspaceSlug);
+  const addMember = useAddWorkspaceMember(orgSlug, workspaceId);
   const updateRole = useUpdateOrgMemberRole(orgSlug);
-  const removeMember = useRemoveWorkspaceMember(orgSlug, workspaceSlug);
+  const removeMember = useRemoveWorkspaceMember(orgSlug, workspaceId);
 
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<AssignableOrgRole>("recruiter");

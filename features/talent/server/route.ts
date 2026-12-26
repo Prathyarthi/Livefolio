@@ -4,7 +4,10 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { canUseTalentSearch } from "@/lib/hiring-plans";
 import { ORG_BILLING_SELECT, OrgPlanLimitError, orgPlanTier } from "@/lib/org-entitlements";
-import { requireWorkspaceAccess } from "@/features/organization/lib/org-access";
+import {
+  listAccessibleWorkspaces,
+  requireOrgMember,
+} from "@/features/organization/lib/org-access";
 import { getPortfolioPublicUrl } from "@/lib/domain";
 import {
   portfolioSiteTrackingUrl,
@@ -71,7 +74,7 @@ function clauseOrUsers(
 }
 
 export const talent = new Elysia({ prefix: "/talent" }).get(
-  "/org/:orgSlug/workspace/:workspaceSlug",
+  "/org/:orgSlug",
   async (ctx) => {
     const session = await getSession(ctx.request);
     if (!session) {
@@ -88,12 +91,11 @@ export const talent = new Elysia({ prefix: "/talent" }).get(
       return { error: "Organization not found" };
     }
 
-    const workspaceAccess = await requireWorkspaceAccess(
-      org.id,
-      ctx.params.workspaceSlug,
-      session.userId,
-    );
-    if (!workspaceAccess) {
+    const membership = await requireOrgMember(org.id, session.userId);
+    const workspaces = membership
+      ? await listAccessibleWorkspaces(org.id, session.userId, membership.role)
+      : [];
+    if (workspaces.length === 0) {
       ctx.set.status = 403;
       return { error: "Forbidden" };
     }
@@ -122,13 +124,13 @@ export const talent = new Elysia({ prefix: "/talent" }).get(
         where: {
           id: jobId,
           organizationId: org.id,
-          workspaceId: workspaceAccess.workspace.id,
+          workspaceId: { in: workspaces.map((ws) => ws.id) },
         },
         select: { id: true, title: true },
       });
       if (!job) {
         ctx.set.status = 404;
-        return { error: "Job not found in this workspace" };
+        return { error: "Job not found" };
       }
     }
     const jobProfile = job ? await refreshJobSearchProfile(job.id) : null;

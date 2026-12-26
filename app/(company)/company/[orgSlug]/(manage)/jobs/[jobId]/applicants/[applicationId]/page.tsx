@@ -40,11 +40,10 @@ import { ConnectedPortfolioCard } from "@/features/connected-portfolio/component
 export default function ApplicantDetailPage() {
   const params = useParams<{
     orgSlug: string;
-    workspaceSlug: string;
     jobId: string;
     applicationId: string;
   }>();
-  const { orgSlug, workspaceSlug, jobId, applicationId } = params;
+  const { orgSlug, jobId, applicationId } = params;
   const router = useRouter();
   const { data, isLoading, error, refetch } = useCompanyApplication(
     jobId,
@@ -60,9 +59,9 @@ export default function ApplicantDetailPage() {
   useEffect(() => {
     if (!data?.job?.id || data.job.id === jobId) return;
     router.replace(
-      `/company/${orgSlug}/${workspaceSlug}/jobs/${data.job.id}/applicants/${applicationId}`,
+      `/company/${orgSlug}/jobs/${data.job.id}/applicants/${applicationId}`,
     );
-  }, [data, jobId, orgSlug, workspaceSlug, applicationId, router]);
+  }, [data, jobId, orgSlug, applicationId, router]);
 
   if (isLoading || openedOnAnotherJob) {
     return (
@@ -90,7 +89,7 @@ export default function ApplicantDetailPage() {
         )}
         <Button asChild variant="outline" size="sm">
           <Link
-            href={`/company/${orgSlug}/${workspaceSlug}/jobs/${jobId}/applicants`}
+            href={`/company/${orgSlug}/jobs/${jobId}/applicants`}
           >
             Applicants
           </Link>

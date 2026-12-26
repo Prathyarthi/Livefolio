@@ -33,10 +33,9 @@ import { stripRichTextToPlain } from "@/lib/rich-text";
 import { NamedReferences } from "@/features/vouches/components/named-references";
 
 export default function CompanyTalentPage() {
-  const params = useParams<{ orgSlug: string; workspaceSlug: string }>();
+  const params = useParams<{ orgSlug: string }>();
   const searchParams = useSearchParams();
   const orgSlug = params.orgSlug;
-  const workspaceSlug = params.workspaceSlug;
 
   const initialQ = searchParams.get("q")?.trim() ?? "";
   const [searchInput, setSearchInput] = useState(initialQ);
@@ -62,8 +61,8 @@ export default function CompanyTalentPage() {
   const { data: org } = useOrganization(orgSlug);
   // Talent search is Pro and above. Unknown tier (still loading) keeps the request off.
   const talentLocked = org ? org.planTier === "free" : undefined;
-  const jobsQuery = useOrgJobs(orgSlug, { workspaceSlug });
-  const talentQuery = useTalentSearch(orgSlug, workspaceSlug, {
+  const jobsQuery = useOrgJobs(orgSlug);
+  const talentQuery = useTalentSearch(orgSlug, {
     q: q || undefined,
     location: location.trim() || undefined,
     skill: skill.trim() || undefined,

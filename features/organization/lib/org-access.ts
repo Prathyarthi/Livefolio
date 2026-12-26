@@ -128,19 +128,8 @@ export async function listAccessibleWorkspaces(
   });
 }
 
-export async function getWorkspaceBySlug(
-  organizationId: string,
-  workspaceSlug: string,
-) {
-  return prisma.workspace.findUnique({
-    where: {
-      organizationId_slug: { organizationId, slug: workspaceSlug },
-    },
-  });
-}
-
-/** Resolves access by workspace ID. The workspace must belong to the organization. */
-export async function requireWorkspaceAccessById(
+/** The workspace must belong to the organization, whoever is asking. */
+export async function requireWorkspaceAccess(
   organizationId: string,
   workspaceId: string,
   userId: string,
@@ -166,38 +155,14 @@ export async function requireWorkspaceAccessById(
   return { membership, role: membership.role as OrgRole, workspace };
 }
 
-export async function requireWorkspaceJobManagerById(
+export async function requireWorkspaceJobManager(
   organizationId: string,
   workspaceId: string,
   userId: string,
 ) {
-  const access = await requireWorkspaceAccessById(
-    organizationId,
-    workspaceId,
-    userId,
-  );
-  if (!access || !canManageJobs(access.role)) return null;
-  return access;
-}
-
-export async function requireWorkspaceAccess(
-  organizationId: string,
-  workspaceSlug: string,
-  userId: string,
-) {
-  const workspace = await getWorkspaceBySlug(organizationId, workspaceSlug);
-  if (!workspace) return null;
-  return requireWorkspaceAccessById(organizationId, workspace.id, userId);
-}
-
-export async function requireWorkspaceJobManager(
-  organizationId: string,
-  workspaceSlug: string,
-  userId: string,
-) {
   const access = await requireWorkspaceAccess(
     organizationId,
-    workspaceSlug,
+    workspaceId,
     userId,
   );
   if (!access || !canManageJobs(access.role)) return null;
@@ -217,7 +182,7 @@ export async function requireWorkspaceJobManagerForJob(
     },
   });
   if (!job) return null;
-  const access = await requireWorkspaceJobManagerById(
+  const access = await requireWorkspaceJobManager(
     job.organizationId,
     job.workspaceId,
     userId,

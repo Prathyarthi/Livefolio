@@ -34,6 +34,14 @@ import {
   PIPELINE_STAGE_LABELS,
   PIPELINE_STAGES,
 } from "@/features/jobs/constants/labels";
+import {
+  agentPath,
+  jobPath,
+  newJobPath,
+  orgJobsPath,
+  orgPath,
+  workspaceSettingsPath,
+} from "@/features/organization/lib/paths";
 import { cn } from "@/lib/utils";
 
 const trendChartConfig = {
@@ -214,18 +222,16 @@ export function WorkspaceDashboardSkeleton() {
 
 export function WorkspaceDashboard({
   orgSlug,
-  workspaceSlug,
   data,
 }: {
   orgSlug: string;
-  workspaceSlug: string;
   data: WorkspaceDashboardData;
 }) {
   const hour = new Date().getHours();
   const greeting = greetingForHour(hour);
   const name = data.greetingName;
-  const jobsHref = `/company/${orgSlug}/${workspaceSlug}/jobs`;
-  const base = `/company/${orgSlug}/${workspaceSlug}`;
+  const workspaceId = data.workspace.id;
+  const jobsHref = orgJobsPath(orgSlug, workspaceId);
 
   const pipelineRows = useMemo(
     () =>
@@ -264,25 +270,25 @@ export function WorkspaceDashboard({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <BrandButton asChild>
-            <Link href={`${base}/jobs/new`}>
+            <Link href={newJobPath(orgSlug, workspaceId)}>
               <Plus className="h-4 w-4" />
               Create job
             </Link>
           </BrandButton>
           <Button variant="ghost" className="bg-[#1e1e1e] hover:bg-brand-secondary text-white" size={"sm"} asChild>
-            <Link href={`${base}/agent`}>
+            <Link href={agentPath(orgSlug, workspaceId)}>
               <Bot className="h-4 w-4" />
               Hiring agent
             </Link>
           </Button>
           <Button variant="outline" className="hover:text-white hover:bg-brand-secondary hover:opacity-90 text-brand-secondary" size={"sm"} asChild>
-            <Link href={`${base}/talent`}>
+            <Link href={orgPath(orgSlug, "talent")}>
               <Users className="h-4 w-4" />
               Find talent
             </Link>
           </Button>
           <Button variant="ghost" size="icon-sm" asChild aria-label="Workspace settings">
-            <Link href={`${base}/settings`}>
+            <Link href={workspaceSettingsPath(orgSlug, workspaceId)}>
               <Settings className="h-4 w-4" />
             </Link>
           </Button>
@@ -536,10 +542,10 @@ export function WorkspaceDashboard({
             </p>
             <div className="mt-4 flex flex-wrap justify-center gap-2">
               <Button asChild>
-                <Link href={`${base}/jobs/new`}>Create a job</Link>
+                <Link href={newJobPath(orgSlug, workspaceId)}>Create a job</Link>
               </Button>
               <Button variant="outline" asChild>
-                <Link href={`${base}/agent`}>Open hiring agent</Link>
+                <Link href={agentPath(orgSlug, workspaceId)}>Open hiring agent</Link>
               </Button>
             </div>
           </div>
@@ -548,7 +554,7 @@ export function WorkspaceDashboard({
             {data.jobs.map((job) => (
               <li key={job.id}>
                 <Link
-                  href={`${base}/jobs/${job.id}/applicants`}
+                  href={jobPath(orgSlug, job.id, "applicants")}
                   className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 transition-colors hover:bg-surface-base"
                 >
                   <div className="min-w-0 space-y-1">

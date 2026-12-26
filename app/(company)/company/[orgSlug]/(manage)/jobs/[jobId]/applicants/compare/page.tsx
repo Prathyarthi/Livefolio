@@ -14,10 +14,9 @@ import {
 } from "@/features/applications/components/applicant-compare-view";
 
 export default function CompareApplicantsPage() {
-  const params = useParams<{ orgSlug: string; workspaceSlug: string; jobId: string }>();
+  const params = useParams<{ orgSlug: string; jobId: string }>();
   const searchParams = useSearchParams();
   const orgSlug = params.orgSlug;
-  const workspaceSlug = params.workspaceSlug;
   const jobId = params.jobId;
 
   const ids = useMemo(() => {
@@ -53,7 +52,7 @@ export default function CompareApplicantsPage() {
       <div className="mx-auto w-full max-w-3xl space-y-4 p-4 md:p-8">
         <Button asChild variant="outline" size="sm">
           <Link
-            href={`/company/${orgSlug}/${workspaceSlug}/jobs/${jobId}/applicants`}
+            href={`/company/${orgSlug}/jobs/${jobId}/applicants`}
           >
             Applicants
           </Link>
@@ -101,7 +100,7 @@ export default function CompareApplicantsPage() {
       <div className="mx-auto w-full max-w-3xl space-y-4 p-4 md:p-8">
         <Button asChild variant="outline" size="sm">
           <Link
-            href={`/company/${orgSlug}/${workspaceSlug}/jobs/${jobId}/applicants`}
+            href={`/company/${orgSlug}/jobs/${jobId}/applicants`}
           >
             Applicants
           </Link>
@@ -118,7 +117,6 @@ export default function CompareApplicantsPage() {
   return (
     <ApplicantCompareView
       orgSlug={orgSlug}
-      workspaceSlug={workspaceSlug}
       jobId={jobId}
       jobTitle={poolQuery.data.job.title}
       applicants={selected}

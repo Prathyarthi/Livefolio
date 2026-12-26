@@ -3,7 +3,6 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import {
   isValidOrgSlug,
-  isValidWorkspaceSlug,
   sanitizeHiringSlug,
 } from "@/features/jobs/lib/slug";
 import {
@@ -55,6 +54,31 @@ function isUniqueConstraintError(error: unknown) {
     "code" in error &&
     (error as { code: unknown }).code === "P2002"
   );
+}
+
+class WorkspaceNameTakenError extends Error {
+  constructor() {
+    super("A workspace with this name already exists");
+    this.name = "WorkspaceNameTakenError";
+  }
+}
+
+/** Names are how people tell workspaces apart, so they stay unique per company. */
+async function workspaceNameTaken(
+  db: Pick<typeof prisma, "workspace">,
+  organizationId: string,
+  name: string,
+  excludeId?: string,
+) {
+  const existing = await db.workspace.findFirst({
+    where: {
+      organizationId,
+      name: { equals: name, mode: "insensitive" },
+      ...(excludeId ? { id: { not: excludeId } } : {}),
+    },
+    select: { id: true },
+  });
+  return existing !== null;
 }
 
 const memberUserSelect = {
@@ -269,7 +293,6 @@ export const organization = new Elysia({ prefix: "/organizations" })
               select: {
                 id: true,
                 name: true,
-                slug: true,
                 description: true,
                 members: {
                   where: { userId: session.userId },
@@ -388,7 +411,7 @@ export const organization = new Elysia({ prefix: "/organizations" })
           include: {
             _count: { select: { jobs: true, members: true, workspaces: true } },
             workspaces: {
-              select: { id: true, name: true, slug: true },
+              select: { id: true, name: true },
               orderBy: { createdAt: "asc" },
             },
           },
@@ -540,7 +563,6 @@ export const organization = new Elysia({ prefix: "/organizations" })
         return {
           id: ws.id,
           name: ws.name,
-          slug: ws.slug,
           description: ws.description,
           customJobFields: ws.customJobFields,
           publishedJobs: stats.published,
@@ -692,7 +714,7 @@ export const organization = new Elysia({ prefix: "/organizations" })
     },
   )
 
-  .get("/:slug/workspaces/:workspaceSlug", async (ctx) => {
+  .get("/:slug/workspaces/:workspaceId", async (ctx) => {
     const session = await getSession(ctx.request);
     if (!session) {
       ctx.set.status = 401;
@@ -710,7 +732,7 @@ export const organization = new Elysia({ prefix: "/organizations" })
 
     const access = await requireWorkspaceAccess(
       org.id,
-      ctx.params.workspaceSlug,
+      ctx.params.workspaceId,
       session.userId,
     );
     if (!access) {
@@ -741,7 +763,6 @@ export const organization = new Elysia({ prefix: "/organizations" })
     return {
       id: access.workspace.id,
       name: access.workspace.name,
-      slug: access.workspace.slug,
       description: access.workspace.description,
       customJobFields: access.workspace.customJobFields,
       organization: org,
@@ -888,7 +909,6 @@ export const organization = new Elysia({ prefix: "/organizations" })
       return {
         id: ws.id,
         name: ws.name,
-        slug: ws.slug,
         description: ws.description,
         publishedJobs: stats.published,
         totalJobs: stats.totalJobs,
@@ -916,7 +936,7 @@ export const organization = new Elysia({ prefix: "/organizations" })
     };
   })
 
-  .get("/:slug/workspaces/:workspaceSlug/dashboard", async (ctx) => {
+  .get("/:slug/workspaces/:workspaceId/dashboard", async (ctx) => {
     const session = await getSession(ctx.request);
     if (!session) {
       ctx.set.status = 401;
@@ -934,7 +954,7 @@ export const organization = new Elysia({ prefix: "/organizations" })
 
     const access = await requireWorkspaceAccess(
       org.id,
-      ctx.params.workspaceSlug,
+      ctx.params.workspaceId,
       session.userId,
     );
     if (!access) {
@@ -1108,7 +1128,6 @@ export const organization = new Elysia({ prefix: "/organizations" })
       submittedAt?: string;
     };
 
-    const workspaceSlug = access.workspace.slug;
     const orgSlug = org.slug;
     const attention: AttentionItem[] = [];
 
@@ -1118,7 +1137,7 @@ export const organization = new Elysia({ prefix: "/organizations" })
         kind: "new_applicant",
         title: app.user.name,
         subtitle: app.job.title,
-        href: `/company/${orgSlug}/${workspaceSlug}/jobs/${app.jobId}/applicants/${app.id}`,
+        href: `/company/${orgSlug}/jobs/${app.jobId}/applicants/${app.id}`,
         submittedAt: app.submittedAt.toISOString(),
       });
     }
@@ -1156,7 +1175,7 @@ export const organization = new Elysia({ prefix: "/organizations" })
         subtitle: empty
           ? "Published · no applicants yet"
           : `All ${job._count.applications} still in Needs review`,
-        href: `/company/${orgSlug}/${workspaceSlug}/jobs/${job.id}/applicants`,
+        href: `/company/${orgSlug}/jobs/${job.id}/applicants`,
       });
     }
 
@@ -1179,7 +1198,6 @@ export const organization = new Elysia({ prefix: "/organizations" })
       workspace: {
         id: access.workspace.id,
         name: access.workspace.name,
-        slug: access.workspace.slug,
         description: access.workspace.description,
       },
       metrics: {
@@ -1235,14 +1253,6 @@ export const organization = new Elysia({ prefix: "/organizations" })
         return { error: "Workspace name is required" };
       }
 
-      const requestedSlug = ctx.body.slug
-        ? sanitizeHiringSlug(ctx.body.slug)
-        : sanitizeHiringSlug(name);
-      if (!isValidWorkspaceSlug(requestedSlug)) {
-        ctx.set.status = 400;
-        return { error: "Invalid workspace slug" };
-      }
-
       const ownersAndAdmins = await prisma.organizationMember.findMany({
         where: {
           organizationId: org.id,
@@ -1261,31 +1271,20 @@ export const organization = new Elysia({ prefix: "/organizations" })
             throw new OrgPlanLimitError("workspace", org.slug, entitlement.tier);
           }
 
-          const slugTaken = await tx.workspace.findUnique({
-            where: {
-              organizationId_slug: {
-                organizationId: org.id,
-                slug: requestedSlug,
-              },
-            },
-            select: { id: true },
-          });
-          if (slugTaken) {
-            const error = new Error("WORKSPACE_SLUG_TAKEN");
-            error.name = "WORKSPACE_SLUG_TAKEN";
-            throw error;
+          if (await workspaceNameTaken(tx, org.id, name)) {
+            throw new WorkspaceNameTakenError();
           }
 
           return tx.workspace.create({
             data: {
               organizationId: org.id,
               name,
-              slug: requestedSlug,
               description: optionalTrim(ctx.body.description),
               members: {
                 create: ownersAndAdmins.map((row) => ({ userId: row.userId })),
               },
             },
+            select: { id: true, name: true, description: true },
           });
         });
       } catch (error) {
@@ -1293,12 +1292,9 @@ export const organization = new Elysia({ prefix: "/organizations" })
           ctx.set.status = error.status;
           return error.toBody();
         }
-        if (
-          isUniqueConstraintError(error) ||
-          (error instanceof Error && error.name === "WORKSPACE_SLUG_TAKEN")
-        ) {
+        if (error instanceof WorkspaceNameTakenError) {
           ctx.set.status = 409;
-          return { error: "This workspace slug is already in use" };
+          return { error: error.message };
         }
         throw error;
       }
@@ -1306,14 +1302,13 @@ export const organization = new Elysia({ prefix: "/organizations" })
     {
       body: t.Object({
         name: t.String({ minLength: 1, maxLength: 120 }),
-        slug: t.Optional(t.String({ maxLength: 60 })),
         description: t.Optional(t.String({ maxLength: 5000 })),
       }),
     },
   )
 
   .patch(
-    "/:slug/workspaces/:workspaceSlug",
+    "/:slug/workspaces/:workspaceId",
     async (ctx) => {
       const session = await getSession(ctx.request);
       if (!session) {
@@ -1336,83 +1331,53 @@ export const organization = new Elysia({ prefix: "/organizations" })
         return { error: "Forbidden" };
       }
 
-      const workspace = await prisma.workspace.findUnique({
-        where: {
-          organizationId_slug: {
-            organizationId: org.id,
-            slug: ctx.params.workspaceSlug,
-          },
-        },
+      const workspace = await prisma.workspace.findFirst({
+        where: { id: ctx.params.workspaceId, organizationId: org.id },
       });
       if (!workspace) {
         ctx.set.status = 404;
         return { error: "Workspace not found" };
       }
 
-      const nextSlug =
-        ctx.body.slug !== undefined
-          ? sanitizeHiringSlug(ctx.body.slug)
-          : undefined;
-      if (nextSlug !== undefined && !isValidWorkspaceSlug(nextSlug)) {
+      const nextName = ctx.body.name?.trim();
+      if (nextName !== undefined && !nextName) {
         ctx.set.status = 400;
-        return { error: "Invalid workspace slug" };
+        return { error: "Workspace name is required" };
+      }
+      if (
+        nextName &&
+        nextName !== workspace.name &&
+        (await workspaceNameTaken(prisma, org.id, nextName, workspace.id))
+      ) {
+        ctx.set.status = 409;
+        return { error: new WorkspaceNameTakenError().message };
       }
 
-      if (nextSlug !== undefined && nextSlug !== workspace.slug) {
-        const slugTaken = await prisma.workspace.findUnique({
-          where: {
-            organizationId_slug: {
-              organizationId: org.id,
-              slug: nextSlug,
-            },
-          },
-          select: { id: true },
-        });
-        if (slugTaken) {
-          ctx.set.status = 409;
-          return { error: "This workspace slug is already in use" };
-        }
-      }
-
-      try {
-        const updated = await prisma.workspace.update({
-          where: { id: workspace.id },
-          data: {
-            ...(ctx.body.name !== undefined
-              ? { name: ctx.body.name.trim() }
-              : {}),
-            ...(ctx.body.description !== undefined
-              ? { description: optionalTrim(ctx.body.description) }
-              : {}),
-            ...(nextSlug && nextSlug !== workspace.slug
-              ? { slug: nextSlug }
-              : {}),
-            ...(ctx.body.customJobFields !== undefined
-              ? { customJobFields: ctx.body.customJobFields }
-              : {}),
-          },
-        });
-
-        return updated;
-      } catch (error) {
-        if (isUniqueConstraintError(error)) {
-          ctx.set.status = 409;
-          return { error: "This workspace slug is already in use" };
-        }
-        throw error;
-      }
+      const updated = await prisma.workspace.update({
+        where: { id: workspace.id },
+        data: {
+          ...(nextName ? { name: nextName } : {}),
+          ...(ctx.body.description !== undefined
+            ? { description: optionalTrim(ctx.body.description) }
+            : {}),
+          ...(ctx.body.customJobFields !== undefined
+            ? { customJobFields: ctx.body.customJobFields }
+            : {}),
+        },
+        select: { id: true, name: true, description: true, customJobFields: true },
+      });
+      return updated;
     },
     {
       body: t.Object({
         name: t.Optional(t.String({ minLength: 1, maxLength: 120 })),
-        slug: t.Optional(t.String({ maxLength: 60 })),
         description: t.Optional(t.Nullable(t.String({ maxLength: 5000 }))),
         customJobFields: t.Optional(t.Any()),
       }),
     },
   )
 
-  .get("/:slug/workspaces/:workspaceSlug/members", async (ctx) => {
+  .get("/:slug/workspaces/:workspaceId/members", async (ctx) => {
     const session = await getSession(ctx.request);
     if (!session) {
       ctx.set.status = 401;
@@ -1430,7 +1395,7 @@ export const organization = new Elysia({ prefix: "/organizations" })
 
     const access = await requireWorkspaceAccess(
       org.id,
-      ctx.params.workspaceSlug,
+      ctx.params.workspaceId,
       session.userId,
     );
     if (!access) {
@@ -1471,7 +1436,7 @@ export const organization = new Elysia({ prefix: "/organizations" })
   })
 
   .post(
-    "/:slug/workspaces/:workspaceSlug/members",
+    "/:slug/workspaces/:workspaceId/members",
     async (ctx) => {
       const session = await getSession(ctx.request);
       if (!session) {
@@ -1494,13 +1459,8 @@ export const organization = new Elysia({ prefix: "/organizations" })
         return { error: "Forbidden" };
       }
 
-      const workspace = await prisma.workspace.findUnique({
-        where: {
-          organizationId_slug: {
-            organizationId: org.id,
-            slug: ctx.params.workspaceSlug,
-          },
-        },
+      const workspace = await prisma.workspace.findFirst({
+        where: { id: ctx.params.workspaceId, organizationId: org.id },
         select: { id: true },
       });
       if (!workspace) {
@@ -1599,7 +1559,7 @@ export const organization = new Elysia({ prefix: "/organizations" })
   )
 
   .delete(
-    "/:slug/workspaces/:workspaceSlug/members/:memberId",
+    "/:slug/workspaces/:workspaceId/members/:memberId",
     async (ctx) => {
       const session = await getSession(ctx.request);
       if (!session) {
@@ -1622,13 +1582,8 @@ export const organization = new Elysia({ prefix: "/organizations" })
         return { error: "Forbidden" };
       }
 
-      const workspace = await prisma.workspace.findUnique({
-        where: {
-          organizationId_slug: {
-            organizationId: org.id,
-            slug: ctx.params.workspaceSlug,
-          },
-        },
+      const workspace = await prisma.workspace.findFirst({
+        where: { id: ctx.params.workspaceId, organizationId: org.id },
         select: { id: true },
       });
       if (!workspace) {

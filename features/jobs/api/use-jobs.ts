@@ -95,7 +95,7 @@ export type Job = {
   createdAt: string;
   updatedAt: string;
   organization: JobOrganization;
-  workspace?: { id: string; name: string; slug: string };
+  workspace?: { id: string; name: string };
   requirements: JobRequirement[];
   _count?: { applications: number };
   storedFiles?: Array<{
@@ -113,7 +113,7 @@ export type PublicJob = Omit<
 >;
 
 export type JobInput = {
-  workspaceSlug?: string;
+  workspaceId?: string;
   title: string;
   description: string;
   department?: string | null;
@@ -150,17 +150,17 @@ export function usePublicJob(slug: string | undefined) {
 
 export function useOrgJobs(
   orgSlug: string | undefined,
-  options?: { status?: string; workspaceSlug?: string },
+  options?: { status?: string; workspaceId?: string },
 ) {
   const status = options?.status;
-  const workspaceSlug = options?.workspaceSlug;
+  const workspaceId = options?.workspaceId;
   return useQuery({
-    queryKey: ["jobs", "org", orgSlug, workspaceSlug ?? "all", status ?? "all"],
+    queryKey: ["jobs", "org", orgSlug, workspaceId ?? "all", status ?? "all"],
     enabled: Boolean(orgSlug),
     queryFn: async () => {
       const params = new URLSearchParams();
       if (status) params.set("status", status);
-      if (workspaceSlug) params.set("workspace", workspaceSlug);
+      if (workspaceId) params.set("workspace", workspaceId);
       const qs = params.toString() ? `?${params.toString()}` : "";
       const res = await fetch(`/api/jobs/org/${orgSlug}${qs}`, {
         cache: "no-store",

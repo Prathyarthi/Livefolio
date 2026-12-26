@@ -23,8 +23,7 @@ import {
   type OrganizationDashboard as OrganizationDashboardData,
   type OrganizationDashboardWorkspace,
 } from "@/features/organization/api/use-organization";
-import { sanitizeHiringSlug } from "@/features/jobs/lib/slug";
-import { workspacePath } from "@/features/organization/lib/paths";
+import { orgDashboardPath } from "@/features/organization/lib/paths";
 import { stripRichTextToPlain } from "@/lib/rich-text";
 import { cn } from "@/lib/utils";
 
@@ -94,7 +93,7 @@ function WorkspaceRowLink({
 
   return (
     <Link
-      href={workspacePath(orgSlug, workspace.slug)}
+      href={orgDashboardPath(orgSlug, workspace.id)}
       className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-4 py-5 transition-colors hover:bg-brand-primary/[0.03] sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] sm:gap-6 sm:px-5"
     >
       <div className="min-w-0">
@@ -196,7 +195,6 @@ export function OrganizationDashboard({
 
   const [showCreate, setShowCreate] = useState(false);
   const [wsName, setWsName] = useState("");
-  const [wsSlug, setWsSlug] = useState("");
 
   const workspaces = useMemo(() => {
     return [...data.workspaces].sort(
@@ -209,7 +207,6 @@ export function OrganizationDashboard({
 
   function openCreateDialog() {
     setWsName("");
-    setWsSlug("");
     setShowCreate(true);
   }
 
@@ -217,7 +214,6 @@ export function OrganizationDashboard({
     if (createWorkspace.isPending) return;
     setShowCreate(false);
     setWsName("");
-    setWsSlug("");
   }
 
   async function handleCreate() {
@@ -228,11 +224,10 @@ export function OrganizationDashboard({
     try {
       const workspace = await createWorkspace.mutateAsync({
         name: wsName.trim(),
-        slug: wsSlug.trim() || undefined,
       });
       toast.success("Workspace created");
       setShowCreate(false);
-      router.push(workspacePath(orgSlug, workspace.slug));
+      router.push(orgDashboardPath(orgSlug, workspace.id));
     } catch (err) {
       const upgradeSlug =
         err &&
@@ -369,19 +364,6 @@ export function OrganizationDashboard({
                 placeholder="Engineering"
                 autoFocus
               />
-            </div>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="org-dash-ws-slug">Slug</Label>
-              <Input
-                id="org-dash-ws-slug"
-                value={wsSlug}
-                onChange={(e) => setWsSlug(sanitizeHiringSlug(e.target.value))}
-                placeholder={sanitizeHiringSlug(wsName) || "engineering"}
-              />
-              <p className="font-mono text-xs text-text-muted">
-                /company/{orgSlug}/
-                {wsSlug || sanitizeHiringSlug(wsName) || "…"}
-              </p>
             </div>
           </div>
           <DialogFooter>

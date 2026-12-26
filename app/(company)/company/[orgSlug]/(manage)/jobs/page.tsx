@@ -3,6 +3,7 @@
 import {
   JobStatusBadge,
   ListSkeleton,
+  QueryError,
 } from "@/features/organization/components/workspace-ui";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -19,6 +20,11 @@ import {
   formatJobMeta,
   formatSalaryRange,
 } from "@/features/jobs/constants/labels";
+import {
+  WorkspaceSelect,
+  useWorkspaceParam,
+} from "@/features/organization/components/workspace-select";
+import { jobPath, newJobPath } from "@/features/organization/lib/paths";
 import { getAppOrigin } from "@/lib/domain";
 
 const FILTERS = [
@@ -30,17 +36,21 @@ const FILTERS = [
 ] as const;
 
 export default function CompanyJobsPage() {
-  const params = useParams<{ orgSlug: string; workspaceSlug: string }>();
+  const params = useParams<{ orgSlug: string }>();
   const orgSlug = params.orgSlug;
-  const workspaceSlug = params.workspaceSlug;
+  const { workspaces, workspace, setWorkspaceId, isLoading: orgLoading } =
+    useWorkspaceParam(orgSlug);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]["id"]>("all");
-  const { data: jobs, isLoading } = useOrgJobs(
-    orgSlug,
-    {
-      status: filter === "all" ? undefined : filter,
-      workspaceSlug,
-    },
-  );
+  const {
+    data: jobs,
+    isLoading: jobsLoading,
+    error,
+    refetch,
+  } = useOrgJobs(orgLoading ? undefined : orgSlug, {
+    status: filter === "all" ? undefined : filter,
+    workspaceId: workspace?.id,
+  });
+  const isLoading = orgLoading || jobsLoading;
 
   const origin = useMemo(() => getAppOrigin(), []);
 
@@ -56,14 +66,23 @@ export default function CompanyJobsPage() {
           </p>
         </div>
         <BrandButton asChild>
-          <Link href={`/company/${orgSlug}/${workspaceSlug}/jobs/new`}>
+          <Link href={newJobPath(orgSlug, workspace?.id)}>
             <Plus className="h-4 w-4" />
             Create job
           </Link>
         </BrandButton>
       </header>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        {workspaces.length > 1 ? (
+          <WorkspaceSelect
+            workspaces={workspaces}
+            value={workspace?.id ?? null}
+            onChange={setWorkspaceId}
+            allowAll
+            className="h-8 w-48"
+          />
+        ) : null}
         {FILTERS.map((item) => (
           <Button
             key={item.id}
@@ -78,6 +97,12 @@ export default function CompanyJobsPage() {
 
       {isLoading ? (
         <ListSkeleton rows={3} />
+      ) : error ? (
+        <QueryError
+          error={error}
+          fallback="Couldn't load jobs."
+          onRetry={() => void refetch()}
+        />
       ) : !jobs || jobs.length === 0 ? (
         <div className="flex flex-col items-center rounded-[var(--radius-lg)] border border-border-default bg-surface-raised px-6 py-12 text-center">
           <h2 className="text-h3 text-text-primary">No jobs in this view</h2>
@@ -95,7 +120,7 @@ export default function CompanyJobsPage() {
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <Link
-                    href={`/company/${orgSlug}/${workspaceSlug}/jobs/${job.id}`}
+                    href={jobPath(orgSlug, job.id)}
                     className="truncate font-medium text-text-primary hover:underline"
                   >
                     <RichText as="span" text={job.title} />
@@ -104,6 +129,7 @@ export default function CompanyJobsPage() {
                 </div>
                 <p className="text-body-sm text-text-secondary">
                   {formatJobMeta([
+                    workspaces.length > 1 ? (job.workspace?.name ?? null) : null,
                     job.location,
                     job.employmentType
                       ? EMPLOYMENT_TYPE_LABELS[job.employmentType]
@@ -122,7 +148,7 @@ export default function CompanyJobsPage() {
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button size="sm" asChild>
-                  <Link href={`/company/${orgSlug}/${workspaceSlug}/jobs/${job.id}/applicants`}>
+                  <Link href={jobPath(orgSlug, job.id, "applicants")}>
                     Applicants ({job._count?.applications ?? 0})
                   </Link>
                 </Button>
@@ -135,7 +161,7 @@ export default function CompanyJobsPage() {
                   </Button>
                 )}
                 <Button variant="outline" size="sm" asChild>
-                  <Link href={`/company/${orgSlug}/${workspaceSlug}/jobs/${job.id}`}>
+                  <Link href={jobPath(orgSlug, job.id)}>
                     Manage
                   </Link>
                 </Button>

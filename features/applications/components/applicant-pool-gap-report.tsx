@@ -16,13 +16,11 @@ import { stripRichTextToPlain } from "@/lib/rich-text";
 export function ApplicantPoolGapReport({
   report,
   orgSlug,
-  workspaceSlug,
   jobId,
   caption,
 }: {
   report: PoolGapReport;
   orgSlug: string;
-  workspaceSlug: string;
   jobId: string;
   caption: string;
 }) {
@@ -34,7 +32,7 @@ export function ApplicantPoolGapReport({
           Add structured requirements on this job to see which must-haves nobody
           in the pool can prove.{" "}
           <Link
-            href={`/company/${orgSlug}/${workspaceSlug}/jobs/${jobId}`}
+            href={`/company/${orgSlug}/jobs/${jobId}`}
             className="underline underline-offset-2"
           >
             Edit job

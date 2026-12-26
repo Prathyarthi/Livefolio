@@ -57,7 +57,7 @@ export function agentLlmConfigured(): boolean {
 async function loadOrgWorkspace(
   request: Request,
   orgSlug: string,
-  workspaceSlug: string,
+  workspaceId: string,
   mode: "view" | "manage",
 ) {
   const session = await getSession(request);
@@ -69,8 +69,8 @@ async function loadOrgWorkspace(
   if (!org) return { error: { status: 404, body: { error: "Organization not found" } } } as const;
   const access =
     mode === "manage"
-      ? await requireWorkspaceJobManager(org.id, workspaceSlug, session.userId)
-      : await requireWorkspaceAccess(org.id, workspaceSlug, session.userId);
+      ? await requireWorkspaceJobManager(org.id, workspaceId, session.userId)
+      : await requireWorkspaceAccess(org.id, workspaceId, session.userId);
   if (!access) return { error: { status: 403, body: { error: "Forbidden" } } } as const;
   return { session, org, workspace: access.workspace } as const;
 }
@@ -80,12 +80,12 @@ export const agentHiring = new Elysia({ prefix: "/agent-hiring" })
 
   // 1. Brief → draft job (nothing is saved; approval goes through POST /api/jobs/org/:orgSlug).
   .post(
-    "/org/:orgSlug/workspace/:workspaceSlug/draft",
+    "/org/:orgSlug/workspace/:workspaceId/draft",
     async (ctx) => {
       const ctxData = await loadOrgWorkspace(
         ctx.request,
         ctx.params.orgSlug,
-        ctx.params.workspaceSlug,
+        ctx.params.workspaceId,
         "manage",
       );
       if ("error" in ctxData && ctxData.error) {
@@ -116,12 +116,12 @@ export const agentHiring = new Elysia({ prefix: "/agent-hiring" })
 
   // 2. Rank people who opted in to be found against this job. Other jobs' applicants are not a pool.
   .post(
-    "/org/:orgSlug/workspace/:workspaceSlug/shortlist",
+    "/org/:orgSlug/workspace/:workspaceId/shortlist",
     async (ctx) => {
       const ctxData = await loadOrgWorkspace(
         ctx.request,
         ctx.params.orgSlug,
-        ctx.params.workspaceSlug,
+        ctx.params.workspaceId,
         "view",
       );
       if ("error" in ctxData && ctxData.error) {
@@ -266,12 +266,12 @@ export const agentHiring = new Elysia({ prefix: "/agent-hiring" })
 
   // 3. Manager-approved send. One candidate per call; nothing is sent automatically.
   .post(
-    "/org/:orgSlug/workspace/:workspaceSlug/send",
+    "/org/:orgSlug/workspace/:workspaceId/send",
     async (ctx) => {
       const ctxData = await loadOrgWorkspace(
         ctx.request,
         ctx.params.orgSlug,
-        ctx.params.workspaceSlug,
+        ctx.params.workspaceId,
         "manage",
       );
       if ("error" in ctxData && ctxData.error) {

@@ -153,7 +153,7 @@ async function loadJobForCompany(jobId: string) {
         select: { id: true, name: true, slug: true },
       },
       workspace: {
-        select: { id: true, name: true, slug: true },
+        select: { id: true, name: true },
       },
       requirements: { orderBy: { sortOrder: "asc" as const } },
     },

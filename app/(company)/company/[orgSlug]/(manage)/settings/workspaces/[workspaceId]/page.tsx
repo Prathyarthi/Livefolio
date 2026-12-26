@@ -1,8 +1,11 @@
 "use client";
 
-import { PageSkeleton } from "@/features/organization/components/workspace-ui";
+import {
+  PageSkeleton,
+  QueryError,
+} from "@/features/organization/components/workspace-ui";
 import { useEffect, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,28 +18,37 @@ import {
 import { WorkspaceTeamSection } from "@/features/organization/components/workspace-team-section";
 
 export default function WorkspaceSettingsPage() {
-  const params = useParams<{ orgSlug: string; workspaceSlug: string }>();
+  const params = useParams<{ orgSlug: string; workspaceId: string }>();
   const orgSlug = params.orgSlug;
-  const workspaceSlug = params.workspaceSlug;
-  const router = useRouter();
-  
-  const { data: workspace, isLoading } = useWorkspace(orgSlug, workspaceSlug);
-  const updateWorkspace = useUpdateWorkspace(orgSlug, workspaceSlug);
+  const workspaceId = params.workspaceId;
+
+  const { data: workspace, isLoading, error, refetch } = useWorkspace(orgSlug, workspaceId);
+  const updateWorkspace = useUpdateWorkspace(orgSlug, workspaceId);
 
   const [name, setName] = useState("");
-  const [slug, setSlug] = useState("");
   const [description, setDescription] = useState("");
   const [customFields, setCustomFields] = useState<Array<{ id: string; label: string; }>>([]);
 
   useEffect(() => {
     if (!workspace) return;
     setName(workspace.name);
-    setSlug(workspace.slug);
     setDescription(workspace.description ?? "");
     setCustomFields(
       Array.isArray(workspace.customJobFields) ? workspace.customJobFields : [],
     );
   }, [workspace]);
+
+  if (error) {
+    return (
+      <div className="mx-auto w-full max-w-3xl p-4 md:p-8">
+        <QueryError
+          error={error}
+          fallback="Couldn't load this workspace."
+          onRetry={() => void refetch()}
+        />
+      </div>
+    );
+  }
 
   if (isLoading || !workspace) {
     return (
@@ -48,14 +60,10 @@ export default function WorkspaceSettingsPage() {
     try {
       await updateWorkspace.mutateAsync({
         name: name.trim(),
-        slug: slug.trim() || undefined,
         description: description.trim() || null,
         customJobFields: customFields.filter((f) => f.label.trim()),
       });
       toast.success("Workspace settings saved");
-      if (slug.trim() && slug.trim() !== workspaceSlug) {
-        router.push(`/company/${orgSlug}/${slug.trim()}/settings`);
-      }
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Failed to save settings",
@@ -87,17 +95,6 @@ export default function WorkspaceSettingsPage() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="slug">Workspace slug</Label>
-              <Input
-                id="slug"
-                value={slug}
-                onChange={(e) => setSlug(e.target.value)}
-              />
-              <p className="text-xs text-text-muted">
-                Path: /company/{orgSlug}/{slug || "…"}
-              </p>
             </div>
             <div className="space-y-2">
               <Label htmlFor="description">Description</Label>
@@ -175,7 +172,7 @@ export default function WorkspaceSettingsPage() {
 
       <WorkspaceTeamSection
         orgSlug={orgSlug}
-        workspaceSlug={workspaceSlug}
+        workspaceId={workspaceId}
         canManage={workspace.permissions.manageOrganization}
         viewerRole={workspace.role}
       />
