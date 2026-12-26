@@ -32,7 +32,7 @@ export function ApplicantPoolGapReport({
     return (
       <p className="text-sm text-text-secondary">
         <Link
-          href={jobPath(orgSlug, jobId, "settings")}
+          href={jobPath(orgSlug, jobId, "edit")}
           className="text-text-primary underline underline-offset-4"
         >
           Add requirements

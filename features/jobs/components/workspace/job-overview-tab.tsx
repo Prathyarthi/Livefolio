@@ -80,7 +80,7 @@ function JobText({
 }
 
 export function JobOverviewTab() {
-  const { orgSlug, job } = useJobWorkspace();
+  const { orgSlug, job, canManage } = useJobWorkspace();
   const activity = useActivity(orgSlug, job.id);
   const latest = activity.data?.pages[0]?.items.slice(0, 6) ?? [];
   const base = jobPath(orgSlug, job.id);
@@ -152,9 +152,19 @@ export function JobOverviewTab() {
 
       <aside className="flex min-w-0 flex-col gap-6">
         <section aria-labelledby="job-details">
-          <h2 id="job-details" className="mb-2 text-sm font-semibold text-text-primary">
-            Details
-          </h2>
+          <div className="mb-2 flex items-baseline justify-between gap-3">
+            <h2 id="job-details" className="text-sm font-semibold text-text-primary">
+              Details
+            </h2>
+            {canManage ? (
+              <Link
+                href={`${base}/edit`}
+                className="text-xs text-text-secondary underline-offset-4 hover:text-text-primary hover:underline"
+              >
+                Edit job
+              </Link>
+            ) : null}
+          </div>
           <dl className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm">
             {details
               .filter(([, value]) => value)

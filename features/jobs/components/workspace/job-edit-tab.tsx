@@ -17,6 +17,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDeleteJob, useUpdateJob, type Job } from "@/features/jobs/api/use-jobs";
+import { JobCandidatePreview } from "@/features/jobs/components/job-candidate-preview";
 import { JobRoleFields } from "@/features/jobs/components/job-role-fields";
 import { JobTeamFields } from "@/features/jobs/components/job-team-fields";
 import { useJobErrorToast } from "@/features/jobs/components/use-job-actions";
@@ -31,7 +32,7 @@ import {
 import { useWorkspace } from "@/features/organization/api/use-organization";
 import { orgJobsPath } from "@/features/organization/lib/paths";
 
-export function JobSettingsTab() {
+export function JobEditTab() {
   const { orgSlug, job, stages, people, canManage, change } = useJobWorkspace();
   const workspace = useWorkspace(orgSlug, job.workspaceId);
 
@@ -44,7 +45,8 @@ export function JobSettingsTab() {
   }
 
   return (
-    <div className="flex w-full max-w-[46rem] flex-col gap-10 p-4 pb-12 md:p-8">
+    // The preview takes the second column on wide screens, beside every section.
+    <div className="mx-auto grid w-full max-w-[1200px] items-start gap-x-12 gap-y-10 p-4 pb-12 md:p-8 xl:grid-cols-[minmax(0,1fr)_26rem]">
       <Section
         title="Hiring team"
         text="Only your team sees this. Changes here are saved right away."
@@ -94,7 +96,7 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <section className="flex flex-col gap-5 border-t border-border-default pt-8 first:border-t-0 first:pt-0">
+    <section className="flex min-w-0 flex-col gap-5 border-t border-border-default pt-8 first:border-t-0 first:pt-0 xl:col-start-1">
       <div>
         <h2 className="text-base font-semibold text-text-primary">{title}</h2>
         <p className="text-sm text-text-secondary">{text}</p>
@@ -142,34 +144,39 @@ function DetailsForm({
   }
 
   return (
-    <Section
-      title="Job details"
-      text={
-        job.status === "published"
-          ? "This job is live, so saved changes show on its public page."
-          : "Shown on the public job page once it's published."
-      }
-    >
-      <JobRoleFields
-        values={form}
-        onChange={(patch) => setForm((current) => ({ ...current, ...patch }))}
-      />
-      <div className="sticky bottom-0 -mx-1 mt-3 flex items-center gap-2 border-t border-border-default bg-surface-base px-1 py-3">
-        <Button size="sm" onClick={() => void save()} disabled={!changed || updateJob.isPending}>
-          {updateJob.isPending ? "Saving…" : "Save details"}
-        </Button>
-        {changed ? (
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => setForm(saved)}
-            disabled={updateJob.isPending}
-          >
-            Discard changes
+    <>
+      <Section
+        title="Job details"
+        text={
+          job.status === "published"
+            ? "This job is live, so saved changes show on its public page."
+            : "Shown on the public job page once it's published."
+        }
+      >
+        <JobRoleFields
+          values={form}
+          onChange={(patch) => setForm((current) => ({ ...current, ...patch }))}
+        />
+        <div className="sticky bottom-0 -mx-1 mt-3 flex items-center gap-2 border-t border-border-default bg-surface-base px-1 py-3">
+          <Button size="sm" onClick={() => void save()} disabled={!changed || updateJob.isPending}>
+            {updateJob.isPending ? "Saving…" : "Save details"}
           </Button>
-        ) : null}
+          {changed ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setForm(saved)}
+              disabled={updateJob.isPending}
+            >
+              Discard changes
+            </Button>
+          ) : null}
+        </div>
+      </Section>
+      <div className="sticky top-6 hidden max-h-[calc(100svh-3rem)] overflow-y-auto xl:col-start-2 xl:row-span-3 xl:row-start-1 xl:block">
+        <JobCandidatePreview form={form} organization={job.organization} />
       </div>
-    </Section>
+    </>
   );
 }
 

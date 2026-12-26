@@ -81,7 +81,7 @@ const SECTION_LABELS: Record<string, string> = {
 const JOB_SECTION_LABELS: Record<string, string> = {
   tasks: "Tasks",
   activity: "Activity",
-  settings: "Settings",
+  edit: "Edit",
 };
 
 export function buildHiringCrumbs({

@@ -100,7 +100,7 @@ export function JobWorkspaceShell({
     { label: "Candidates", href: `${base}/applicants`, count: applications },
     { label: "Tasks", href: `${base}/tasks`, count: openTasks },
     { label: "Activity", href: `${base}/activity` },
-    ...(canManage ? [{ label: "Settings", href: `${base}/settings` }] : []),
+    ...(canManage ? [{ label: "Edit", href: `${base}/edit` }] : []),
   ];
 
   return (
