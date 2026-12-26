@@ -13,7 +13,6 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { useTalentSearch } from "@/features/talent/api/use-talent";
 import { useOrgJobs } from "@/features/jobs/api/use-jobs";
 import {
@@ -28,9 +27,16 @@ import type { FacetBucket } from "@/features/search/lib/facets";
 import type { ProofKind } from "@/features/search/lib/proof";
 import type { SearchSort } from "@/features/search/lib/query";
 import { ListPagination } from "@/components/list-pagination";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DEFAULT_PAGE_SIZE } from "@/lib/pagination";
 import { stripRichTextToPlain } from "@/lib/rich-text";
 import { NamedReferences } from "@/features/vouches/components/named-references";
+
+/** Radix selects cannot hold an empty value. */
+const NO_JOB = "none";
 
 export default function CompanyTalentPage() {
   const params = useParams<{ orgSlug: string }>();
@@ -135,51 +141,58 @@ export default function CompanyTalentPage() {
       </header>
 
       <div className="space-y-4 border-b border-border-default pb-5">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
-          <Input
+        <InputGroup>
+          <InputGroupAddon>
+            <Search aria-hidden />
+          </InputGroupAddon>
+          <InputGroupInput
+            type="search"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Search skills, roles, cities…"
-            className="pl-9"
             aria-label="Search talent"
           />
-        </div>
+        </InputGroup>
         <div className="grid gap-3 sm:grid-cols-3">
-          <div className="space-y-1.5">
-            <Label htmlFor="talent-job">Rank for job</Label>
-            <select
-              id="talent-job"
-              className="h-9 w-full rounded-[var(--radius-md)] border border-border-default bg-surface-base px-2 text-sm text-text-primary"
-              value={jobId}
-              onChange={(e) => setJobId(e.target.value)}
+          <Field>
+            <FieldLabel htmlFor="talent-job">Rank for job</FieldLabel>
+            <Select
+              value={jobId || NO_JOB}
+              onValueChange={(next) => setJobId(next === NO_JOB ? "" : next)}
             >
-              <option value="">No job — rank by search</option>
-              {(jobsQuery.data ?? []).map((job) => (
-                <option key={job.id} value={job.id}>
-                  {stripRichTextToPlain(job.title)}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="talent-location">Location</Label>
+              <SelectTrigger id="talent-job" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  <SelectItem value={NO_JOB}>No job, rank by search</SelectItem>
+                  {(jobsQuery.data ?? []).map((job) => (
+                    <SelectItem key={job.id} value={job.id}>
+                      {stripRichTextToPlain(job.title)}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="talent-location">Location</FieldLabel>
             <Input
               id="talent-location"
               value={location}
               onChange={(e) => setLocation(e.target.value)}
               placeholder="City or region"
             />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="talent-skill">Skill</Label>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="talent-skill">Skill</FieldLabel>
             <Input
               id="talent-skill"
               value={skill}
               onChange={(e) => setSkill(e.target.value)}
               placeholder="e.g. Figma, SEO, Salesforce"
             />
-          </div>
+          </Field>
         </div>
         <FacetPanel
           facets={data?.facets}
@@ -225,17 +238,19 @@ export default function CompanyTalentPage() {
           onRetry={() => void talentQuery.refetch()}
         />
       ) : people.length === 0 ? (
-        <div className="flex flex-col items-center rounded-[var(--radius-lg)] border border-border-default bg-surface-raised px-6 py-10 text-center">
-          <Users className="mx-auto h-8 w-8 text-text-muted" />
-          <h3 className="mt-3 text-h3 text-text-primary">
-            {hasFilters || jobId ? "No matches" : "No talent yet"}
-          </h3>
-          <p className="mt-1 text-body-sm text-text-secondary">
-            {hasFilters || jobId
-              ? "Try a different search or job."
-              : "Nobody has opted in for recruiter discovery yet."}
-          </p>
-        </div>
+        <Empty>
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <Users aria-hidden />
+            </EmptyMedia>
+            <EmptyTitle>{hasFilters || jobId ? "No matches" : "No talent yet"}</EmptyTitle>
+            <EmptyDescription>
+              {hasFilters || jobId
+                ? "Try a different search or job."
+                : "Nobody has opted in for recruiter discovery yet."}
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       ) : (
         <div className="space-y-3">
           <ul className="divide-y divide-border-default rounded-[var(--radius-lg)] border border-border-default bg-surface-raised">
@@ -281,12 +296,9 @@ export default function CompanyTalentPage() {
                     {person.skills.length > 0 ? (
                       <div className="flex flex-wrap gap-1.5">
                         {person.skills.map((s) => (
-                          <span
-                            key={s}
-                            className="rounded-[var(--radius-sm)] bg-surface-base px-2 py-0.5 text-xs text-text-secondary"
-                          >
+                          <Badge key={s} variant="neutral">
                             {s}
-                          </span>
+                          </Badge>
                         ))}
                       </div>
                     ) : null}

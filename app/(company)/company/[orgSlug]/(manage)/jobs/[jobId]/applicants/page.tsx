@@ -1,16 +1,14 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { Search, SlidersHorizontal, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   ListSkeleton,
-  Panel,
   QueryError,
 } from "@/features/organization/components/workspace-ui";
 import { ApplicantRow } from "@/features/applications/components/applicant-row";
@@ -42,6 +40,10 @@ import {
   type PipelineStage,
 } from "@/features/jobs/constants/labels";
 import { ListPagination } from "@/components/list-pagination";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Badge } from "@/components/ui/badge";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { DEFAULT_PAGE_SIZE } from "@/lib/pagination";
 
 type PoolTab = "all" | PipelineStage;
@@ -206,19 +208,23 @@ export default function JobApplicantsPage() {
       {/* Slim sticky toolbar */}
       <div className="sticky top-0 z-30 -mx-4 border-b border-border-default bg-surface-base px-4 py-2 md:mx-0 md:border-b-0 md:px-0">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-[12rem] flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-text-muted" />
-            <Input
+          <InputGroup className="min-w-[12rem] flex-1">
+            <InputGroupAddon>
+              <Search aria-hidden />
+            </InputGroupAddon>
+            <InputGroupInput
+              type="search"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              className="pl-9"
               placeholder="Search skills, years, roles…"
               aria-label="Search applicants"
             />
-          </div>
+          </InputGroup>
           <Button
             size="sm"
-            variant={showFilters ? "secondary" : "ghost"}
+            variant="ghost"
+            aria-expanded={showFilters}
+            className="aria-expanded:bg-surface-sunken aria-expanded:text-text-primary"
             onClick={() => setShowFilters((v) => !v)}
           >
             <SlidersHorizontal className="h-3.5 w-3.5" />
@@ -241,8 +247,8 @@ export default function JobApplicantsPage() {
             <FilterField label="Skill" value={skill} onChange={setSkill} placeholder="React…" />
             <FilterField label="Role / company" value={role} onChange={setRole} placeholder="Backend engineer…" />
             <FilterField label="Education" value={education} onChange={setEducation} placeholder="B.Tech, IIT…" />
-            <div className="space-y-1.5">
-              <Label htmlFor="min-exp">Min years</Label>
+            <Field>
+              <FieldLabel htmlFor="min-exp">Min years</FieldLabel>
               <Input
                 id="min-exp"
                 type="number"
@@ -254,7 +260,7 @@ export default function JobApplicantsPage() {
                 }}
                 placeholder="3"
               />
-            </div>
+            </Field>
           </div>
         ) : null}
       </div>
@@ -318,16 +324,18 @@ export default function JobApplicantsPage() {
           onRetry={() => void poolQuery.refetch()}
         />
       ) : !data || data.applicants.length === 0 ? (
-        <Panel className="flex flex-col items-center px-6 py-12 text-center">
-          <h2 className="text-h3 text-text-primary">
-            {hasActiveFilters ? "No matching applicants" : "No applicants here"}
-          </h2>
-          <p className="mt-1 text-body-sm text-text-secondary">
-            {hasActiveFilters
-              ? "Try broadening your search or clearing filters."
-              : "Share the public job link to start collecting Livefolio applications."}
-          </p>
-        </Panel>
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle>
+              {hasActiveFilters ? "No matching candidates" : "No candidates here"}
+            </EmptyTitle>
+            <EmptyDescription>
+              {hasActiveFilters
+                ? "Try broadening your search or clearing filters."
+                : "Share the public job link to start collecting applications."}
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       ) : (
         <div className="space-y-3">
           <div className="border-b border-border-default">
@@ -405,12 +413,9 @@ function InterpretedQueryChips({
         {interpreted.matchAny ? "Any of" : "Understood as"}
       </span>
       {chips.map((chip) => (
-        <span
-          key={chip}
-          className="rounded-full bg-surface-base px-2 py-0.5 text-xs text-text-secondary"
-        >
+        <Badge key={chip} variant="neutral">
           {chip}
-        </span>
+        </Badge>
       ))}
     </div>
   );
@@ -427,14 +432,16 @@ function FilterField({
   onChange: (value: string) => void;
   placeholder?: string;
 }) {
+  const id = useId();
   return (
-    <div className="space-y-1.5">
-      <Label>{label}</Label>
+    <Field>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <Input
+        id={id}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
       />
-    </div>
+    </Field>
   );
 }

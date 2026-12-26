@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { RichText } from "@/components/rich-text";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Progress } from "@/components/ui/progress";
 import type { ApplicantCard } from "@/features/applications/api/use-applications";
 import { primaryPortfolioLink } from "@/features/connected-portfolio/lib/primary";
 
@@ -235,22 +236,19 @@ export function ApplicantCompareView({
               className="border-b border-l border-border-default bg-surface-base/40 p-4"
             >
               <div className="space-y-2">
-                <div className="h-2 overflow-hidden rounded-full bg-surface-base">
-                  <div
-                    className="h-full rounded-full bg-brand-primary transition-[width] duration-500"
-                    style={{
-                      width: `${
-                        applicant.evidence.totalRequired > 0
-                          ? Math.round(
-                              (applicant.evidence.matchedRequired /
-                                applicant.evidence.totalRequired) *
-                                100,
-                            )
-                          : 0
-                      }%`,
-                    }}
-                  />
-                </div>
+                <Progress
+                  className="h-2"
+                  aria-label="Required items with evidence"
+                  value={
+                    applicant.evidence.totalRequired > 0
+                      ? Math.round(
+                          (applicant.evidence.matchedRequired /
+                            applicant.evidence.totalRequired) *
+                            100,
+                        )
+                      : 0
+                  }
+                />
                 {applicant.summary.skills.length > 0 ? (
                   <div className="flex flex-wrap gap-1">
                     {applicant.summary.skills.slice(0, 4).map((skill) => (
@@ -446,15 +444,16 @@ export function CompareSelectionBar({
           </p>
           <div className="flex flex-wrap gap-1.5">
             {selectedApplicants.map((a) => (
-              <button
+              <Button
                 key={a.id}
-                type="button"
+                variant="outline"
+                size="xs"
                 onClick={() => onRemove(a.id)}
-                className="inline-flex items-center gap-1 rounded-full border border-border-default bg-surface-base px-2 py-0.5 text-xs text-text-secondary transition-colors hover:border-border-strong hover:text-text-primary"
+                aria-label={`Remove ${a.summary.name}`}
               >
                 {a.summary.name.split(" ")[0]}
-                <X className="h-3 w-3" aria-hidden />
-              </button>
+                <X data-icon="inline-end" aria-hidden />
+              </Button>
             ))}
           </div>
         </div>

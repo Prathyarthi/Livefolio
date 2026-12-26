@@ -3,6 +3,8 @@
 import { useId } from "react";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Badge } from "@/components/ui/badge";
+import { Field, FieldLabel } from "@/components/ui/field";
 import {
   EXPERIENCE_BANDS,
   type FacetBucket,
@@ -65,19 +67,16 @@ export function ReferencesToggle({
 }) {
   const id = useId();
   return (
-    <label
-      htmlFor={id}
-      className="inline-flex h-8 cursor-pointer items-center gap-2 px-1.5 text-sm whitespace-nowrap text-text-secondary"
+    <Field
+      orientation="horizontal"
+      className="w-auto gap-2 px-1.5"
       title="Use named reference stories when matching and ranking"
     >
-      <Switch
-        id={id}
-        size="sm"
-        checked={checked}
-        onCheckedChange={onChange}
-      />
-      Include references
-    </label>
+      <Switch id={id} size="sm" checked={checked} onCheckedChange={onChange} />
+      <FieldLabel htmlFor={id} className="font-normal whitespace-nowrap text-text-secondary">
+        Include references
+      </FieldLabel>
+    </Field>
   );
 }
 
@@ -87,12 +86,9 @@ export function ProofBadges({ proof }: { proof: string[] }) {
   return (
     <div className="flex flex-wrap gap-1.5">
       {kinds.map((kind) => (
-        <span
-          key={kind}
-          className="rounded-full border border-border-default px-2 py-0.5 text-xs text-text-secondary"
-        >
+        <Badge key={kind} variant="outline">
           {PROOF_LABELS[kind]}
-        </span>
+        </Badge>
       ))}
     </div>
   );
@@ -127,31 +123,33 @@ export function FacetPanel({
   if (groups.length === 0) return null;
 
   return (
-    <div className="space-y-2">
+    <div className="flex flex-col gap-2">
       {groups.map(({ kind, key, label }) => (
         <div key={kind} className="flex items-start gap-1.5">
-          <span className="w-28 shrink-0 pt-1 text-xs text-text-muted">{label}</span>
-          <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
-          {facets[key].map((bucket) => {
-            const on = isActive(kind, bucket, active);
-            return (
-              <button
+          <span className="w-28 shrink-0 pt-1 text-[13px] text-text-secondary">{label}</span>
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            size="sm"
+            spacing={1.5}
+            value={facets[key].find((bucket) => isActive(kind, bucket, active))?.id ?? ""}
+            onValueChange={(id) =>
+              onSelect(kind, facets[key].find((bucket) => bucket.id === id) ?? null)
+            }
+            aria-label={label}
+            className="min-w-0 flex-1 flex-wrap"
+          >
+            {facets[key].map((bucket) => (
+              <ToggleGroupItem
                 key={bucket.id}
-                type="button"
-                onClick={() => onSelect(kind, on ? null : bucket)}
-                aria-pressed={on}
-                className={`rounded-full border px-2 py-0.5 text-xs transition-colors ${
-                  on
-                    ? "border-brand-secondary/60 bg-brand-secondary/10 text-text-primary"
-                    : "border-border-default text-text-secondary hover:bg-surface-base"
-                }`}
+                value={bucket.id}
+                className="h-7 gap-1 px-2 text-[13px] font-normal shadow-none"
               >
                 {bucket.label}
-                <span className="ml-1 opacity-60">{bucket.count}</span>
-              </button>
-            );
-          })}
-          </div>
+                <span className="text-text-muted">{bucket.count}</span>
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
         </div>
       ))}
     </div>
