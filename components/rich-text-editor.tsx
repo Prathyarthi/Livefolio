@@ -472,7 +472,8 @@ export function RichTextEditor({
 
   useEffect(() => {
     if (!editor) return;
-    editor.setEditable(!disabled);
+    // No update event: opening a form is not an edit.
+    editor.setEditable(!disabled, false);
   }, [editor, disabled]);
 
   if (!editor) {
