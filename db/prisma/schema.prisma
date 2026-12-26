@@ -53,6 +53,7 @@ model User {
   tasksAssigned           Task[]                   @relation("TaskAssignee")
   tasksCreated            Task[]                   @relation("TaskCreator")
   activityEvents          ActivityEvent[]
+  jobViews                JobView[]
   applications        Application[]
   recruiterNotes      RecruiterNote[]
   emailSendLogs        EmailSendLog[]
@@ -649,6 +650,7 @@ model Organization {
   workspaces           Workspace[]
   jobs                 Job[]
   jobStages            JobStage[]
+  jobViews             JobView[]
   tasks                Task[]
   activityEvents       ActivityEvent[]
   billingSubscriptions BillingSubscription[]
@@ -855,6 +857,8 @@ model JobStage {
   /// draft | published | paused | closed
   category       String
   sortOrder      Int      @default(0)
+  /// Going over it warns on the board. Never blocks a move.
+  jobLimit       Int?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
@@ -864,6 +868,24 @@ model JobStage {
   @@unique([organizationId, name])
   @@index([organizationId, sortOrder])
   @@map("job_stages")
+}
+
+/// A person's saved filters, sorting and layout for the jobs page.
+model JobView {
+  id             String   @id @default(uuid())
+  organizationId String
+  userId         String
+  name           String
+  /// Query string of the jobs page. Opening it uses the viewer's own access.
+  query          String   @db.Text
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, userId, name])
+  @@index([userId])
+  @@map("job_views")
 }
 
 model Task {
