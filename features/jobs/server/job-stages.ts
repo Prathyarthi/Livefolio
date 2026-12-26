@@ -1,6 +1,12 @@
 import type { Prisma } from "@/db/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
-import { DEFAULT_JOB_STAGES } from "@/features/jobs/lib/stages";
+import { withOrganizationLock } from "@/lib/org-entitlements";
+import { ServiceError } from "@/lib/service-error";
+import {
+  DEFAULT_JOB_STAGES,
+  checkStageList,
+  type StageInput,
+} from "@/features/jobs/lib/stages";
 import { RANK_STEP, rankBetween, rankForTop } from "@/features/board/lib/rank";
 
 type Db = Prisma.TransactionClient | typeof prisma;
@@ -10,6 +16,7 @@ const STAGE_SELECT = {
   name: true,
   category: true,
   sortOrder: true,
+  jobLimit: true,
 } as const;
 
 export async function createDefaultJobStages(db: Db, organizationId: string) {
@@ -118,4 +125,90 @@ export async function jobRankInStage(
     ) numbered
     WHERE numbered."id" = j."id"`;
   return (await place()) ?? RANK_STEP;
+}
+
+/** Stages with how many jobs each one holds across the whole company. */
+export async function getJobStagesWithCounts(organizationId: string) {
+  await repairJobStages(organizationId);
+  const [stages, groups] = await Promise.all([
+    getJobStages(organizationId),
+    prisma.job.groupBy({
+      by: ["stageId"],
+      where: { organizationId },
+      _count: { _all: true },
+    }),
+  ]);
+  const counts = new Map(groups.map((row) => [row.stageId, row._count._all]));
+  return stages.map((stage) => ({ ...stage, count: counts.get(stage.id) ?? 0 }));
+}
+
+/**
+ * Saves the whole list of stages in board order. Stages to delete are named, so
+ * one that someone else just added is never dropped by accident.
+ */
+export async function saveJobStages(input: {
+  organizationId: string;
+  stages: StageInput[];
+  removed: Array<{ id: string; moveTo?: string | null }>;
+}) {
+  const { organizationId } = input;
+  await withOrganizationLock(organizationId, async (tx) => {
+    // Jobs can't enter a stage while it is being changed or deleted.
+    await tx.$queryRaw`SELECT 1 FROM "job_stages" WHERE "organizationId" = ${organizationId} FOR UPDATE`;
+    const current = await tx.jobStage.findMany({
+      where: { organizationId },
+      select: STAGE_SELECT,
+    });
+    const checked = checkStageList(current, input.stages);
+    if (!checked.ok) throw new ServiceError(400, checked.error);
+
+    const kept = new Map(
+      current
+        .filter((stage) => checked.stages.some((item) => item.id === stage.id))
+        .map((stage) => [stage.id, stage]),
+    );
+    const removed = new Map(input.removed.map((item) => [item.id, item.moveTo ?? null]));
+    for (const stage of current) {
+      if (kept.has(stage.id)) continue;
+      if (!removed.has(stage.id)) {
+        throw new ServiceError(409, "Someone else changed the stages. Reload and try again.");
+      }
+      const jobs = await tx.job.count({ where: { stageId: stage.id } });
+      if (jobs > 0) {
+        const target = kept.get(removed.get(stage.id) ?? "");
+        if (!target || target.category !== stage.category) {
+          throw new ServiceError(409, `Choose where the jobs in ${stage.name} should go`);
+        }
+        await tx.$executeRaw`
+          UPDATE "jobs" j
+          SET "stageId" = ${target.id}, "boardRank" = base."last" + moved."n" * ${RANK_STEP}::float8
+          FROM (
+            SELECT "id", ROW_NUMBER() OVER (ORDER BY "boardRank", "id") AS "n"
+            FROM "jobs" WHERE "stageId" = ${stage.id}
+          ) moved,
+          (
+            SELECT COALESCE(MAX("boardRank"), 0) AS "last"
+            FROM "jobs" WHERE "stageId" = ${target.id}
+          ) base
+          WHERE moved."id" = j."id"`;
+      }
+      await tx.jobStage.delete({ where: { id: stage.id } });
+    }
+
+    // Names are unique, so two stages can only swap names by way of a third.
+    for (const item of checked.stages) {
+      if (item.id && kept.get(item.id)?.name !== item.name) {
+        await tx.jobStage.update({ where: { id: item.id }, data: { name: item.id } });
+      }
+    }
+    for (const [sortOrder, { id, name, category, jobLimit }] of checked.stages.entries()) {
+      if (id) {
+        await tx.jobStage.update({ where: { id }, data: { name, sortOrder, jobLimit } });
+      } else {
+        await tx.jobStage.create({
+          data: { organizationId, name, category, sortOrder, jobLimit },
+        });
+      }
+    }
+  });
 }

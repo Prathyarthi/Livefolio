@@ -37,7 +37,7 @@ export function agentPath(orgSlug: string, workspaceId?: string | null) {
 
 export function settingsPath(
   orgSlug: string,
-  section?: "branding" | "workspaces" | "team",
+  section?: "branding" | "stages" | "workspaces" | "team",
 ) {
   return orgPath(orgSlug, "settings", ...(section ? [section] : []));
 }

@@ -102,3 +102,51 @@ export function resolveStageChange<T extends StageLike>(input: {
   }
   return { ok: true, stage: firstStageForStatus(stages, status), status };
 }
+
+export const MAX_JOB_STAGES = 15;
+
+export type StageInput = {
+  /** Absent for a new stage. */
+  id?: string;
+  name: string;
+  category: string;
+  jobLimit: number | null;
+};
+
+/**
+ * Checks an edited list of stages, given in board order. A saved stage keeps
+ * its category, because changing it would publish or close every job in it.
+ */
+export function checkStageList(
+  current: readonly StageLike[],
+  next: readonly StageInput[],
+): { ok: true; stages: StageInput[] } | { ok: false; error: string } {
+  if (next.length > MAX_JOB_STAGES) {
+    return { ok: false, error: `You can have up to ${MAX_JOB_STAGES} stages` };
+  }
+  const saved = new Map(current.map((stage) => [stage.id, stage]));
+  const names = new Set<string>();
+  const stages: StageInput[] = [];
+  for (const item of next) {
+    const name = item.name.trim();
+    if (!name) return { ok: false, error: "Every stage needs a name" };
+    if (names.has(name.toLowerCase())) {
+      return { ok: false, error: `Two stages are called ${name}` };
+    }
+    names.add(name.toLowerCase());
+    const before = item.id ? saved.get(item.id) : undefined;
+    if (item.id && !before) return { ok: false, error: "Stage not found" };
+    if (!isJobStatus(item.category)) return { ok: false, error: "Invalid stage type" };
+    if (before && before.category !== item.category) {
+      return { ok: false, error: "A stage's type can't be changed" };
+    }
+    stages.push({ ...item, name });
+  }
+  if (new Set(stages.flatMap((stage) => stage.id ?? [])).size !== stages.filter((s) => s.id).length) {
+    return { ok: false, error: "A stage is listed twice" };
+  }
+  if (JOB_STATUSES.some((status) => !stages.some((stage) => stage.category === status))) {
+    return { ok: false, error: "Keep at least one stage of each type" };
+  }
+  return { ok: true, stages };
+}

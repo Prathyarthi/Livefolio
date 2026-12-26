@@ -63,7 +63,7 @@ export async function apiRequest<T>(
   url: string,
   options: {
     fallback: string;
-    method?: "GET" | "POST" | "PATCH" | "DELETE";
+    method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
     body?: unknown;
     signal?: AbortSignal;
   },

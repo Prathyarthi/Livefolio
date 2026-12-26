@@ -36,6 +36,8 @@ export type BoardColumn<T> = {
   icon?: ReactNode;
   /** All cards in the column, which can be more than are loaded. */
   count?: number;
+  /** More cards than this shows a warning. Nothing is blocked. */
+  limit?: number | null;
   items: T[];
   /** Shown under the cards, such as a button to load more. */
   footer?: ReactNode;
@@ -291,6 +293,8 @@ function Column<T extends { id: string }>({
 }) {
   const { setNodeRef } = useDroppable({ id: column.id });
   const titleId = `column-${column.id}`;
+  const count = column.count ?? column.items.length;
+  const over = Boolean(column.limit && count > column.limit);
   return (
     <section
       ref={setNodeRef}
@@ -305,8 +309,15 @@ function Column<T extends { id: string }>({
         >
           {column.name}
         </p>
-        <span className="text-xs tabular-nums text-text-muted">
-          {column.count ?? column.items.length}
+        <span
+          className={cn(
+            "text-xs whitespace-nowrap tabular-nums",
+            over ? "font-medium text-danger" : "text-text-muted",
+          )}
+          title={column.limit ? `Limit: ${column.limit}` : undefined}
+        >
+          {column.limit ? `${count} of ${column.limit}` : count}
+          {over ? <span className="sr-only">, over the limit</span> : null}
         </span>
         {column.action ? <div className="ml-auto">{column.action}</div> : null}
       </header>

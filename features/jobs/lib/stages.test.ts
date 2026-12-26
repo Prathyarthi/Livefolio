@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 import {
   DEFAULT_JOB_STAGES,
   JOB_STATUSES,
+  MAX_JOB_STAGES,
+  checkStageList,
   firstStageForStatus,
   resolveStageChange,
   stagesAwaitingApproval,
@@ -92,5 +94,39 @@ describe("job stages", () => {
     ]);
     expect(waiting.map((stage) => stage.name)).toEqual(["Pending Approval", "Legal review"]);
     expect(stagesAwaitingApproval([])).toEqual([]);
+  });
+});
+
+describe("editing the stage list", () => {
+  const list = stages.map(({ id, name, category }) => ({ id, name, category, jobLimit: null }));
+  const extra = { name: "On site", category: "published", jobLimit: 3 };
+
+  test("accepts new, renamed and reordered stages", () => {
+    const next = [extra, ...list.map((s) => ({ ...s, name: ` ${s.name}! ` }))].reverse();
+    const result = checkStageList(stages, next);
+    expect(result.ok && result.stages.at(-1)).toEqual(extra);
+    expect(result.ok && result.stages[0].name).toBe(`${list.at(-1)!.name}!`);
+  });
+
+  test("two stages can swap names", () => {
+    const [a, b, ...rest] = list;
+    const next = [{ ...a, name: b.name }, { ...b, name: a.name }, ...rest];
+    expect(checkStageList(stages, next).ok).toBe(true);
+  });
+
+  test("refuses lists that would break the board", () => {
+    const [first, ...rest] = list;
+    const status = first.category === "closed" ? "draft" : "closed";
+    const bad = [
+      [...list, { ...extra, name: "  " }],
+      [...list, { ...extra, name: first.name.toUpperCase() }],
+      [...list, { ...extra, id: "another-company" }],
+      [...list, { ...extra, category: "archived" }],
+      [...list, { ...first, name: "Again" }],
+      [{ ...first, category: status }, ...rest],
+      list.filter((stage) => stage.category !== "published"),
+      [...list, ...Array.from({ length: MAX_JOB_STAGES }, (_, i) => ({ ...extra, name: `S${i}` }))],
+    ];
+    for (const next of bad) expect(checkStageList(stages, next).ok).toBe(false);
   });
 });

@@ -1,7 +1,7 @@
 import Elysia, { t } from "elysia";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
-import { toErrorResponse } from "@/lib/service-error";
+import { ServiceError, toErrorResponse } from "@/lib/service-error";
 import {
   listAccessibleWorkspaces,
   requireOrgMember,
@@ -23,7 +23,12 @@ import {
   updateJob,
   updateJobs,
 } from "@/features/jobs/server/job-service";
-import { getJobStages } from "@/features/jobs/server/job-stages";
+import {
+  getJobStages,
+  getJobStagesWithCounts,
+  saveJobStages,
+} from "@/features/jobs/server/job-stages";
+import { canManageOrganization } from "@/features/organization/lib/permissions";
 
 const EMPLOYMENT_TYPES = [
   "full_time",
@@ -92,6 +97,13 @@ const placementBody = {
     t.Nullable(t.String({ minLength: 1, maxLength: 64 })),
   ),
 };
+
+/** Stages are company settings, so only owners and admins get past this. */
+async function loadStageAdmin(request: Request, orgSlug: string) {
+  const scope = await loadCompanyScope(request, orgSlug);
+  if (!canManageOrganization(scope.role)) throw new ServiceError(403, "Forbidden");
+  return scope.organizationId;
+}
 
 function loadCompanyJob(id: string) {
   return prisma.job.findUniqueOrThrow({
@@ -230,6 +242,41 @@ export const jobs = new Elysia({ prefix: "/jobs" })
     ]);
     return { stages, departments };
   })
+
+  // Company settings: board stages in order, with how many jobs each one holds
+  .get("/org/:orgSlug/stages", async (ctx) => {
+    const organizationId = await loadStageAdmin(ctx.request, ctx.params.orgSlug);
+    return { stages: await getJobStagesWithCounts(organizationId) };
+  })
+
+  .put(
+    "/org/:orgSlug/stages",
+    async (ctx) => {
+      const organizationId = await loadStageAdmin(ctx.request, ctx.params.orgSlug);
+      await saveJobStages({ organizationId, ...ctx.body });
+      return { stages: await getJobStagesWithCounts(organizationId) };
+    },
+    {
+      body: t.Object({
+        stages: t.Array(
+          t.Object({
+            id: t.Optional(t.String({ minLength: 1, maxLength: 64 })),
+            name: t.String({ maxLength: 40 }),
+            category: t.String({ maxLength: 20 }),
+            jobLimit: t.Nullable(t.Integer({ minimum: 1, maximum: 999 })),
+          }),
+          { maxItems: 50 },
+        ),
+        removed: t.Array(
+          t.Object({
+            id: t.String({ minLength: 1, maxLength: 64 }),
+            moveTo: t.Optional(t.Nullable(t.String({ maxLength: 64 }))),
+          }),
+          { maxItems: 50 },
+        ),
+      }),
+    },
+  )
 
   // Company: one change for many jobs
   .post(

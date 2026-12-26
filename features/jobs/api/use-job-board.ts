@@ -13,7 +13,7 @@ import {
   type JobSort,
 } from "@/features/jobs/lib/job-filters";
 import type { StageCounts } from "@/features/applications/lib/pipeline";
-import type { JobPriority, JobStatus } from "@/features/jobs/lib/stages";
+import type { JobPriority, JobStatus, StageInput } from "@/features/jobs/lib/stages";
 import { hiringKey, invalidateHiring } from "@/features/organization/api/hiring-queries";
 
 export type Person = { id: string; name: string; avatar: string | null };
@@ -23,6 +23,7 @@ export type JobStage = {
   name: string;
   category: JobStatus;
   sortOrder: number;
+  jobLimit: number | null;
 };
 
 export type JobCard = {
@@ -167,5 +168,34 @@ export function useBulkChangeJobs(orgSlug: string) {
         fallback: "Failed to update the jobs",
       }),
     onSettled: () => refreshJobs(queryClient, orgSlug),
+  });
+}
+
+export type JobStageSetting = JobStage & { count: number };
+
+/** Every stage of the company, for the people who can change them. */
+export function useStageSettings(orgSlug: string) {
+  return useQuery({
+    queryKey: hiringKey(orgSlug, "stage-settings"),
+    queryFn: () =>
+      apiRequest<{ stages: JobStageSetting[] }>(`/api/jobs/org/${orgSlug}/stages`, {
+        fallback: "Failed to load the stages",
+      }),
+  });
+}
+
+export function useSaveStages(orgSlug: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: {
+      stages: StageInput[];
+      removed: Array<{ id: string; moveTo?: string | null }>;
+    }) =>
+      apiRequest<{ stages: JobStageSetting[] }>(`/api/jobs/org/${orgSlug}/stages`, {
+        method: "PUT",
+        body,
+        fallback: "Failed to save the stages",
+      }),
+    onSuccess: () => refreshJobs(queryClient, orgSlug),
   });
 }

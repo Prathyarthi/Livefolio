@@ -78,6 +78,7 @@ export function JobsBoard({
           name: column.name,
           icon: <StatusDot status={column.category} />,
           count: column.count,
+          limit: column.jobLimit,
           items: column.jobs,
           action:
             canManage && column.id === firstStageId ? (
