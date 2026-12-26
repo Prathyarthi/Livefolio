@@ -1387,6 +1387,15 @@ html.dark body[data-hiring] {
   line-height: 24px;
 }
 
+:is(.hiring-app, body[data-hiring]) [data-slot="field"][data-orientation="vertical"] {
+  gap: 6px;
+}
+.hiring-app [data-slot="card"]:not(.candidate-preview *) {
+  border-color: var(--color-border-default);
+  background: var(--color-surface-raised);
+  box-shadow: none;
+}
+
 .hiring-app .glass-sidebar {
   box-shadow: none;
 }
