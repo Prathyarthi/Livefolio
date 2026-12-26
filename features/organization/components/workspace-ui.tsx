@@ -57,28 +57,6 @@ export function PageHeader({
   );
 }
 
-/** Flat bordered panel without a card shadow. */
-export function Panel({
-  children,
-  className,
-  as: Tag = "div",
-}: {
-  children: ReactNode;
-  className?: string;
-  as?: "div" | "section";
-}) {
-  return (
-    <Tag
-      className={cn(
-        "rounded-[var(--radius-lg)] border border-border-default bg-surface-raised",
-        className,
-      )}
-    >
-      {children}
-    </Tag>
-  );
-}
-
 /** Skeleton rows for list loading states. */
 export function ListSkeleton({ rows = 6, className }: { rows?: number; className?: string }) {
   return (

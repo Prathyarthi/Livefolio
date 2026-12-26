@@ -9,14 +9,16 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CancelSubscriptionDialog } from "@/components/cancel-subscription-dialog";
-import { BillingIntervalToggle } from "@/features/subscriptions/components/billing-interval-toggle";
 import { startOrgProCheckout } from "@/features/subscriptions/lib/org-checkout";
 import {
   BILLING_CURRENCY,
+  BILLING_INTERVAL_LABELS,
+  BILLING_INTERVALS,
   formatInr,
   formatSeatMonthlyHeadline,
   formatSeatPriceLabel,
   formatUsd,
+  getProSavingsPercent,
   type BillingInterval,
 } from "@/lib/pricing";
 import {
@@ -30,13 +32,15 @@ import {
 } from "@/lib/hiring-plans";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Progress } from "@/components/ui/progress";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Field, FieldContent, FieldDescription, FieldLabel, FieldTitle } from "@/components/ui/field";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   PageHeader,
   PageSkeleton,
-  Panel,
   QueryError,
 } from "@/features/organization/components/workspace-ui";
-import { cn } from "@/lib/utils";
 import { getIntervalCheckoutUnavailableMessage } from "@/lib/billing";
 
 type OrgBillingState = {
@@ -75,6 +79,11 @@ function formatBillingDate(value: string | null | undefined) {
   return new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(
     new Date(value),
   );
+}
+
+/** Lowercase the first letter, but leave acronyms such as SSO alone. */
+function midSentence(label: string) {
+  return /^[A-Z]{2}/.test(label) ? label : label.charAt(0).toLowerCase() + label.slice(1);
 }
 
 export default function CompanyBillingPage() {
@@ -308,203 +317,229 @@ export default function CompanyBillingPage() {
 
       {error ? <QueryError error={new Error(error)} /> : null}
 
-      <Panel as="section" className="space-y-6 p-4 md:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-sm font-semibold text-text-primary">Current plan</h2>
-            <p className="mt-1 text-xl font-semibold tracking-tight text-text-primary">
-              {HIRING_PLAN_NAMES[tier]}
-            </p>
-          </div>
-          <Badge variant={isPaid ? "brand" : "neutral"}>
-            {cancelAtPeriodEnd ? "Cancels at period end" : isPaid ? "Active" : "Free"}
-          </Badge>
-        </div>
-        {currentPeriodEnd && isPaid ? (
-          <p className="text-xs text-text-muted">Current period ends {currentPeriodEnd}.</p>
-        ) : null}
-
-        <div className="space-y-2">
-          <div className="flex items-baseline justify-between text-body-sm">
-            <span className="text-text-secondary">Seats used</span>
-            <span className="tabular-nums text-text-primary">
-              {seatsInUse}
-              {seatLimit != null ? ` / ${seatLimit}` : " · unlimited"}
-            </span>
-          </div>
-          {seatLimit != null ? (
-            <Progress
-              value={Math.min(100, (seatsInUse / Math.max(seatLimit, 1)) * 100)}
-              className="h-1.5 bg-surface-sunken [&>[data-slot=progress-indicator]]:bg-brand-primary"
-              aria-label="Seats used"
-            />
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2>{HIRING_PLAN_NAMES[tier]} plan</h2>
+          </CardTitle>
+          {currentPeriodEnd && isPaid ? (
+            <CardDescription>Current period ends {currentPeriodEnd}.</CardDescription>
           ) : null}
-          <p className="text-xs text-text-muted">
-            {billing.access.activeMembers ?? 0} member
-            {(billing.access.activeMembers ?? 0) === 1 ? "" : "s"} ·{" "}
-            {billing.access.pendingInvites ?? 0} pending invite
-            {(billing.access.pendingInvites ?? 0) === 1 ? "" : "s"}. Pending invites hold a seat.
-          </p>
-        </div>
-
-        <div className="divide-y divide-border-default border-y border-border-default text-body-sm">
-          <div className="flex justify-between py-2">
-            <span className="text-text-secondary">Open jobs</span>
-            <span className="tabular-nums text-text-primary">
-              {billing.access.openJobCount}
-              {billing.access.maxOpenJobs != null
-                ? ` / ${billing.access.maxOpenJobs}`
-                : billing.access.maxOpenJobsPerWorkspace != null
-                  ? ` · up to ${billing.access.maxOpenJobsPerWorkspace} per workspace`
-                  : " · unlimited"}
-            </span>
-          </div>
-          <div className="flex justify-between py-2">
-            <span className="text-text-secondary">Workspaces</span>
-            <span className="tabular-nums text-text-primary">
-              {billing.access.workspaceCount}
-              {billing.access.maxWorkspaces != null ? ` / ${billing.access.maxWorkspaces}` : " · unlimited"}
-            </span>
-          </div>
-        </div>
-
-        {perSeatPlan && canManage && !cancelAtPeriodEnd ? (
-          <div className="space-y-3">
-            <h2 className="text-sm font-semibold text-text-primary">Change seats</h2>
-            <div className="flex flex-wrap items-center gap-2">
-              <SeatStepper
-                value={seatTarget}
-                min={Math.max(minSeatsFor(tier as PaidHiringPlan), seatsInUse || 1)}
-                onChange={setSeatTarget}
-              />
-              <Button
-                size="sm"
-                disabled={changingSeats || seatTarget === paidSeats}
-                onClick={() => void changeSeats(seatTarget)}
-              >
-                {changingSeats
-                  ? "Updating…"
-                  : seatTarget > paidSeats
-                    ? `Add ${seatTarget - paidSeats} seat${seatTarget - paidSeats === 1 ? "" : "s"}`
-                    : seatTarget < paidSeats
-                      ? `Remove ${paidSeats - seatTarget} seat${paidSeats - seatTarget === 1 ? "" : "s"}`
-                      : "No change"}
-              </Button>
+          <CardAction>
+            <Badge variant={isPaid ? "brand" : "neutral"}>
+              {cancelAtPeriodEnd ? "Cancels at period end" : isPaid ? "Active" : "Free"}
+            </Badge>
+          </CardAction>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-6">
+          <div className="space-y-2">
+            <div className="flex items-baseline justify-between text-body-sm">
+              <span className="text-text-secondary">Seats used</span>
+              <span className="tabular-nums text-text-primary">
+                {seatsInUse}
+                {seatLimit != null ? ` / ${seatLimit}` : " · unlimited"}
+              </span>
             </div>
+            {seatLimit != null ? (
+              <Progress
+                value={Math.min(100, (seatsInUse / Math.max(seatLimit, 1)) * 100)}
+                className="h-1.5 bg-surface-sunken [&>[data-slot=progress-indicator]]:bg-brand-primary"
+                aria-label="Seats used"
+              />
+            ) : null}
             <p className="text-xs text-text-muted">
-              {formatSeatPriceLabel(tier as PaidHiringPlan, (billing.interval ?? "monthly") as BillingInterval)}.
-              Added seats apply now; removed seats stop renewing at the end of the period.
-              You can&apos;t go below the seats in use.
+              {billing.access.activeMembers ?? 0} member
+              {(billing.access.activeMembers ?? 0) === 1 ? "" : "s"} ·{" "}
+              {billing.access.pendingInvites ?? 0} pending invite
+              {(billing.access.pendingInvites ?? 0) === 1 ? "" : "s"}. Pending invites hold a seat.
             </p>
           </div>
-        ) : null}
 
-        {isPaid && canManage && !cancelAtPeriodEnd ? (
-          <Button
-            variant="outline"
-            className="w-full"
-            disabled={cancelling}
-            onClick={() => setShowCancelDialog(true)}
-          >
-            Cancel subscription
-          </Button>
-        ) : null}
+          <div className="divide-y divide-border-default border-y border-border-default text-body-sm">
+            <div className="flex justify-between py-2">
+              <span className="text-text-secondary">Open jobs</span>
+              <span className="tabular-nums text-text-primary">
+                {billing.access.openJobCount}
+                {billing.access.maxOpenJobs != null
+                  ? ` / ${billing.access.maxOpenJobs}`
+                  : billing.access.maxOpenJobsPerWorkspace != null
+                    ? ` · up to ${billing.access.maxOpenJobsPerWorkspace} per workspace`
+                    : " · unlimited"}
+              </span>
+            </div>
+            <div className="flex justify-between py-2">
+              <span className="text-text-secondary">Workspaces</span>
+              <span className="tabular-nums text-text-primary">
+                {billing.access.workspaceCount}
+                {billing.access.maxWorkspaces != null ? ` / ${billing.access.maxWorkspaces}` : " · unlimited"}
+              </span>
+            </div>
+          </div>
 
-        {!canManage ? (
-          <p className="text-body-sm text-text-muted">
-            Only owners and admins can manage organization billing.
-          </p>
-        ) : null}
-      </Panel>
+          {perSeatPlan && canManage && !cancelAtPeriodEnd ? (
+            <div className="space-y-3">
+              <h2 className="text-sm font-semibold text-text-primary">Change seats</h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <SeatStepper
+                  value={seatTarget}
+                  min={Math.max(minSeatsFor(tier as PaidHiringPlan), seatsInUse || 1)}
+                  onChange={setSeatTarget}
+                />
+                <Button
+                  size="sm"
+                  disabled={changingSeats || seatTarget === paidSeats}
+                  onClick={() => void changeSeats(seatTarget)}
+                >
+                  {changingSeats
+                    ? "Updating…"
+                    : seatTarget > paidSeats
+                      ? `Add ${seatTarget - paidSeats} seat${seatTarget - paidSeats === 1 ? "" : "s"}`
+                      : seatTarget < paidSeats
+                        ? `Remove ${paidSeats - seatTarget} seat${paidSeats - seatTarget === 1 ? "" : "s"}`
+                        : "No change"}
+                </Button>
+              </div>
+              <p className="text-xs text-text-muted">
+                {formatSeatPriceLabel(tier as PaidHiringPlan, (billing.interval ?? "monthly") as BillingInterval)}.
+                Added seats apply now; removed seats stop renewing at the end of the period.
+                You can&apos;t go below the seats in use.
+              </p>
+            </div>
+          ) : null}
+
+          {isPaid && canManage && !cancelAtPeriodEnd ? (
+            <Button
+              variant="outline"
+              className="self-start"
+              disabled={cancelling}
+              onClick={() => setShowCancelDialog(true)}
+            >
+              Cancel subscription
+            </Button>
+          ) : null}
+
+          {!canManage ? (
+            <p className="text-body-sm text-text-muted">
+              Only owners and admins can manage organization billing.
+            </p>
+          ) : null}
+        </CardContent>
+      </Card>
 
       {!isPaid && canManage ? (
-        <Panel as="section" className="space-y-5 p-4 md:p-6">
-          <div>
-            <h2 className="text-sm font-semibold text-text-primary">Upgrade</h2>
-            <p className="mt-1 text-body-sm text-text-secondary">
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              <h2>Upgrade</h2>
+            </CardTitle>
+            <CardDescription>
               Pick a plan, billing period and seats. You can add seats later.
-            </p>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {(["pro", "business"] as const).map((plan) => (
-              <button
-                key={plan}
-                type="button"
-                onClick={() => {
-                  setSelectedPlan(plan);
-                  setSeatCount((n) => Math.max(n, minSeatsFor(plan)));
-                }}
-                className={cn(
-                  "rounded-[var(--radius-md)] border p-4 text-left transition-colors",
-                  selectedPlan === plan
-                    ? "border-brand-primary bg-brand-light/40"
-                    : "border-border-default hover:border-border-strong",
-                )}
-                aria-pressed={selectedPlan === plan}
-              >
-                <p className="font-medium text-text-primary">{HIRING_PLAN_NAMES[plan]}</p>
-                <p className="mt-1 text-sm tabular-nums text-text-primary">
-                  {formatSeatMonthlyHeadline(plan, billingInterval)}{" "}
-                  <span className="text-text-muted">/ seat / mo</span>
-                </p>
-                <HiringPlanFeatures plan={plan} compact className="mt-3" />
-              </button>
-            ))}
-          </div>
-          <BillingIntervalToggle value={billingInterval} onChange={setBillingInterval} />
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <span className="text-body-sm text-text-secondary">Seats</span>
-              <SeatStepper value={checkoutSeats} min={minSeats} onChange={setSeatCount} />
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-5">
+            <RadioGroup
+              value={selectedPlan}
+              onValueChange={(next) => {
+                const plan = next as PaidHiringPlan;
+                setSelectedPlan(plan);
+                setSeatCount((n) => Math.max(n, minSeatsFor(plan)));
+              }}
+              className="sm:grid-cols-2"
+              aria-label="Plan"
+            >
+              {(["pro", "business"] as const).map((plan) => (
+                <FieldLabel key={plan} htmlFor={`plan-${plan}`}>
+                  <Field orientation="horizontal">
+                    <FieldContent>
+                      <FieldTitle>{HIRING_PLAN_NAMES[plan]}</FieldTitle>
+                      <FieldDescription>
+                        {formatSeatMonthlyHeadline(plan, billingInterval)} per seat, per month
+                      </FieldDescription>
+                      <HiringPlanFeatures plan={plan} compact className="mt-2 font-normal" />
+                    </FieldContent>
+                    <RadioGroupItem value={plan} id={`plan-${plan}`} />
+                  </Field>
+                </FieldLabel>
+              ))}
+            </RadioGroup>
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              size="sm"
+              value={billingInterval}
+              onValueChange={(next) => {
+                if (next) setBillingInterval(next as BillingInterval);
+              }}
+              aria-label="Billing period"
+            >
+              {BILLING_INTERVALS.map((interval) => {
+                const savings = getProSavingsPercent(interval);
+                return (
+                  <ToggleGroupItem key={interval} value={interval} className="px-3">
+                    {BILLING_INTERVAL_LABELS[interval]}
+                    {savings ? <span className="text-success">−{savings}%</span> : null}
+                  </ToggleGroupItem>
+                );
+              })}
+            </ToggleGroup>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="text-body-sm text-text-secondary">Seats</span>
+                <SeatStepper value={checkoutSeats} min={minSeats} onChange={setSeatCount} />
+              </div>
+              <p className="text-body-sm text-text-secondary">
+                <span className="tabular-nums text-text-primary">
+                  {formatPeriodTotal(selectedPlan, billingInterval, checkoutSeats)}
+                </span>{" "}
+                / {billingInterval === "monthly" ? "month" : billingInterval === "quarterly" ? "quarter" : "year"}
+              </p>
             </div>
-            <p className="text-body-sm text-text-secondary">
-              <span className="tabular-nums text-text-primary">
-                {formatPeriodTotal(selectedPlan, billingInterval, checkoutSeats)}
-              </span>{" "}
-              / {billingInterval === "monthly" ? "month" : billingInterval === "quarterly" ? "quarter" : "year"}
-            </p>
-          </div>
-          {seatsInUse > minSeatsFor(selectedPlan) ? (
-            <p className="text-xs text-text-muted">
-              Your team already uses {seatsInUse} seats, so that&apos;s the minimum.
-            </p>
-          ) : null}
-          {!paymentsReady || !intervalCheckoutReady ? (
-            <p className="text-body-sm text-text-muted">
-              {getIntervalCheckoutUnavailableMessage(billingInterval)}
-            </p>
-          ) : null}
-          <Button
-            className="w-full"
-            disabled={subscribing || isPending || !paymentsReady || !intervalCheckoutReady}
-            onClick={() => {
-              void subscribe().catch((err) => {
-                toast.error(err instanceof Error ? err.message : "Checkout failed");
-              });
-            }}
-          >
-            {subscribing
-              ? "Opening checkout…"
-              : isPending
-                ? "Payment pending…"
-                : `Subscribe to ${HIRING_PLAN_NAMES[selectedPlan]} · ${checkoutSeats} seat${checkoutSeats === 1 ? "" : "s"}`}
-          </Button>
-        </Panel>
+            {seatsInUse > minSeatsFor(selectedPlan) ? (
+              <p className="text-xs text-text-muted">
+                Your team already uses {seatsInUse} seats, so that&apos;s the minimum.
+              </p>
+            ) : null}
+            {!paymentsReady || !intervalCheckoutReady ? (
+              <p className="text-body-sm text-text-muted">
+                {getIntervalCheckoutUnavailableMessage(billingInterval)}
+              </p>
+            ) : null}
+            <Button
+              className="w-full"
+              disabled={subscribing || isPending || !paymentsReady || !intervalCheckoutReady}
+              onClick={() => {
+                void subscribe().catch((err) => {
+                  toast.error(err instanceof Error ? err.message : "Checkout failed");
+                });
+              }}
+            >
+              {subscribing
+                ? "Opening checkout…"
+                : isPending
+                  ? "Payment pending…"
+                  : `Subscribe to ${HIRING_PLAN_NAMES[selectedPlan]} · ${checkoutSeats} seat${checkoutSeats === 1 ? "" : "s"}`}
+            </Button>
+          </CardContent>
+        </Card>
       ) : null}
 
       {canManage ? (
-        <Panel as="section" className="flex flex-wrap items-center justify-between gap-3 p-4 md:p-6">
-          <div className="min-w-0">
-            <h2 className="text-sm font-semibold text-text-primary">
-              {ENTERPRISE_PLAN.name}, {ENTERPRISE_PLAN.priceLabel}
-            </h2>
-            <p className="mt-1 text-body-sm text-text-secondary">
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              <h2>
+                {ENTERPRISE_PLAN.name}, {ENTERPRISE_PLAN.priceLabel}
+              </h2>
+            </CardTitle>
+            <CardDescription>
               {ENTERPRISE_PLAN.note}. Everything in Business, plus{" "}
-              {ENTERPRISE_PLAN.features.map((f) => f.label.toLowerCase()).join(", ")}.
-            </p>
-          </div>
-          <ContactSalesDialog size="sm" />
-        </Panel>
+              {ENTERPRISE_PLAN.features.map((f) => midSentence(f.label)).join(", ")}.
+            </CardDescription>
+            <CardAction>
+              <ContactSalesDialog size="sm" />
+            </CardAction>
+          </CardHeader>
+        </Card>
       ) : null}
 
       <CancelSubscriptionDialog
