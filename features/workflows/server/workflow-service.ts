@@ -41,7 +41,7 @@ const RUN_SELECT = {
   job: { select: { id: true, title: true } },
   approvals: {
     where: { status: "pending" },
-    select: { id: true, dueAt: true, createdAt: true, approver: { select: PERSON_SELECT } },
+    select: { id: true, createdAt: true, approver: { select: PERSON_SELECT } },
   },
 } satisfies Prisma.WorkflowRunSelect;
 
@@ -379,7 +379,6 @@ export function listMyApprovals(scope: CompanyScope) {
     select: {
       id: true,
       createdAt: true,
-      dueAt: true,
       job: { select: { id: true, title: true } },
       run: { select: { workflow: { select: { name: true } } } },
     },

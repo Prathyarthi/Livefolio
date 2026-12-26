@@ -65,7 +65,7 @@ async function claimNext(): Promise<Run | null> {
   for (let tries = 0; tries < 10; tries += 1) {
     const now = new Date();
     const due = {
-      status: { in: ACTIVE_RUN_STATUSES },
+      status: "queued",
       runAt: { lte: now },
       OR: [{ lockedUntil: null }, { lockedUntil: { lt: now } }],
     };
@@ -189,7 +189,7 @@ async function runStep(run: Run, step: WorkflowStep, index: number): Promise<Out
     case "approval": {
       const asked = await prisma.workflowApproval.findUnique({
         where: { runId_stepIndex: { runId: run.id, stepIndex: index } },
-        select: { status: true, approverId: true, decidedBy: { select: { name: true } } },
+        select: { status: true, decidedBy: { select: { name: true } } },
       });
       if (!asked) return requestApproval(run, job, step, index, workflow);
       const who = asked.decidedBy?.name ?? "Someone who left";
@@ -204,7 +204,7 @@ async function runStep(run: Run, step: WorkflowStep, index: number): Promise<Out
         }
         return { next: "reject", text: `${who} rejected it` };
       }
-      return remindApprover(run, job, asked.approverId);
+      return { next: "pause" };
     }
     case "move": {
       const name = await stageName(step.stageId);
@@ -309,15 +309,14 @@ async function requestApproval(
           : "The approver can't open this job";
     throw new ServiceError(409, `${role}, so nobody can approve it`);
   }
-  const dueAt = step.dueDays ? new Date(Date.now() + step.dueDays * DAY_MS) : null;
   const asked = await prisma.$transaction(async (tx) => {
     const { count } = await tx.workflowRun.updateMany({
       where: { id: run.id, lockedUntil: run.lockedUntil, status: { in: ACTIVE_RUN_STATUSES } },
-      data: { status: "approval", attempts: 0, runAt: dueAt, lockedUntil: null },
+      data: { status: "approval", attempts: 0, runAt: null, lockedUntil: null },
     });
     if (count === 0) return false;
     await tx.workflowApproval.create({
-      data: { runId: run.id, stepIndex: index, jobId: job.id, approverId: approver.id, dueAt },
+      data: { runId: run.id, stepIndex: index, jobId: job.id, approverId: approver.id },
     });
     await recordActivity(
       tx,
@@ -334,30 +333,13 @@ async function requestApproval(
     );
     return true;
   });
-  if (asked) notifyApprover(run, job, approver.id, "needs your approval");
-  return { next: "pause" };
-}
-
-async function remindApprover(
-  run: Run,
-  job: RunJob,
-  approverId: string | null,
-): Promise<Outcome> {
-  const { count } = await prisma.workflowRun.updateMany({
-    where: { id: run.id, lockedUntil: run.lockedUntil, status: "approval" },
-    data: { attempts: 0, runAt: null, lockedUntil: null },
-  });
-  if (count === 1 && approverId) {
-    notifyApprover(run, job, approverId, "is still waiting for your approval");
+  if (asked) {
+    void notify({
+      userId: approver.id,
+      type: "workflow.approval",
+      title: `${stripRichTextToPlain(job.title)} needs your approval`,
+      href: jobPath(run.organization.slug, job.id),
+    });
   }
   return { next: "pause" };
-}
-
-function notifyApprover(run: Run, job: RunJob, userId: string, message: string) {
-  void notify({
-    userId,
-    type: "workflow.approval",
-    title: `${stripRichTextToPlain(job.title)} ${message}`,
-    href: jobPath(run.organization.slug, job.id),
-  });
 }

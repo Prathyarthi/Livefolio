@@ -3,7 +3,7 @@ import { runDueWorkflows } from "@/features/workflows/server/engine";
 
 export const maxDuration = 300;
 
-/** Runs mostly start right after the change that caused them. This picks up waits, reminders and retries. */
+/** Runs mostly start right after the change that caused them. This picks up waits and retries. */
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret) {

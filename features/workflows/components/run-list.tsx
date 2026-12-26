@@ -27,8 +27,7 @@ function shortDate(iso: string) {
 function currentLine(run: WorkflowRun): string | null {
   if (run.status === "approval") {
     const [approval] = run.approvals;
-    const due = approval?.dueAt ? `, due ${shortDate(approval.dueAt)}` : "";
-    return `Waiting for ${approval?.approver?.name ?? "an owner or admin"}${due}`;
+    return `Waiting for ${approval?.approver?.name ?? "an owner or admin"}`;
   }
   if (run.status === "queued" && run.runAt && Date.parse(run.runAt) > Date.now()) {
     return `Continues ${shortDate(run.runAt)}`;

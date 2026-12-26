@@ -35,8 +35,6 @@ const step = z.discriminatedUnion("type", [
     ...base,
     type: z.literal("approval"),
     approver: person,
-    /** Reminds the approver after this many days. */
-    dueDays: days.nullable(),
     /** Where the job goes if it is rejected. Null leaves it where it is. */
     rejectStageId: id.nullable(),
   }),

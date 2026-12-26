@@ -88,7 +88,6 @@ export function workflowTemplates(stages: readonly StageLike[]): WorkflowTemplat
           {
             type: "approval",
             approver: "hiring_manager",
-            dueDays: null,
             rejectStageId: draft?.id ?? null,
           },
           { type: "move", stageId: live.id },

@@ -31,7 +31,7 @@ const ROLE_OPTIONS: Option[] = [
 export function newStep(type: WorkflowStep["type"]): WorkflowStep {
   switch (type) {
     case "approval":
-      return { type, approver: "hiring_manager", dueDays: null, rejectStageId: null };
+      return { type, approver: "hiring_manager", rejectStageId: null };
     case "move":
       return { type, stageId: "" };
     case "priority":
@@ -133,23 +133,12 @@ export function StepFields({
     case "approval":
       return (
         <div className="flex flex-col gap-2">
-          <div className={LINE}>
-            <Choice
-              label="Approver"
-              value={step.approver}
-              options={anyone}
-              onChange={(approver) => onChange({ approver })}
-            />
-            <span className="flex items-center gap-2">
-              Remind after
-              <Days
-                label="Days until the reminder"
-                value={step.dueDays}
-                onChange={(dueDays) => onChange({ dueDays })}
-              />
-              days
-            </span>
-          </div>
+          <Choice
+            label="Approver"
+            value={step.approver}
+            options={anyone}
+            onChange={(approver) => onChange({ approver })}
+          />
           <div className={LINE}>
             If rejected, move the job to
             <Choice

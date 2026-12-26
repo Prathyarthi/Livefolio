@@ -27,7 +27,7 @@ const approval: WorkflowDefinition = {
   trigger: { type: "stage", stageId: "pending" },
   conditions: [],
   steps: [
-    { type: "approval", approver: "hiring_manager", dueDays: 2, rejectStageId: "draft" },
+    { type: "approval", approver: "hiring_manager", rejectStageId: "draft" },
     { type: "move", stageId: "active" },
   ],
 };

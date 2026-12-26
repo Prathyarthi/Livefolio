@@ -20,7 +20,6 @@ export type WorkflowSummary = {
 
 export type PendingApproval = {
   id: string;
-  dueAt: string | null;
   createdAt: string;
   approver: Person | null;
   /** Only sent on a job's own page. */
@@ -105,7 +104,6 @@ export function useMyApprovals(orgSlug: string) {
         approvals: Array<{
           id: string;
           createdAt: string;
-          dueAt: string | null;
           job: { id: string; title: string };
           run: { workflow: { name: string } };
         }>;

@@ -1027,7 +1027,6 @@ model WorkflowApproval {
   /// pending | approved | rejected | cancelled
   status      String    @default("pending")
   note        String?   @db.Text
-  dueAt       DateTime?
   decidedById String?
   decidedAt   DateTime?
   createdAt   DateTime  @default(now())
