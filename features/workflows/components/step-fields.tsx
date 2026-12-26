@@ -31,7 +31,7 @@ const ROLE_OPTIONS: Option[] = [
 export function newStep(type: WorkflowStep["type"]): WorkflowStep {
   switch (type) {
     case "approval":
-      return { type, approver: "hiring_manager", dueDays: 2, rejectStageId: null };
+      return { type, approver: "hiring_manager", dueDays: null, rejectStageId: null };
     case "move":
       return { type, stageId: "" };
     case "priority":
