@@ -21,8 +21,14 @@ export async function recordActivity(
   events: ActivityInput[],
 ) {
   if (events.length === 0) return;
+  const now = Date.now();
   await tx.activityEvent.createMany({
-    data: events.map((event) => ({ ...scope, ...event })),
+    // A millisecond apart, so events from one change keep their order.
+    data: events.map((event, index) => ({
+      ...scope,
+      ...event,
+      createdAt: new Date(now + index),
+    })),
   });
   if (scope.jobId) {
     await tx.job.update({
