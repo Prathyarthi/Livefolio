@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { BadgeCheck, Building2, Loader2 } from "lucide-react";
+import { BadgeCheck, Building2 } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -90,7 +91,7 @@ export function CompanyIndexPage() {
   if (isLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-surface-base">
-        <Loader2 className="h-8 w-8 animate-spin text-brand-primary" />
+        <Spinner className="size-8 text-brand-primary" />
       </div>
     );
   }
