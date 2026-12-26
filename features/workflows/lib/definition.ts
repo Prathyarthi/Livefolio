@@ -59,7 +59,6 @@ const step = z.discriminatedUnion("type", [
     to: person,
     message: z.string().trim().min(1).max(300),
   }),
-  z.object({ ...base, type: z.literal("wait"), days }),
 ]);
 
 const trigger = z.discriminatedUnion("type", [

@@ -55,11 +55,7 @@ const base = (orgSlug: string) => `/api/workflows/org/${orgSlug}`;
 
 /** True while the server is still working on something. */
 export function isBusy(runs: readonly WorkflowRun[] | undefined) {
-  return Boolean(
-    runs?.some(
-      (run) => run.status === "queued" && run.runAt && Date.parse(run.runAt) <= Date.now(),
-    ),
-  );
+  return Boolean(runs?.some((run) => run.status === "queued"));
 }
 
 export function useWorkflows(orgSlug: string) {

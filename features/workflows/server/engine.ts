@@ -90,7 +90,6 @@ async function claimNext(): Promise<Run | null> {
 /** What a step leads to. `text` goes in the log. */
 type Outcome =
   | { next: "continue"; text: string }
-  | { next: "wait"; text: string; runAt: Date }
   | { next: "pause" }
   | { next: "reject"; text: string };
 
@@ -125,12 +124,7 @@ async function advance(run: Run) {
       }
       index += 1;
       attempts = 0;
-      const progress = { status: "queued", stepIndex: index, attempts, log };
-      if (outcome.next === "wait" && index < steps.length) {
-        await save({ ...progress, runAt: outcome.runAt, lockedUntil: null });
-        return;
-      }
-      if (!(await save(progress))) return;
+      if (!(await save({ status: "queued", stepIndex: index, attempts, log }))) return;
     }
     await save({ ...finished(), status: "done" });
   } catch (error) {
@@ -273,12 +267,6 @@ async function runStep(run: Run, step: WorkflowStep, index: number): Promise<Out
       });
       return { next: "continue", text: `Notified ${to.name}` };
     }
-    case "wait":
-      return {
-        next: "wait",
-        text: `Paused for ${step.days} ${step.days === 1 ? "day" : "days"}`,
-        runAt: new Date(Date.now() + step.days * DAY_MS),
-      };
   }
 }
 

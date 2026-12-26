@@ -29,7 +29,6 @@ export const STEP_LABELS: Record<WorkflowStep["type"], string> = {
   assign: "Assign someone",
   task: "Create a task",
   notify: "Send a notification",
-  wait: "Wait",
 };
 
 export const RUN_STATUS_LABELS: Record<RunStatus, string> = {

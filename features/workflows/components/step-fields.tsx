@@ -42,8 +42,6 @@ export function newStep(type: WorkflowStep["type"]): WorkflowStep {
       return { type, title: "", assignee: "recruiter", dueDays: null };
     case "notify":
       return { type, to: "recruiter", message: "" };
-    case "wait":
-      return { type, days: 1 };
   }
 }
 
@@ -91,12 +89,10 @@ export function Choice({
 function Days({
   label,
   value,
-  required,
   onChange,
 }: {
   label: string;
   value: number | null;
-  required?: boolean;
   onChange: (value: number | null) => void;
 }) {
   return (
@@ -106,8 +102,7 @@ function Days({
       max={90}
       aria-label={label}
       value={value || ""}
-      required={required}
-      placeholder={required ? undefined : "–"}
+      placeholder="–"
       className="w-18"
       onChange={(event) => onChange(Number(event.target.value) || null)}
     />
@@ -238,18 +233,6 @@ export function StepFields({
             placeholder="Message. The job's name is added."
             onChange={(event) => onChange({ message: event.target.value })}
           />
-        </div>
-      );
-    case "wait":
-      return (
-        <div className={LINE}>
-          <Days
-            label="Days to wait"
-            value={step.days}
-            required
-            onChange={(days) => onChange({ days: days ?? 0 })}
-          />
-          {step.days === 1 ? "day" : "days"}
         </div>
       );
   }

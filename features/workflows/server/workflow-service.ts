@@ -238,7 +238,7 @@ export async function getJobWorkflows(scope: CompanyScope, jobId: string) {
       : [],
   ]);
   const now = new Date();
-  // Covers a wait that just ended, or a run whose request was cut short.
+  // Covers a retry that is due, or a run whose request was cut short.
   if (runs.some((run) => run.status === "queued" && run.runAt && run.runAt <= now)) {
     runWorkflowsSoon();
   }

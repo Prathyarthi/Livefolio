@@ -19,10 +19,6 @@ const DOT: Record<WorkflowRun["status"], string> = {
   cancelled: "bg-text-muted",
 };
 
-function shortDate(iso: string) {
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
-}
-
 /** What the run is waiting for, or why it ended. */
 function currentLine(run: WorkflowRun): string | null {
   if (run.status === "approval") {
@@ -30,7 +26,7 @@ function currentLine(run: WorkflowRun): string | null {
     return `Waiting for ${approval?.approver?.name ?? "an owner or admin"}`;
   }
   if (run.status === "queued" && run.runAt && Date.parse(run.runAt) > Date.now()) {
-    return `Continues ${shortDate(run.runAt)}`;
+    return "A step didn't work. Trying again shortly.";
   }
   return run.error;
 }

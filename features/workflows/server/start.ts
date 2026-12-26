@@ -129,6 +129,6 @@ export function runWorkflowsSoon() {
       await runDueWorkflows();
     });
   } catch {
-    // Not inside a request, such as in a script. The cron job picks it up.
+    // Not inside a request, such as in a script. Opening the job picks it up.
   }
 }
