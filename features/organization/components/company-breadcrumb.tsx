@@ -78,6 +78,7 @@ const SECTION_LABELS: Record<string, string> = {
   talent: "Talent",
   agent: "Hiring agent",
   workflows: "Workflows",
+  reports: "Reports",
 };
 
 const JOB_SECTION_LABELS: Record<string, string> = {

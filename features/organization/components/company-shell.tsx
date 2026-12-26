@@ -26,6 +26,7 @@ import {
   ExternalLink,
   Search,
   Workflow,
+  ChartNoAxesColumn,
   type LucideIcon,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -68,6 +69,7 @@ import {
   orgJobsPath,
   orgPath,
   orgPublicPath,
+  reportsPath,
   workflowPath,
 } from "@/features/organization/lib/paths";
 import { stripRichTextToPlain } from "@/lib/rich-text";
@@ -101,9 +103,9 @@ function CompanySidebar({
 
   // The workspace filter lives in the URL of the pages that use it. Remembering
   // it here keeps the choice while someone visits a page that has no filter.
-  const filterable =
-    pathname === orgPath(orgSlug, "dashboard") ||
-    pathname === orgPath(orgSlug, "jobs");
+  const filterable = ["dashboard", "jobs", "reports"].some(
+    (page) => pathname === orgPath(orgSlug, page),
+  );
   const [remembered, setRemembered] = useState<string | null>(null);
   if (filterable && remembered !== requestedWorkspace) {
     setRemembered(requestedWorkspace);
@@ -127,7 +129,7 @@ function CompanySidebar({
   function changeWorkspace(id: string | null) {
     setRemembered(id);
     closeMobile();
-    if (pathname === orgPath(orgSlug, "jobs")) {
+    if (filterable && pathname !== orgPath(orgSlug, "dashboard")) {
       // Keep the other filters and the chosen view, but start from page one.
       const params = new URLSearchParams(window.location.search);
       params.delete("page");
@@ -165,6 +167,15 @@ function CompanySidebar({
       : []),
     ...(hasWorkspace && org?.permissions.manageWorkflows
       ? [{ title: "Workflows", href: workflowPath(orgSlug), icon: Workflow }]
+      : []),
+    ...(hasWorkspace && org?.permissions.viewReports
+      ? [
+          {
+            title: "Reports",
+            href: reportsPath(orgSlug, workspaceId),
+            icon: ChartNoAxesColumn,
+          },
+        ]
       : []),
     { title: "Settings", href: orgPath(orgSlug, "settings"), icon: Settings },
     ...(canManageCompany

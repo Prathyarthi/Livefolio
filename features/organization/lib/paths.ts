@@ -36,6 +36,10 @@ export function workflowPath(orgSlug: string, id?: string) {
   return orgPath(orgSlug, "workflows", ...(id ? [id] : []));
 }
 
+export function reportsPath(orgSlug: string, workspaceId?: string | null) {
+  return withWorkspace(orgPath(orgSlug, "reports"), workspaceId);
+}
+
 export function agentPath(orgSlug: string, workspaceId?: string | null) {
   return withWorkspace(orgPath(orgSlug, "agent"), workspaceId);
 }

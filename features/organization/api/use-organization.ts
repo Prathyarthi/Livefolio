@@ -54,6 +54,7 @@ export type OrganizationDetail = Omit<OrganizationSummary, "workspaces"> & {
     manageOrganization: boolean;
     manageJobs: boolean;
     manageWorkflows: boolean;
+    viewReports: boolean;
   };
   /** Hiring plan tier; Free has no Talent search. */
   planTier?: "free" | "pro" | "business";
