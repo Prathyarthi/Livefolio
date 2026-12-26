@@ -1,8 +1,4 @@
-import {
-  firstStageForStatus,
-  stagesAwaitingApproval,
-  type StageLike,
-} from "@/features/jobs/lib/stages";
+import { firstStageForStatus, type StageLike } from "@/features/jobs/lib/stages";
 import {
   parseDefinition,
   type RunStatus,
@@ -23,7 +19,6 @@ export const TRIGGER_LABELS: Record<WorkflowTrigger["type"], string> = {
 };
 
 export const STEP_LABELS: Record<WorkflowStep["type"], string> = {
-  approval: "Ask for approval",
   move: "Move the job",
   priority: "Set the priority",
   assign: "Assign someone",
@@ -33,9 +28,7 @@ export const STEP_LABELS: Record<WorkflowStep["type"], string> = {
 
 export const RUN_STATUS_LABELS: Record<RunStatus, string> = {
   queued: "In progress",
-  approval: "Waiting for approval",
   done: "Finished",
-  rejected: "Rejected",
   failed: "Stopped",
   cancelled: "Cancelled",
 };
@@ -47,20 +40,6 @@ export function describeTrigger(raw: unknown, stages: readonly Named[]): string 
   return `A job enters ${nameOf(stages, trigger.stageId, "a deleted stage")}`;
 }
 
-/** What happens once an approval is given, for the person deciding. */
-export function describeNextStep(
-  raw: unknown,
-  approvalIndex: number,
-  stages: readonly Named[],
-): string | null {
-  const next = parseDefinition(raw)?.steps[approvalIndex + 1];
-  if (!next || next.when) return null;
-  if (next.type === "move") {
-    return `Approving moves it to ${nameOf(stages, next.stageId, "another stage")}.`;
-  }
-  return next.type === "approval" ? "Another approval follows." : null;
-}
-
 export type WorkflowTemplate = {
   id: string;
   name: string;
@@ -70,31 +49,8 @@ export type WorkflowTemplate = {
 
 /** Starting points, built from the company's own stages. */
 export function workflowTemplates(stages: readonly StageLike[]): WorkflowTemplate[] {
-  const pending = stagesAwaitingApproval(stages)[0];
-  const draft = firstStageForStatus(stages, "draft");
-  const live = firstStageForStatus(stages, "published");
   const closed = firstStageForStatus(stages, "closed");
   const templates: WorkflowTemplate[] = [];
-  if (pending && live) {
-    templates.push({
-      id: "approval",
-      name: "Job approval",
-      description: `The hiring manager approves a job in ${pending.name}, then it moves to ${live.name}.`,
-      definition: {
-        trigger: { type: "stage", stageId: pending.id },
-        conditions: [],
-        steps: [
-          {
-            type: "approval",
-            approver: "hiring_manager",
-            rejectStageId: draft?.id ?? null,
-          },
-          { type: "move", stageId: live.id },
-          { type: "notify", to: "recruiter", message: "Your job was approved and is now live" },
-        ],
-      },
-    });
-  }
   templates.push({
     id: "checklist",
     name: "New job checklist",

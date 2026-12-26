@@ -18,15 +18,12 @@ export type Overview = {
   permissions: { manageOrganization: boolean; manageJobs: boolean };
   counts: {
     active: number;
-    awaitingApproval: number;
     newApplicants: number;
     openTasks: number;
     overdueTasks: number;
     quiet: number;
   };
-  awaitingStageIds: string[];
   stages: JobStage[];
-  awaitingJobs: JobCard[];
   recentJobs: JobCard[];
   newApplicants: Array<{
     id: string;

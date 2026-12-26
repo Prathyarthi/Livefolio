@@ -18,7 +18,6 @@ import { cn } from "@/lib/utils";
 export type Option = { value: string; label: string };
 
 const NOBODY = "nobody";
-const STAY = "stay";
 
 export const toOptions = (labels: Record<string, string>): Option[] =>
   Object.entries(labels).map(([value, label]) => ({ value, label }));
@@ -30,8 +29,6 @@ const ROLE_OPTIONS: Option[] = [
 
 export function newStep(type: WorkflowStep["type"]): WorkflowStep {
   switch (type) {
-    case "approval":
-      return { type, approver: "hiring_manager", rejectStageId: null };
     case "move":
       return { type, stageId: "" };
     case "priority":
@@ -125,26 +122,6 @@ export function StepFields({
 }) {
   const anyone = [...ROLE_OPTIONS, ...people];
   switch (step.type) {
-    case "approval":
-      return (
-        <div className="flex flex-col gap-2">
-          <Choice
-            label="Approver"
-            value={step.approver}
-            options={anyone}
-            onChange={(approver) => onChange({ approver })}
-          />
-          <div className={LINE}>
-            If rejected, move the job to
-            <Choice
-              label="Stage after a rejection"
-              value={step.rejectStageId ?? STAY}
-              options={[{ value: STAY, label: "Nowhere, leave it" }, ...stages]}
-              onChange={(next) => onChange({ rejectStageId: next === STAY ? null : next })}
-            />
-          </div>
-        </div>
-      );
     case "move":
       return (
         <Choice

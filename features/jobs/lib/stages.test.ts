@@ -6,10 +6,9 @@ import {
   checkStageList,
   firstStageForStatus,
   resolveStageChange,
-  stagesAwaitingApproval,
 } from "@/features/jobs/lib/stages";
 
-const stages = DEFAULT_JOB_STAGES.map((stage, sortOrder) => ({
+const stages = [...DEFAULT_JOB_STAGES, { name: "Legal review", category: "draft" }].map((stage, sortOrder) => ({
   ...stage,
   id: stage.name,
   sortOrder,
@@ -26,7 +25,7 @@ describe("job stages", () => {
     expect(
       resolveStageChange({
         stages,
-        currentStageId: "Pending Approval",
+        currentStageId: "Legal review",
         currentStatus: "draft",
         requestedStageId: "Active",
       }),
@@ -39,7 +38,7 @@ describe("job stages", () => {
         stages,
         currentStageId: "Draft",
         currentStatus: "draft",
-        requestedStageId: "Pending Approval",
+        requestedStageId: "Legal review",
       }),
     ).toMatchObject({ ok: true, status: "draft" });
   });
@@ -59,11 +58,11 @@ describe("job stages", () => {
     expect(
       resolveStageChange({
         stages,
-        currentStageId: "Pending Approval",
+        currentStageId: "Legal review",
         currentStatus: "draft",
         requestedStatus: "draft",
       }),
-    ).toMatchObject({ ok: true, stage: { id: "Pending Approval" } });
+    ).toMatchObject({ ok: true, stage: { id: "Legal review" } });
   });
 
   test("a job without a stage gets one from its status", () => {
@@ -83,17 +82,6 @@ describe("job stages", () => {
         requestedStatus: "closed",
       }).ok,
     ).toBe(false);
-  });
-
-  test("only draft stages after the first are waiting for approval", () => {
-    const waiting = stagesAwaitingApproval([
-      { id: "c", name: "Legal review", category: "draft", sortOrder: 3 },
-      { id: "a", name: "Draft", category: "draft", sortOrder: 0 },
-      { id: "b", name: "Pending Approval", category: "draft", sortOrder: 1 },
-      { id: "d", name: "Active", category: "published", sortOrder: 4 },
-    ]);
-    expect(waiting.map((stage) => stage.name)).toEqual(["Pending Approval", "Legal review"]);
-    expect(stagesAwaitingApproval([])).toEqual([]);
   });
 });
 

@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { notify } from "@/lib/notifications";
 import { toErrorResponse, ServiceError } from "@/lib/service-error";
 import { stripRichTextToPlain } from "@/lib/rich-text";
-import { recordActivity, type WorkflowSource } from "@/features/activity/server/record";
+import type { WorkflowSource } from "@/features/activity/server/record";
 import { parseJobFieldDefs } from "@/features/jobs/lib/job-fields";
 import { updateJob } from "@/features/jobs/server/job-service";
 import { requireWorkspaceJobManager } from "@/features/organization/lib/org-access";
@@ -10,7 +10,6 @@ import { jobPath } from "@/features/organization/lib/paths";
 import { usersWithWorkspaceAccess } from "@/features/organization/server/people";
 import { createTask } from "@/features/tasks/server/task-service";
 import {
-  ACTIVE_RUN_STATUSES,
   matchesCondition,
   parseDefinition,
   type RunLogEntry,
@@ -87,21 +86,15 @@ async function claimNext(): Promise<Run | null> {
   return null;
 }
 
-/** What a step leads to. `text` goes in the log. */
-type Outcome =
-  | { next: "continue"; text: string }
-  | { next: "pause" }
-  | { next: "reject"; text: string };
-
 async function advance(run: Run) {
   const log = (Array.isArray(run.log) ? run.log : []) as RunLogEntry[];
   let index = run.stepIndex;
   let attempts = run.attempts;
 
-  /** False when the run was cancelled or answered meanwhile. Then it isn't ours anymore. */
+  /** False when the run was cancelled meanwhile. Then it isn't ours anymore. */
   const save = async (data: Prisma.WorkflowRunUpdateManyMutationInput) => {
     const { count } = await prisma.workflowRun.updateMany({
-      where: { id: run.id, lockedUntil: run.lockedUntil, status: { in: ACTIVE_RUN_STATUSES } },
+      where: { id: run.id, lockedUntil: run.lockedUntil, status: "queued" },
       data,
     });
     return count === 1;
@@ -115,16 +108,11 @@ async function advance(run: Run) {
     if (!steps) throw new ServiceError(400, "This workflow can't be read. Save it again.");
 
     while (index < steps.length) {
-      const outcome = await runStep(run, steps[index], index);
-      if (outcome.next === "pause") return;
-      log.push({ step: index, text: outcome.text, at: new Date().toISOString() });
-      if (outcome.next === "reject") {
-        await save({ ...finished(), status: "rejected", log });
-        return;
-      }
+      const text = await runStep(run, steps[index], index);
+      log.push({ step: index, text, at: new Date().toISOString() });
       index += 1;
       attempts = 0;
-      if (!(await save({ status: "queued", stepIndex: index, attempts, log }))) return;
+      if (!(await save({ stepIndex: index, attempts, log }))) return;
     }
     await save({ ...finished(), status: "done" });
   } catch (error) {
@@ -150,12 +138,13 @@ async function advance(run: Run) {
   }
 }
 
-async function runStep(run: Run, step: WorkflowStep, index: number): Promise<Outcome> {
+/** Carries out one step, and returns what to put in the log. */
+async function runStep(run: Run, step: WorkflowStep, index: number): Promise<string> {
   const job = await prisma.job.findUnique({ where: { id: run.jobId }, select: RUN_JOB_SELECT });
   if (!job) throw new ServiceError(404, "The job was deleted");
   const fields = parseJobFieldDefs(job.workspace.customJobFields);
   if (step.when && !matchesCondition(job, step.when, fields)) {
-    return { next: "continue", text: "Skipped, because its condition didn't match" };
+    return "Skipped, because its condition didn't match";
   }
 
   // Everything below happens with the rights of whoever set the workflow up.
@@ -180,33 +169,13 @@ async function runStep(run: Run, step: WorkflowStep, index: number): Promise<Out
     "a deleted stage";
 
   switch (step.type) {
-    case "approval": {
-      const asked = await prisma.workflowApproval.findUnique({
-        where: { runId_stepIndex: { runId: run.id, stepIndex: index } },
-        select: { status: true, decidedBy: { select: { name: true } } },
-      });
-      if (!asked) return requestApproval(run, job, step, index, workflow);
-      const who = asked.decidedBy?.name ?? "Someone who left";
-      if (asked.status === "approved") return { next: "continue", text: `${who} approved` };
-      if (asked.status === "rejected") {
-        if (step.rejectStageId && step.rejectStageId !== job.stageId) {
-          await move(step.rejectStageId);
-          return {
-            next: "reject",
-            text: `${who} rejected it, and the job moved to ${await stageName(step.rejectStageId)}`,
-          };
-        }
-        return { next: "reject", text: `${who} rejected it` };
-      }
-      return { next: "pause" };
-    }
     case "move": {
       const name = await stageName(step.stageId);
       if (job.stageId === step.stageId) {
-        return { next: "continue", text: `The job was already in ${name}` };
+        return `The job was already in ${name}`;
       }
       await move(step.stageId);
-      return { next: "continue", text: `Moved the job to ${name}` };
+      return `Moved the job to ${name}`;
     }
     case "priority":
       await updateJob({
@@ -215,7 +184,7 @@ async function runStep(run: Run, step: WorkflowStep, index: number): Promise<Out
         workflow,
         changes: { priority: step.priority },
       });
-      return { next: "continue", text: "Set the priority" };
+      return "Set the priority";
     case "assign": {
       const key = step.role === "recruiter" ? "recruiterId" : "hiringManagerId";
       await updateJob({
@@ -224,10 +193,7 @@ async function runStep(run: Run, step: WorkflowStep, index: number): Promise<Out
         workflow,
         changes: { [key]: step.userId },
       });
-      return {
-        next: "continue",
-        text: step.role === "recruiter" ? "Assigned the recruiter" : "Assigned the hiring manager",
-      };
+      return step.role === "recruiter" ? "Assigned the recruiter" : "Assigned the hiring manager";
     }
     case "task": {
       const assignee = step.assignee ? await resolvePerson(run, job, step.assignee) : null;
@@ -250,14 +216,11 @@ async function runStep(run: Run, step: WorkflowStep, index: number): Promise<Out
         // An earlier try got this far before it was interrupted.
         if ((error as { code?: string }).code !== "P2002") throw error;
       }
-      return {
-        next: "continue",
-        text: `Added the task “${step.title}”${assignee ? ` for ${assignee.name}` : ""}`,
-      };
+      return `Added the task “${step.title}”${assignee ? ` for ${assignee.name}` : ""}`;
     }
     case "notify": {
       const to = await resolvePerson(run, job, step.to);
-      if (!to) return { next: "continue", text: "Nobody to notify, because nobody is assigned" };
+      if (!to) return "Nobody to notify, because nobody is assigned";
       await notify({
         userId: to.id,
         type: "workflow.message",
@@ -265,7 +228,7 @@ async function runStep(run: Run, step: WorkflowStep, index: number): Promise<Out
         body: stripRichTextToPlain(job.title),
         href: jobPath(run.organization.slug, job.id),
       });
-      return { next: "continue", text: `Notified ${to.name}` };
+      return `Notified ${to.name}`;
     }
   }
 }
@@ -278,56 +241,4 @@ async function resolvePerson(run: Run, job: RunJob, ref: string) {
   const people = await usersWithWorkspaceAccess(run.organizationId, job.workspaceId, [id]);
   const name = people.get(id);
   return name === undefined ? null : { id, name };
-}
-
-async function requestApproval(
-  run: Run,
-  job: RunJob,
-  step: Extract<WorkflowStep, { type: "approval" }>,
-  index: number,
-  workflow: WorkflowSource,
-): Promise<Outcome> {
-  const approver = await resolvePerson(run, job, step.approver);
-  if (!approver) {
-    const role =
-      step.approver === "recruiter"
-        ? "This job has no recruiter"
-        : step.approver === "hiring_manager"
-          ? "This job has no hiring manager"
-          : "The approver can't open this job";
-    throw new ServiceError(409, `${role}, so nobody can approve it`);
-  }
-  const asked = await prisma.$transaction(async (tx) => {
-    const { count } = await tx.workflowRun.updateMany({
-      where: { id: run.id, lockedUntil: run.lockedUntil, status: { in: ACTIVE_RUN_STATUSES } },
-      data: { status: "approval", attempts: 0, runAt: null, lockedUntil: null },
-    });
-    if (count === 0) return false;
-    await tx.workflowApproval.create({
-      data: { runId: run.id, stepIndex: index, jobId: job.id, approverId: approver.id },
-    });
-    await recordActivity(
-      tx,
-      {
-        organizationId: run.organizationId,
-        workspaceId: job.workspaceId,
-        jobId: job.id,
-        entityType: "job",
-        entityId: job.id,
-        actorId: null,
-        workflow,
-      },
-      [{ type: "approval.requested", payload: { approver: approver.name } }],
-    );
-    return true;
-  });
-  if (asked) {
-    void notify({
-      userId: approver.id,
-      type: "workflow.approval",
-      title: `${stripRichTextToPlain(job.title)} needs your approval`,
-      href: jobPath(run.organization.slug, job.id),
-    });
-  }
-  return { next: "pause" };
 }

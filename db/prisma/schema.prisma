@@ -55,8 +55,6 @@ model User {
   activityEvents          ActivityEvent[]
   jobViews                JobView[]
   workflows               Workflow[]
-  approvalsAsked          WorkflowApproval[] @relation("ApprovalApprover")
-  approvalsDecided        WorkflowApproval[] @relation("ApprovalDecider")
   applications        Application[]
   recruiterNotes      RecruiterNote[]
   emailSendLogs        EmailSendLog[]
@@ -843,7 +841,6 @@ model Job {
   tasks          Task[]
   activityEvents ActivityEvent[]
   workflowRuns      WorkflowRun[]
-  workflowApprovals WorkflowApproval[]
 
   @@index([organizationId, status])
   @@index([workspaceId, status])
@@ -991,14 +988,14 @@ model WorkflowRun {
   applicationId  String?
   /// Copy taken when the run started, so later edits don't change it midway.
   definition     Json
-  /// queued | approval | done | rejected | failed | cancelled
+  /// queued | done | failed | cancelled
   status         String    @default("queued")
   stepIndex      Int       @default(0)
   /// [{ step, text, at }]
   log            Json      @default("[]")
   error          String?
   attempts       Int       @default(0)
-  /// When to pick it up next. Null while only a person can move it on.
+  /// When to pick it up next. Null once it has finished.
   runAt          DateTime? @default(now())
   lockedUntil    DateTime?
   /// How many workflows led to this one. Limits chains.
@@ -1010,36 +1007,11 @@ model WorkflowRun {
   workflow     Workflow           @relation(fields: [workflowId], references: [id], onDelete: Cascade)
   job          Job                @relation(fields: [jobId], references: [id], onDelete: Cascade)
   application  Application?       @relation(fields: [applicationId], references: [id], onDelete: Cascade)
-  approvals    WorkflowApproval[]
 
   @@index([status, runAt])
   @@index([workflowId, createdAt(sort: Desc)])
   @@index([jobId, createdAt(sort: Desc)])
   @@map("workflow_runs")
-}
-
-model WorkflowApproval {
-  id          String    @id @default(uuid())
-  runId       String
-  stepIndex   Int
-  jobId       String
-  approverId  String?
-  /// pending | approved | rejected | cancelled
-  status      String    @default("pending")
-  note        String?   @db.Text
-  decidedById String?
-  decidedAt   DateTime?
-  createdAt   DateTime  @default(now())
-
-  run       WorkflowRun @relation(fields: [runId], references: [id], onDelete: Cascade)
-  job       Job         @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  approver  User?       @relation("ApprovalApprover", fields: [approverId], references: [id], onDelete: SetNull)
-  decidedBy User?       @relation("ApprovalDecider", fields: [decidedById], references: [id], onDelete: SetNull)
-
-  @@unique([runId, stepIndex])
-  @@index([jobId, status])
-  @@index([approverId, status])
-  @@map("workflow_approvals")
 }
 
 model JobRequirement {

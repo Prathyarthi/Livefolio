@@ -455,7 +455,7 @@ function EditorForm({
                 value={draft.name}
                 required
                 maxLength={80}
-                placeholder="Job approval"
+                placeholder="New job checklist"
                 onChange={(event) => patch({ name: event.target.value })}
               />
             </Field>
@@ -513,8 +513,7 @@ function EditorForm({
                   <AlertDialogHeader>
                     <AlertDialogTitle>Delete {saved.name}?</AlertDialogTitle>
                     <AlertDialogDescription>
-                      Its runs are deleted too, and jobs waiting for its approval stay where
-                      they are. Turn it off instead to keep the history.
+                      Its runs are deleted too. Turn it off instead to keep the history.
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>

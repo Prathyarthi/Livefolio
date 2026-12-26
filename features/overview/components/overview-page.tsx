@@ -32,7 +32,6 @@ import { useOverview, type Overview } from "@/features/overview/api/use-overview
 import { SetupChecklist } from "@/features/overview/components/setup-checklist";
 import { useTasks, useUpdateTask, type Task } from "@/features/tasks/api/use-tasks";
 import { dueState, localDay } from "@/features/tasks/lib/tasks";
-import { useMyApprovals } from "@/features/workflows/api/use-workflows";
 import { stripRichTextToPlain } from "@/lib/rich-text";
 import { cn } from "@/lib/utils";
 
@@ -98,11 +97,10 @@ function JobRows({
 }: {
   orgSlug: string;
   jobs: JobCard[];
-  /** Left out where every row is in the same stage. */
-  stages?: JobStage[];
+  stages: JobStage[];
   showWorkspace: boolean;
 }) {
-  const stageNames = new Map(stages?.map((stage) => [stage.id, stage.name]));
+  const stageNames = new Map(stages.map((stage) => [stage.id, stage.name]));
   return (
     <ul className="divide-y divide-border-default">
       {jobs.map((job) => {
@@ -121,7 +119,7 @@ function JobRows({
                     </span>
                   ) : null}
                 </span>
-                {stages && candidates > 0 ? (
+                {candidates > 0 ? (
                   <span className="hidden w-36 shrink-0 items-center gap-2.5 sm:flex">
                     <CandidateTrack counts={job.pipeline ?? {}} />
                     <span className="w-6 text-right text-[13px] tabular-nums text-text-secondary">
@@ -129,18 +127,16 @@ function JobRows({
                     </span>
                   </span>
                 ) : null}
-                {stages ? (
-                  <span className="w-32 shrink-0">
-                    <StageLabel
-                      name={
-                        (job.stageId && stageNames.get(job.stageId)) ||
-                        JOB_STATUS_LABELS[job.status]
-                      }
-                      status={job.status}
-                      className="max-w-full"
-                    />
-                  </span>
-                ) : null}
+                <span className="w-32 shrink-0">
+                  <StageLabel
+                    name={
+                      (job.stageId && stageNames.get(job.stageId)) ||
+                      JOB_STATUS_LABELS[job.status]
+                    }
+                    status={job.status}
+                    className="max-w-full"
+                  />
+                </span>
                 <span className="hidden w-14 shrink-0 text-right text-[13px] text-text-muted sm:block">
                   {formatRelativeTime(job.lastActivityAt)}
                 </span>
@@ -150,32 +146,6 @@ function JobRows({
         );
       })}
     </ul>
-  );
-}
-
-/** Jobs this person has to approve. Hidden when there are none. */
-function MyApprovals({ orgSlug }: { orgSlug: string }) {
-  const { data } = useMyApprovals(orgSlug);
-  if (!data || data.approvals.length === 0) return null;
-  return (
-    <Section title="Waiting for your approval">
-      <ul className="divide-y divide-border-default">
-        {data.approvals.map(({ id, job, run, createdAt }) => (
-          <li key={id}>
-            <Item asChild className={ROW}>
-              <Link href={jobPath(orgSlug, job.id)}>
-                <span className="min-w-0 flex-1 truncate text-sm font-medium text-text-primary">
-                  {stripRichTextToPlain(job.title)}
-                </span>
-                <span className="shrink-0 text-[13px] text-text-secondary">
-                  {run.workflow.name}, asked {formatRelativeTime(createdAt)}
-                </span>
-              </Link>
-            </Item>
-          </li>
-        ))}
-      </ul>
-    </Section>
   );
 }
 
@@ -308,15 +278,6 @@ function Figures({
   const { counts } = data;
   const figures = [
     { label: "Active jobs", value: counts.active, href: jobsHref({ statuses: ["published"] }) },
-    ...(data.awaitingStageIds.length
-      ? [
-          {
-            label: "Awaiting approval",
-            value: counts.awaitingApproval,
-            href: jobsHref({ stages: data.awaitingStageIds }),
-          },
-        ]
-      : []),
     { label: "New candidates", value: counts.newApplicants, href: "#applicants" },
     {
       label: "Open tasks",
@@ -334,7 +295,7 @@ function Figures({
   return (
     <ul
       aria-label="At a glance"
-      className="grid grid-cols-2 gap-x-6 gap-y-4 border-y border-border-default py-4 sm:grid-cols-3 lg:flex lg:gap-x-0 lg:divide-x lg:divide-border-default"
+      className="grid grid-cols-2 gap-x-6 gap-y-4 border-y border-border-default py-4 sm:grid-cols-4 lg:flex lg:gap-x-0 lg:divide-x lg:divide-border-default"
     >
       {figures.map((figure) => (
         <li key={figure.label} className="lg:flex-1 lg:px-6 lg:first:pl-0 lg:last:pr-0">
@@ -496,28 +457,6 @@ export function OverviewPage({ orgSlug }: { orgSlug: string }) {
               <Candidates data={data} />
               <div className="grid items-start gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
                 <div className="flex min-w-0 flex-col gap-8">
-                  <MyApprovals orgSlug={orgSlug} />
-                  {data.awaitingJobs.length > 0 ? (
-                    <Section
-                      title="Awaiting approval"
-                      links={
-                        data.counts.awaitingApproval > data.awaitingJobs.length
-                          ? [
-                              {
-                                href: jobsHref({ stages: data.awaitingStageIds }),
-                                label: `See all ${data.counts.awaitingApproval}`,
-                              },
-                            ]
-                          : []
-                      }
-                    >
-                      <JobRows
-                        orgSlug={orgSlug}
-                        jobs={data.awaitingJobs}
-                        showWorkspace={showWorkspace}
-                      />
-                    </Section>
-                  ) : null}
                   <Section title="Recent jobs" links={[{ href: jobsHref({}), label: "All jobs" }]}>
                     {data.recentJobs.length === 0 ? (
                       <Nothing>

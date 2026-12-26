@@ -22,8 +22,7 @@ import { CompanyProfileRequiredBanner } from "@/features/organization/components
 import { PageSkeleton, QueryError } from "@/features/organization/components/workspace-ui";
 import { jobPath, orgJobsPath } from "@/features/organization/lib/paths";
 import { useTasks } from "@/features/tasks/api/use-tasks";
-import { useJobWorkflows } from "@/features/workflows/api/use-workflows";
-import { ApprovalBars } from "@/features/workflows/components/approval-bar";
+import { useWorkflowRefresh } from "@/features/workflows/api/use-workflows";
 import { isFinalApiError } from "@/lib/api-request";
 import { stripRichTextToPlain } from "@/lib/rich-text";
 import { cn } from "@/lib/utils";
@@ -46,7 +45,7 @@ export function JobWorkspaceShell({
   const stages = options.data?.stages ?? [];
   const actions = useJobActions(orgSlug, stages);
   const { data: tasks } = useTasks(orgSlug, { jobId });
-  const { data: workflows } = useJobWorkflows(orgSlug, jobId);
+  useWorkflowRefresh(orgSlug, jobId);
 
   // A candidate's page and the comparison are about people, with their own headers.
   if (pathname.startsWith(`${base}/applicants/`)) return children;
@@ -82,10 +81,6 @@ export function JobWorkspaceShell({
   const canManage = org.data.permissions.manageJobs;
   const applications = job._count?.applications ?? 0;
   const openTasks = tasks?.filter((task) => task.status !== "done").length ?? 0;
-  // The server refuses to publish until these are answered.
-  const needsApproval = Boolean(
-    workflows?.runs.some((run) => !run.applicationId && run.approvals.length > 0),
-  );
   const stageName = job.stage?.name ?? JOB_STATUS_LABELS[job.status];
   const menuJob = {
     id: job.id,
@@ -163,7 +158,7 @@ export function JobWorkspaceShell({
               ) : (
                 <StageLabel name={stageName} status={job.status} className="px-2 text-sm" />
               )}
-              {canManage && job.status !== "published" && !needsApproval ? (
+              {canManage && job.status !== "published" ? (
                 <BrandButton onClick={() => void change({ status: "published" })}>
                   {job.status === "paused" ? "Resume" : job.status === "closed" ? "Reopen" : "Publish"}
                 </BrandButton>
@@ -208,7 +203,6 @@ export function JobWorkspaceShell({
           </nav>
         </div>
       </div>
-      <ApprovalBars orgSlug={orgSlug} jobId={jobId} stages={stages} />
       {canManage && job.status !== "published" && job.status !== "paused" ? (
         <div className="mx-auto w-full max-w-[1200px] px-4 pt-5 empty:hidden md:px-8">
           <CompanyProfileRequiredBanner orgSlug={orgSlug} organization={org.data} />

@@ -60,8 +60,8 @@ export function WorkflowsPage({ orgSlug }: { orgSlug: string }) {
             </EmptyMedia>
             <EmptyTitle>No workflows yet</EmptyTitle>
             <EmptyDescription>
-              Start from a template, such as asking the hiring manager to approve a job
-              before it goes live. You can change every step.
+              Start from a template, such as adding the same tasks to every new job. You can
+              change every step.
             </EmptyDescription>
           </EmptyHeader>
           <EmptyContent>{newWorkflow}</EmptyContent>

@@ -31,13 +31,6 @@ const person = id;
 const base = { when: condition.nullish() };
 
 const step = z.discriminatedUnion("type", [
-  z.object({
-    ...base,
-    type: z.literal("approval"),
-    approver: person,
-    /** Where the job goes if it is rejected. Null leaves it where it is. */
-    rejectStageId: id.nullable(),
-  }),
   z.object({ ...base, type: z.literal("move"), stageId: id }),
   z.object({ ...base, type: z.literal("priority"), priority: z.enum(JOB_PRIORITIES) }),
   z.object({
@@ -128,11 +121,7 @@ export function usesStage(raw: unknown, stageId: string): boolean {
   if (!parsed) return false;
   return (
     (parsed.trigger.type === "stage" && parsed.trigger.stageId === stageId) ||
-    parsed.steps.some(
-      (item) =>
-        (item.type === "move" && item.stageId === stageId) ||
-        (item.type === "approval" && item.rejectStageId === stageId),
-    )
+    parsed.steps.some((item) => item.type === "move" && item.stageId === stageId)
   );
 }
 
@@ -183,12 +172,6 @@ export function checkDefinition(
   for (const [at, item] of steps.entries()) {
     if (item.when && badCondition(item.when)) return gone("condition", at);
     if (item.type === "move" && !context.stageIds.has(item.stageId)) return gone("stage", at);
-    if (item.type === "approval") {
-      if (item.rejectStageId && !context.stageIds.has(item.rejectStageId)) {
-        return gone("stage", at);
-      }
-      if (!knownPerson(item.approver)) return gone("person", at);
-    }
     if (item.type === "assign" && !context.personIds.has(item.userId)) return gone("person", at);
     if (item.type === "task" && item.assignee && !knownPerson(item.assignee)) {
       return gone("person", at);
@@ -198,16 +181,6 @@ export function checkDefinition(
   return { ok: true, definition: result.data };
 }
 
-export const RUN_STATUSES = [
-  "queued",
-  "approval",
-  "done",
-  "rejected",
-  "failed",
-  "cancelled",
-] as const;
-export type RunStatus = (typeof RUN_STATUSES)[number];
-
-export const ACTIVE_RUN_STATUSES: RunStatus[] = ["queued", "approval"];
+export type RunStatus = "queued" | "done" | "failed" | "cancelled";
 
 export type RunLogEntry = { step: number; text: string; at: string };

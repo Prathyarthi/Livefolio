@@ -5,9 +5,6 @@ export const ACTIVITY_TYPES = [
   "job.priority_changed",
   "job.assigned",
   "job.deleted",
-  "approval.requested",
-  "approval.approved",
-  "approval.rejected",
   "task.created",
   "task.updated",
   "task.status_changed",
@@ -38,9 +35,6 @@ export type ActivityPayloads = {
     to: string | null;
   };
   "job.deleted": { title: string };
-  "approval.requested": { approver: string };
-  "approval.approved": { note: string | null };
-  "approval.rejected": { note: string | null };
   "task.created": { title: string };
   "task.updated": { title: string; fields: string[] };
   "task.status_changed": { title: string; from: string; to: string };

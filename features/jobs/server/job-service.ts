@@ -230,17 +230,6 @@ async function assertCompanyProfileForPublish(tx: Tx, organizationId: string) {
   }
 }
 
-/** A workflow that asked for approval gets its answer before the job goes public. */
-async function assertNoPendingApproval(tx: Tx, jobId: string) {
-  const waiting = await tx.workflowApproval.findFirst({
-    where: { jobId, status: "pending", run: { applicationId: null } },
-    select: { approver: { select: { name: true } } },
-  });
-  if (!waiting) return;
-  const who = waiting.approver ? `${waiting.approver.name}'s approval` : "an approval";
-  throw new ServiceError(409, `This job is waiting for ${who} before it can go live.`);
-}
-
 /** Call while holding the organization lock, or two openings can both pass. */
 async function assertCanOpenJob(
   tx: Tx,
@@ -505,7 +494,6 @@ export async function updateJob(input: {
         publishes ? "publishing" : "saving",
       );
     }
-    if (publishes) await assertNoPendingApproval(tx, jobId);
     if (opens || publishes) await assertCompanyProfileForPublish(tx, organizationId);
     if (opens) await assertCanOpenJob(tx, organizationId, workspaceId, jobId);
 

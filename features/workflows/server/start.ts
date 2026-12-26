@@ -55,7 +55,6 @@ export async function startWorkflows(
 
   const job = await tx.job.findUnique({ where: { id: scope.jobId }, select: CONDITION_SELECT });
   if (!job) return;
-  if (moved && !scope.workflow) await withdrawApprovals(tx, job);
 
   const depth = scope.workflow ? scope.workflow.depth + 1 : 0;
   if (depth > MAX_DEPTH) return;
@@ -91,34 +90,6 @@ export async function startWorkflows(
     skipDuplicates: true,
   });
   runWorkflowsSoon();
-}
-
-/** Someone took the job out of the stage that asked for approval, so nobody needs to answer. */
-async function withdrawApprovals(tx: Prisma.TransactionClient, job: ConditionRow) {
-  const runs = await tx.workflowRun.findMany({
-    where: { jobId: job.id, status: "approval" },
-    select: { id: true, definition: true },
-  });
-  const ids = runs
-    .filter(({ definition }) => {
-      const trigger = parseDefinition(definition)?.trigger;
-      return trigger?.type === "stage" && trigger.stageId !== job.stageId;
-    })
-    .map((run) => run.id);
-  await cancelRuns(tx, ids, "The job was moved before anyone answered");
-}
-
-export async function cancelRuns(tx: Prisma.TransactionClient, ids: string[], reason: string) {
-  if (ids.length === 0) return 0;
-  const { count } = await tx.workflowRun.updateMany({
-    where: { id: { in: ids }, status: { in: ["queued", "approval"] } },
-    data: { status: "cancelled", error: reason, runAt: null, lockedUntil: null, finishedAt: new Date() },
-  });
-  await tx.workflowApproval.updateMany({
-    where: { runId: { in: ids }, status: "pending" },
-    data: { status: "cancelled" },
-  });
-  return count;
 }
 
 /** Works through the queue once the current response has been sent. */

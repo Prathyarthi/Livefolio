@@ -87,9 +87,6 @@ const DESCRIBE: {
     return to ? `made ${to} the ${label}` : `removed ${from ?? "someone"} as ${label}`;
   },
   "job.deleted": ({ title }) => `deleted the job ${stripRichTextToPlain(title)}`,
-  "approval.requested": ({ approver }) => `asked ${approver} to approve this job`,
-  "approval.approved": ({ note }) => `approved this job${note ? `: “${note}”` : ""}`,
-  "approval.rejected": ({ note }) => `rejected this job${note ? `: “${note}”` : ""}`,
   "task.created": ({ title }) => `added the task “${title}”`,
   "task.updated": ({ title, fields }) => `edited the ${fieldList(fields)} of “${title}”`,
   "task.status_changed": ({ title, from, to }) =>

@@ -15,13 +15,11 @@ export const OPEN_JOB_STATUSES: ReadonlySet<string> = new Set([
 export const JOB_PRIORITIES = ["none", "low", "medium", "high", "urgent"] as const;
 export type JobPriority = (typeof JOB_PRIORITIES)[number];
 
-/** Keep in sync with the seed in 20261226120000_recruitment_ops_core. */
 export const DEFAULT_JOB_STAGES: ReadonlyArray<{
   name: string;
   category: JobStatus;
 }> = [
   { name: "Draft", category: "draft" },
-  { name: "Pending Approval", category: "draft" },
   { name: "Active", category: "published" },
   { name: "On Hold", category: "paused" },
   { name: "Closed", category: "closed" },
@@ -51,17 +49,6 @@ export function firstStageForStatus<T extends StageLike>(
       .sort((a, b) => a.sortOrder - b.sortOrder)
       .find((stage) => stage.category === status) ?? null
   );
-}
-
-/**
- * Stages where a job is waiting to go live: every draft stage after the first.
- * With the defaults that is Pending Approval.
- */
-export function stagesAwaitingApproval<T extends StageLike>(stages: readonly T[]): T[] {
-  return [...stages]
-    .filter((stage) => stage.category === "draft")
-    .sort((a, b) => a.sortOrder - b.sortOrder)
-    .slice(1);
 }
 
 export type StageChange<T extends StageLike> =

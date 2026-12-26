@@ -12,19 +12,13 @@ import { cn } from "@/lib/utils";
 
 const DOT: Record<WorkflowRun["status"], string> = {
   queued: "bg-brand-secondary",
-  approval: "bg-warning",
   done: "bg-success",
-  rejected: "bg-danger",
   failed: "bg-danger",
   cancelled: "bg-text-muted",
 };
 
-/** What the run is waiting for, or why it ended. */
+/** Why the run is taking longer, or why it ended. */
 function currentLine(run: WorkflowRun): string | null {
-  if (run.status === "approval") {
-    const [approval] = run.approvals;
-    return `Waiting for ${approval?.approver?.name ?? "an owner or admin"}`;
-  }
   if (run.status === "queued" && run.runAt && Date.parse(run.runAt) > Date.now()) {
     return "A step didn't work. Trying again shortly.";
   }
@@ -53,7 +47,7 @@ export function RunList({
     <ul className="divide-y divide-border-default">
       {runs.map((run) => {
         const line = currentLine(run);
-        const active = run.status === "queued" || run.status === "approval";
+        const active = run.status === "queued";
         return (
           <li key={run.id} className="flex flex-col gap-2 py-4 text-sm">
             <div className="flex items-baseline justify-between gap-3">

@@ -3,7 +3,6 @@ import { prisma } from "@/lib/prisma";
 import { toErrorResponse } from "@/lib/service-error";
 import { JOB_CARD_SELECT, quietSince, withPipeline } from "@/features/jobs/server/job-queries";
 import { getJobStages, repairJobStages } from "@/features/jobs/server/job-stages";
-import { stagesAwaitingApproval } from "@/features/jobs/lib/stages";
 import { PIPELINE_STAGES } from "@/features/jobs/constants/labels";
 import { isCompanyProfileComplete } from "@/features/organization/lib/company-profile";
 import { canManageJobs, canManageOrganization } from "@/features/organization/lib/permissions";
@@ -68,19 +67,15 @@ export const overview = new Elysia({ prefix: "/overview" })
 
     await repairJobStages(organizationId);
     const stages = await getJobStages(organizationId);
-    const awaitingStageIds = stagesAwaitingApproval(stages).map((stage) => stage.id);
-    const awaiting = { ...inScope, stageId: { in: awaitingStageIds } };
     const today = parseDueDate(query.today ?? null) ?? startOfUtcDay();
     const openTasks = { ...inScope, status: { not: "done" } };
     const trendStart = new Date(startOfUtcDay().getTime() - (TREND_DAYS - 1) * DAY_MS);
 
     const [
       active,
-      awaitingApproval,
       quiet,
       tasks,
       overdueTasks,
-      awaitingJobs,
       recentJobs,
       newApplicants,
       stageGroups,
@@ -88,7 +83,6 @@ export const overview = new Elysia({ prefix: "/overview" })
       setup,
     ] = await Promise.all([
       prisma.job.count({ where: { ...inScope, status: "published" } }),
-      prisma.job.count({ where: awaiting }),
       prisma.job.count({
         where: {
           ...inScope,
@@ -98,12 +92,6 @@ export const overview = new Elysia({ prefix: "/overview" })
       }),
       prisma.task.count({ where: openTasks }),
       prisma.task.count({ where: { ...openTasks, dueDate: { lt: today } } }),
-      prisma.job.findMany({
-        where: awaiting,
-        select: JOB_CARD_SELECT,
-        orderBy: [{ lastActivityAt: "asc" }, { id: "asc" }],
-        take: 5,
-      }),
       prisma.job.findMany({
         where: inScope,
         select: JOB_CARD_SELECT,
@@ -147,15 +135,12 @@ export const overview = new Elysia({ prefix: "/overview" })
       },
       counts: {
         active,
-        awaitingApproval,
         newApplicants: byStage.get("new") ?? 0,
         openTasks: tasks,
         overdueTasks,
         quiet,
       },
-      awaitingStageIds,
       stages,
-      awaitingJobs,
       recentJobs: await withPipeline(recentJobs),
       newApplicants,
       pipeline: PIPELINE_STAGES.map((stage) => ({

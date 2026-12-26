@@ -23,11 +23,11 @@ const context = {
   fields: [],
 };
 
-const approval: WorkflowDefinition = {
+const example: WorkflowDefinition = {
   trigger: { type: "stage", stageId: "pending" },
   conditions: [],
   steps: [
-    { type: "approval", approver: "hiring_manager", rejectStageId: "draft" },
+    { type: "notify", to: "hiring_manager", message: "Have a look" },
     { type: "move", stageId: "active" },
   ],
 };
@@ -49,12 +49,12 @@ describe("matchesCondition", () => {
 });
 
 describe("checkDefinition", () => {
-  test("accepts the approval workflow", () => {
-    expect(checkDefinition(approval, context).ok).toBe(true);
+  test("accepts a complete workflow", () => {
+    expect(checkDefinition(example, context).ok).toBe(true);
   });
   test("refuses stages and people from elsewhere", () => {
     const with_ = (change: Partial<WorkflowDefinition>) =>
-      checkDefinition({ ...approval, ...change }, context).ok;
+      checkDefinition({ ...example, ...change }, context).ok;
     expect(with_({ trigger: { type: "stage", stageId: "other" } })).toBe(false);
     expect(with_({ steps: [{ type: "move", stageId: "other" }] })).toBe(false);
     expect(with_({ steps: [{ type: "notify", to: "u-2", message: "Hi" }] })).toBe(false);
@@ -63,19 +63,19 @@ describe("checkDefinition", () => {
     expect(with_({ conditions: [{ field: "title", op: "is", value: "1" }] })).toBe(false);
   });
   test("names the step that isn't filled in", () => {
-    const steps = [approval.steps[1], { type: "task", title: " ", assignee: null, dueDays: null }];
-    expect(checkDefinition({ ...approval, steps }, context)).toEqual({
+    const steps = [example.steps[1], { type: "task", title: " ", assignee: null, dueDays: null }];
+    expect(checkDefinition({ ...example, steps }, context)).toEqual({
       ok: false,
       error: "Fill in everything for step 2",
     });
   });
   test("needs at least one step", () => {
-    expect(checkDefinition({ ...approval, steps: [] }, context).ok).toBe(false);
+    expect(checkDefinition({ ...example, steps: [] }, context).ok).toBe(false);
   });
 });
 
-test("usesStage finds triggers, moves and rejections", () => {
-  expect(["pending", "active", "draft"].every((id) => usesStage(approval, id))).toBe(true);
-  expect(usesStage(approval, "closed")).toBe(false);
+test("usesStage finds triggers and moves", () => {
+  expect(["pending", "active"].every((id) => usesStage(example, id))).toBe(true);
+  expect(usesStage(example, "closed")).toBe(false);
   expect(usesStage(null, "pending")).toBe(false);
 });

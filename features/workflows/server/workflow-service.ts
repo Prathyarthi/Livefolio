@@ -1,16 +1,12 @@
 import type { Prisma } from "@/db/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
-import { notify } from "@/lib/notifications";
-import { stripRichTextToPlain } from "@/lib/rich-text";
 import { ServiceError } from "@/lib/service-error";
-import { recordActivity } from "@/features/activity/server/record";
 import { parseJobFieldDefs } from "@/features/jobs/lib/job-fields";
 import {
   canManageJobs,
   canManageOrganization,
   canManageWorkflows,
 } from "@/features/organization/lib/permissions";
-import { jobPath } from "@/features/organization/lib/paths";
 import type { CompanyScope } from "@/features/organization/server/scope";
 import {
   MAX_WORKFLOWS,
@@ -19,12 +15,9 @@ import {
 } from "@/features/workflows/lib/definition";
 import {
   CONDITION_SELECT,
-  cancelRuns,
   passesConditions,
   runWorkflowsSoon,
 } from "@/features/workflows/server/start";
-
-const PERSON_SELECT = { id: true, name: true, avatar: true } as const;
 
 const RUN_SELECT = {
   id: true,
@@ -39,10 +32,6 @@ const RUN_SELECT = {
   definition: true,
   workflow: { select: { id: true, name: true } },
   job: { select: { id: true, title: true } },
-  approvals: {
-    where: { status: "pending" },
-    select: { id: true, createdAt: true, approver: { select: PERSON_SELECT } },
-  },
 } satisfies Prisma.WorkflowRunSelect;
 
 function assertManager(scope: CompanyScope) {
@@ -247,13 +236,7 @@ export async function getJobWorkflows(scope: CompanyScope, jobId: string) {
     startable: workflows
       .filter((item) => parseDefinition(item.definition)?.trigger.type === "manual")
       .map(({ id, name }) => ({ id, name })),
-    runs: runs.map((run) => ({
-      ...run,
-      approvals: run.approvals.map((approval) => ({
-        ...approval,
-        canDecide: canDecide(scope, approval.approver?.id ?? null),
-      })),
-    })),
+    runs,
   };
 }
 
@@ -289,104 +272,6 @@ export async function startWorkflow(scope: CompanyScope, jobId: string, workflow
   runWorkflowsSoon();
 }
 
-function canDecide(scope: CompanyScope, approverId: string | null) {
-  return approverId === scope.userId || canManageOrganization(scope.role);
-}
-
-export async function decideApproval(
-  scope: CompanyScope,
-  id: string,
-  answer: { approve: boolean; note?: string | null },
-) {
-  const approval = await prisma.workflowApproval.findFirst({
-    where: {
-      id,
-      job: { organizationId: scope.organizationId, workspaceId: { in: scope.workspaceIds } },
-    },
-    select: {
-      runId: true,
-      approverId: true,
-      job: {
-        select: {
-          id: true,
-          title: true,
-          workspaceId: true,
-          recruiterId: true,
-          createdById: true,
-        },
-      },
-    },
-  });
-  if (!approval) throw new ServiceError(404, "Approval not found");
-  if (!canDecide(scope, approval.approverId)) {
-    throw new ServiceError(403, "Only the approver, an owner or an admin can answer this");
-  }
-  const { job, runId } = approval;
-  const note = answer.note?.trim() || null;
-  await prisma.$transaction(async (tx) => {
-    const { count } = await tx.workflowApproval.updateMany({
-      where: { id, status: "pending" },
-      data: {
-        status: answer.approve ? "approved" : "rejected",
-        note,
-        decidedById: scope.userId,
-        decidedAt: new Date(),
-      },
-    });
-    if (count === 0) throw new ServiceError(409, "This was already answered");
-    await tx.workflowRun.updateMany({
-      where: { id: runId, status: "approval" },
-      data: { status: "queued", runAt: new Date(), lockedUntil: null, attempts: 0 },
-    });
-    await recordActivity(
-      tx,
-      {
-        organizationId: scope.organizationId,
-        workspaceId: job.workspaceId,
-        jobId: job.id,
-        entityType: "job",
-        entityId: job.id,
-        actorId: scope.userId,
-      },
-      [
-        answer.approve
-          ? { type: "approval.approved", payload: { note } }
-          : { type: "approval.rejected", payload: { note } },
-      ],
-    );
-  });
-  runWorkflowsSoon();
-  const waiting = job.recruiterId ?? job.createdById;
-  if (waiting !== scope.userId) {
-    void notify({
-      userId: waiting,
-      type: "workflow.approval",
-      title: `${stripRichTextToPlain(job.title)} was ${answer.approve ? "approved" : "rejected"}`,
-      body: note,
-      href: jobPath(scope.organization.slug, job.id),
-    });
-  }
-}
-
-/** What this person still has to answer, for the overview. */
-export function listMyApprovals(scope: CompanyScope) {
-  return prisma.workflowApproval.findMany({
-    where: {
-      status: "pending",
-      approverId: scope.userId,
-      job: { organizationId: scope.organizationId, workspaceId: { in: scope.workspaceIds } },
-    },
-    select: {
-      id: true,
-      createdAt: true,
-      job: { select: { id: true, title: true } },
-      run: { select: { workflow: { select: { name: true } } } },
-    },
-    orderBy: { createdAt: "asc" },
-    take: 20,
-  });
-}
-
 async function loadRun(scope: CompanyScope, id: string) {
   assertManager(scope);
   const run = await prisma.workflowRun.findFirst({
@@ -403,8 +288,17 @@ async function loadRun(scope: CompanyScope, id: string) {
 
 export async function stopRun(scope: CompanyScope, id: string) {
   await loadRun(scope, id);
-  const stopped = await prisma.$transaction((tx) => cancelRuns(tx, [id], "Stopped by hand"));
-  if (stopped === 0) throw new ServiceError(409, "This run has already finished");
+  const { count } = await prisma.workflowRun.updateMany({
+    where: { id, status: "queued" },
+    data: {
+      status: "cancelled",
+      error: "Stopped by hand",
+      runAt: null,
+      lockedUntil: null,
+      finishedAt: new Date(),
+    },
+  });
+  if (count === 0) throw new ServiceError(409, "This run has already finished");
 }
 
 /** Picks a failed run up at the step that failed. */

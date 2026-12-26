@@ -1,7 +1,8 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { refreshJobs, type Person } from "@/features/jobs/api/use-job-board";
+import { refreshJobs } from "@/features/jobs/api/use-job-board";
 import { hiringKey } from "@/features/organization/api/hiring-queries";
 import type { RunLogEntry, RunStatus } from "@/features/workflows/lib/definition";
 import { apiRequest } from "@/lib/api-request";
@@ -18,14 +19,6 @@ export type WorkflowSummary = {
   lastRunAt: string | null;
 };
 
-export type PendingApproval = {
-  id: string;
-  createdAt: string;
-  approver: Person | null;
-  /** Only sent on a job's own page. */
-  canDecide?: boolean;
-};
-
 export type WorkflowRun = {
   id: string;
   applicationId: string | null;
@@ -39,7 +32,6 @@ export type WorkflowRun = {
   definition: unknown;
   workflow: { id: string; name: string };
   job: { id: string; title: string };
-  approvals: PendingApproval[];
 };
 
 export type WorkflowInput = {
@@ -92,19 +84,19 @@ export function useJobWorkflows(orgSlug: string, jobId: string) {
   });
 }
 
-export function useMyApprovals(orgSlug: string) {
-  return useQuery({
-    queryKey: hiringKey(orgSlug, "approvals"),
-    queryFn: () =>
-      apiRequest<{
-        approvals: Array<{
-          id: string;
-          createdAt: string;
-          job: { id: string; title: string };
-          run: { workflow: { name: string } };
-        }>;
-      }>(`${base(orgSlug)}/approvals`, { fallback: "Failed to load approvals" }),
-  });
+/**
+ * A workflow changes the job after the request that started it, so load the job
+ * again once the workflow has come to rest.
+ */
+export function useWorkflowRefresh(orgSlug: string, jobId: string) {
+  const queryClient = useQueryClient();
+  const { data } = useJobWorkflows(orgSlug, jobId);
+  const busy = isBusy(data?.runs);
+  const wasBusy = useRef(false);
+  useEffect(() => {
+    if (wasBusy.current && !busy) void refreshJobs(queryClient, orgSlug);
+    wasBusy.current = busy;
+  }, [busy, queryClient, orgSlug]);
 }
 
 export type WorkflowAction =
@@ -112,7 +104,6 @@ export type WorkflowAction =
   | { type: "toggle"; id: string; enabled: boolean }
   | { type: "delete"; id: string }
   | { type: "start"; jobId: string; workflowId: string }
-  | { type: "decide"; id: string; approve: boolean; note?: string }
   | { type: "stop" | "retry"; runId: string };
 
 function send(orgSlug: string, action: WorkflowAction) {
@@ -141,12 +132,6 @@ function send(orgSlug: string, action: WorkflowAction) {
         body: { workflowId: action.workflowId },
         fallback: "Couldn't start the workflow",
       });
-    case "decide":
-      return apiRequest<{ id?: string }>(`${url}/approvals/${action.id}`, {
-        method: "POST",
-        body: { approve: action.approve, note: action.note },
-        fallback: "Couldn't send your answer",
-      });
     default:
       return apiRequest<{ id?: string }>(`${url}/runs/${action.runId}/${action.type}`, {
         method: "POST",
@@ -155,7 +140,7 @@ function send(orgSlug: string, action: WorkflowAction) {
   }
 }
 
-/** Every change to workflows, their runs and approvals. */
+/** Every change to workflows and their runs. */
 export function useWorkflowAction(orgSlug: string) {
   const queryClient = useQueryClient();
   return useMutation({

@@ -7,10 +7,10 @@ const say = (type: string, payload: unknown, applicantName: string | null = null
 
 describe("activity sentences", () => {
   test("says when a move made the job public", () => {
-    const draft = { name: "Pending Approval", status: "draft" };
+    const draft = { name: "Draft", status: "draft" };
     const live = { name: "Active", status: "published" };
     expect(say("job.stage_changed", { from: draft, to: live })).toBe(
-      "moved this job from Pending Approval to Active, which made it public",
+      "moved this job from Draft to Active, which made it public",
     );
     expect(say("job.stage_changed", { from: live, to: { name: null, status: "closed" } })).toBe(
       "moved this job from Active to Closed",
