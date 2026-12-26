@@ -458,10 +458,10 @@ export function CompanyShell({ children }: { children: React.ReactNode }) {
       }
     >
       <CompanySidebar orgSlug={orgSlug} onSearch={openSearch} />
-      <SidebarInset className="relative min-w-0 overflow-x-hidden bg-surface-base">
+      <SidebarInset className="relative min-w-0 overflow-x-clip bg-surface-base">
         <CompanyHeader canSearch={canSearch} onSearch={openSearch} />
         <CompanyBreadcrumbs orgSlug={orgSlug} />
-        <main className="relative z-[1] flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden">
+        <main className="relative z-[1] flex min-h-0 min-w-0 flex-1 flex-col overflow-x-clip">
           {children}
         </main>
       </SidebarInset>

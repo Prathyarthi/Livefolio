@@ -206,7 +206,7 @@ export default function JobApplicantsPage() {
       </p>
 
       {/* Slim sticky toolbar */}
-      <div className="sticky top-0 z-30 -mx-4 border-b border-border-default bg-surface-base px-4 py-2 md:mx-0 md:border-b-0 md:px-0">
+      <div className="sticky top-16 z-20 -mx-4 border-b border-border-default bg-surface-base px-4 py-2 md:top-0 md:mx-0 md:border-b-0 md:px-0">
         <div className="flex flex-wrap items-center gap-2">
           <InputGroup className="min-w-[12rem] flex-1">
             <InputGroupAddon>
