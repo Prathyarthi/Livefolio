@@ -11,6 +11,10 @@
     {
       "path": "/api/cron/search-index",
       "schedule": "30 2 * * *"
+    },
+    {
+      "path": "/api/cron/workflows",
+      "schedule": "* * * * *"
     }
   ]
 }

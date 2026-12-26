@@ -133,7 +133,8 @@ export function useJobOptions(orgSlug: string) {
   });
 }
 
-function refreshJobs(queryClient: ReturnType<typeof useQueryClient>, orgSlug: string) {
+/** After anything that may have changed a job or its counts. */
+export function refreshJobs(queryClient: ReturnType<typeof useQueryClient>, orgSlug: string) {
   void queryClient.invalidateQueries({ queryKey: ["jobs"] });
   void queryClient.invalidateQueries({ queryKey: ["organizations", orgSlug] });
   return invalidateHiring(queryClient, orgSlug);

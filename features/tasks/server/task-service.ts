@@ -2,7 +2,7 @@ import type { Prisma } from "@/db/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { notify } from "@/lib/notifications";
 import { ServiceError } from "@/lib/service-error";
-import { recordActivity } from "@/features/activity/server/record";
+import { recordActivity, type WorkflowSource } from "@/features/activity/server/record";
 import type { ActivityInput } from "@/features/activity/lib/types";
 import { RANK_STEP, rankBetween, rankForTop } from "@/features/board/lib/rank";
 import { requireWorkspaceAccess } from "@/features/organization/lib/org-access";
@@ -104,7 +104,7 @@ async function taskRank(
 }
 
 function notifyAssignee(input: {
-  actorId: string;
+  actorId: string | null;
   assigneeId: string | null | undefined;
   orgSlug: string;
   jobId: string | null;
@@ -125,8 +125,12 @@ export async function createTask(input: {
   organization: { id: string; slug: string };
   actorId: string;
   task: TaskFieldsInput & { title: string; jobId?: string; workspaceId?: string };
+  /** Set when a workflow adds the task on behalf of `actorId`. */
+  workflow?: WorkflowSource;
+  /** A fixed id, so a retried step can't add the same task twice. */
+  id?: string;
 }) {
-  const { organization, actorId, task } = input;
+  const { organization, actorId, task, workflow } = input;
   const job = task.jobId
     ? await prisma.job.findFirst({
         where: { id: task.jobId, organizationId: organization.id },
@@ -147,6 +151,7 @@ export async function createTask(input: {
   const created = await prisma.$transaction(async (tx) => {
     const row = await tx.task.create({
       data: {
+        ...(input.id ? { id: input.id } : {}),
         ...fields,
         title: fields.title!,
         organizationId: organization.id,
@@ -179,6 +184,7 @@ export async function createTask(input: {
         entityType: "task",
         entityId: row.id,
         actorId,
+        workflow,
       },
       events,
     );
@@ -186,7 +192,7 @@ export async function createTask(input: {
   });
 
   notifyAssignee({
-    actorId,
+    actorId: workflow ? null : actorId,
     assigneeId: task.assigneeId,
     orgSlug: organization.slug,
     jobId,

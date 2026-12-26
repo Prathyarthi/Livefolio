@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { UserRound } from "lucide-react";
+import { UserRound, Workflow } from "lucide-react";
 import { PersonAvatar } from "@/features/jobs/components/job-bits";
 import type { ActivityItem } from "@/features/activity/api/use-activity";
 import { describeActivity } from "@/features/activity/lib/describe";
@@ -36,13 +36,17 @@ export function ActivityList({
               <PersonAvatar person={item.actor} className="mt-px" />
             ) : (
               <span className="mt-px flex size-5 shrink-0 items-center justify-center rounded-full bg-surface-sunken text-text-muted">
-                <UserRound className="size-3" aria-hidden />
+                {item.workflowName ? (
+                  <Workflow className="size-3" aria-hidden />
+                ) : (
+                  <UserRound className="size-3" aria-hidden />
+                )}
               </span>
             )}
             <p className="min-w-0 flex-1 leading-5 break-words text-text-secondary">
               {byCandidate ? null : (
                 <span className="font-medium text-text-primary">
-                  {item.actor?.name ?? "Someone who left"}{" "}
+                  {item.actor?.name ?? item.workflowName ?? "Someone who left"}{" "}
                 </span>
               )}
               {applicationHref ? (

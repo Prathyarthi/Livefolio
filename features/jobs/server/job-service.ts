@@ -10,7 +10,7 @@ import {
 } from "@/lib/org-entitlements";
 import { openJobBlockReason } from "@/lib/hiring-plans";
 import { deleteObjectQuiet, isR2Configured } from "@/lib/r2";
-import { recordActivity } from "@/features/activity/server/record";
+import { recordActivity, type WorkflowSource } from "@/features/activity/server/record";
 import type { ActivityInput } from "@/features/activity/lib/types";
 import { createUniqueJobPublicId } from "@/features/jobs/lib/slug-server";
 import {
@@ -230,6 +230,17 @@ async function assertCompanyProfileForPublish(tx: Tx, organizationId: string) {
   }
 }
 
+/** A workflow that asked for approval gets its answer before the job goes public. */
+async function assertNoPendingApproval(tx: Tx, jobId: string) {
+  const waiting = await tx.workflowApproval.findFirst({
+    where: { jobId, status: "pending", run: { applicationId: null } },
+    select: { approver: { select: { name: true } } },
+  });
+  if (!waiting) return;
+  const who = waiting.approver ? `${waiting.approver.name}'s approval` : "an approval";
+  throw new ServiceError(409, `This job is waiting for ${who} before it can go live.`);
+}
+
 /** Call while holding the organization lock, or two openings can both pass. */
 async function assertCanOpenJob(
   tx: Tx,
@@ -417,8 +428,10 @@ export async function updateJob(input: {
   jobId: string;
   actorId: string;
   changes: UpdateJobInput;
+  /** Set when a workflow makes the change on behalf of `actorId`. */
+  workflow?: WorkflowSource;
 }): Promise<void> {
-  const { jobId, actorId, changes } = input;
+  const { jobId, actorId, changes, workflow } = input;
   const seen = await prisma.job.findUnique({
     where: { id: jobId },
     select: {
@@ -492,6 +505,7 @@ export async function updateJob(input: {
         publishes ? "publishing" : "saving",
       );
     }
+    if (publishes) await assertNoPendingApproval(tx, jobId);
     if (opens || publishes) await assertCompanyProfileForPublish(tx, organizationId);
     if (opens) await assertCanOpenJob(tx, organizationId, workspaceId, jobId);
 
@@ -577,6 +591,7 @@ export async function updateJob(input: {
         entityType: "job",
         entityId: jobId,
         actorId,
+        workflow,
       },
       events,
     );
@@ -593,7 +608,7 @@ export async function updateJob(input: {
     : await prisma.$transaction(write);
 
   notifyAssignees({
-    actorId,
+    actorId: workflow ? null : actorId,
     orgSlug: result.orgSlug,
     jobId,
     title: result.title,

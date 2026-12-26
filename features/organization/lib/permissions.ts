@@ -53,6 +53,11 @@ export function canManageJobs(role: string): boolean {
   );
 }
 
+/** Can set up workflows. A recruitment lead can only do so inside their own workspaces. */
+export function canManageWorkflows(role: string): boolean {
+  return canManageOrganization(role) || role === "recruitment_lead";
+}
+
 /** Can view applicants for jobs in the org. */
 export function canViewApplicants(role: string): boolean {
   return (

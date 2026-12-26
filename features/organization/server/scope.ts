@@ -45,3 +45,5 @@ export async function loadCompanyScope(
     workspaceIds,
   };
 }
+
+export type CompanyScope = Awaited<ReturnType<typeof loadCompanyScope>>;

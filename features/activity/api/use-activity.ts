@@ -14,6 +14,8 @@ export type ActivityItem = {
   payload: unknown;
   createdAt: string;
   actor: Person | null;
+  /** Set when a workflow made the change. */
+  workflowName: string | null;
   job: { id: string; title: string } | null;
   applicantName: string | null;
 };

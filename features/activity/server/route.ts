@@ -42,6 +42,7 @@ export const activity = new Elysia({ prefix: "/activity" })
         entityType: true,
         entityId: true,
         payload: true,
+        workflowName: true,
         createdAt: true,
         actor: { select: { id: true, name: true, avatar: true } },
         job: { select: { id: true, title: true } },

@@ -1,5 +1,6 @@
 import type { Prisma } from "@/db/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { usesStage } from "@/features/workflows/lib/definition";
 import { withOrganizationLock } from "@/lib/org-entitlements";
 import { ServiceError } from "@/lib/service-error";
 import {
@@ -168,8 +169,19 @@ export async function saveJobStages(input: {
         .map((stage) => [stage.id, stage]),
     );
     const removed = new Map(input.removed.map((item) => [item.id, item.moveTo ?? null]));
+    const workflows = await tx.workflow.findMany({
+      where: { organizationId, enabled: true },
+      select: { name: true, definition: true },
+    });
     for (const stage of current) {
       if (kept.has(stage.id)) continue;
+      const user = workflows.find((item) => usesStage(item.definition, stage.id));
+      if (user) {
+        throw new ServiceError(
+          409,
+          `The workflow ${user.name} uses ${stage.name}. Change or turn off the workflow first.`,
+        );
+      }
       if (!removed.has(stage.id)) {
         throw new ServiceError(409, "Someone else changed the stages. Reload and try again.");
       }

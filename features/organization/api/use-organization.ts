@@ -53,6 +53,7 @@ export type OrganizationDetail = Omit<OrganizationSummary, "workspaces"> & {
   permissions: {
     manageOrganization: boolean;
     manageJobs: boolean;
+    manageWorkflows: boolean;
   };
   /** Hiring plan tier; Free has no Talent search. */
   planTier?: "free" | "pro" | "business";
