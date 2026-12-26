@@ -6,6 +6,7 @@ import { resume } from "@/features/resume/server/route";
 import { publicPortfolio } from "@/features/public/server/route";
 import { organization } from "@/features/organization/server/route";
 import { jobs } from "@/features/jobs/server/route";
+import { tasks } from "@/features/tasks/server/route";
 import { activity } from "@/features/activity/server/route";
 import { applications } from "@/features/applications/server/route";
 import { uploads } from "@/features/uploads/server/route";
@@ -27,6 +28,7 @@ const app = new Elysia({ prefix: "/api" })
   .use(publicPortfolio)
   .use(organization)
   .use(jobs)
+  .use(tasks)
   .use(activity)
   .use(applications)
   .use(uploads)
