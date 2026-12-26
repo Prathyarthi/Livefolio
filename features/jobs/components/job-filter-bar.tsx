@@ -297,26 +297,23 @@ export function JobFilterChips({
   return (
     <ul className="flex flex-wrap items-center gap-1.5" aria-label="Active filters">
       {chips.map((chip) => (
-        <li
-          key={chip.key}
-          className="flex h-7 max-w-full items-center rounded-[var(--radius-sm)] border border-border-default pl-2 text-xs text-text-primary"
-        >
-          <span className="truncate">{chip.label}</span>
-          <button
-            type="button"
+        <li key={chip.key} className="min-w-0">
+          <Button
+            variant="outline"
+            size="xs"
+            className="max-w-full"
             onClick={() => onChange(chip.clear)}
             aria-label={`Remove filter ${chip.label}`}
-            className="flex size-7 shrink-0 cursor-pointer items-center justify-center text-text-muted hover:text-text-primary"
           >
-            <X className="size-3" aria-hidden />
-          </button>
+            <span className="truncate">{chip.label}</span>
+            <X data-icon="inline-end" aria-hidden />
+          </Button>
         </li>
       ))}
       <li>
         <Button
           variant="ghost"
           size="xs"
-          className="font-sans"
           onClick={() => onChange(NO_FILTERS)}
         >
           Clear all

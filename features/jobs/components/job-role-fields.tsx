@@ -12,6 +12,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Field, FieldDescription, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
+import { cn } from "@/lib/utils";
 import {
   CURRENCY_OPTIONS,
   EDUCATION_OPTIONS,
@@ -27,7 +29,7 @@ import {
 } from "@/features/jobs/constants/labels";
 import { JobScreeningQuestionsFields } from "@/features/jobs/components/job-screening-questions-fields";
 
-function FieldGroup({
+function FormSection({
   title,
   description,
   children,
@@ -37,15 +39,18 @@ function FieldGroup({
   children: ReactNode;
 }) {
   return (
-    <section className="flex flex-col gap-4 border-t border-border-default pt-8 first:border-t-0 first:pt-0">
-      <div className="flex flex-col gap-0.5">
-        <h2 className="text-sm font-semibold text-text-primary">{title}</h2>
-        {description ? (
-          <p className="text-[13px] text-text-secondary">{description}</p>
-        ) : null}
-      </div>
-      {children}
-    </section>
+    <div className="border-t border-border-default pt-8 first:border-t-0 first:pt-0">
+      <FieldSet className="min-w-0 gap-4">
+        <FieldLegend
+          variant="label"
+          className={cn("font-semibold", description ? "mb-1" : "mb-3")}
+        >
+          {title}
+        </FieldLegend>
+        {description ? <FieldDescription>{description}</FieldDescription> : null}
+        <FieldGroup className="gap-4">{children}</FieldGroup>
+      </FieldSet>
+    </div>
   );
 }
 
@@ -60,12 +65,12 @@ export function JobRoleFields({
 }) {
   return (
     <div className="flex flex-col gap-8">
-      <FieldGroup
+      <FormSection
         title="The role"
         description="What candidates see first on the public job page."
       >
-        <div className="space-y-2">
-          <Label htmlFor="title">Job title</Label>
+        <Field>
+          <FieldLabel htmlFor="title">Job title</FieldLabel>
           <RichTextEditor
             id="title"
             singleLine
@@ -73,13 +78,13 @@ export function JobRoleFields({
             onChange={(title) => onChange({ title })}
             placeholder="Senior Marketing Manager"
           />
-          <p className="text-xs text-text-muted">
+          <FieldDescription>
             The public link uses a unique id, so companies can share the same
             role title without conflicts.
-          </p>
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="description">Description</Label>
+          </FieldDescription>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="description">Description</FieldLabel>
           {descriptionExtra}
           <RichTextEditor
             id="description"
@@ -88,10 +93,10 @@ export function JobRoleFields({
             minHeight="12rem"
             placeholder="Describe the role, team, and impact."
           />
-        </div>
+        </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="department">Department</Label>
+          <Field>
+            <FieldLabel htmlFor="department">Department</FieldLabel>
             <RichTextEditor
               id="department"
               singleLine
@@ -99,17 +104,17 @@ export function JobRoleFields({
               onChange={(department) => onChange({ department })}
               placeholder="Marketing"
             />
-          </div>
+          </Field>
         </div>
-      </FieldGroup>
+      </FormSection>
 
-      <FieldGroup
+      <FormSection
         title="Location and type"
         description="Where the work happens and how the role is structured."
       >
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="location">Location</Label>
+          <Field>
+            <FieldLabel htmlFor="location">Location</FieldLabel>
             <RichTextEditor
               id="location"
               singleLine
@@ -117,14 +122,14 @@ export function JobRoleFields({
               onChange={(location) => onChange({ location })}
               placeholder="Bangalore / Remote"
             />
-          </div>
-          <div className="space-y-2">
-            <Label>Workplace</Label>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="workplace">Workplace</FieldLabel>
             <Select
               value={values.workplaceType}
               onValueChange={(workplaceType) => onChange({ workplaceType })}
             >
-              <SelectTrigger className="w-full">
+              <SelectTrigger id="workplace" className="w-full">
                 <SelectValue placeholder="Select workplace" />
               </SelectTrigger>
               <SelectContent>
@@ -133,14 +138,14 @@ export function JobRoleFields({
                 <SelectItem value="on_site">On-site</SelectItem>
               </SelectContent>
             </Select>
-          </div>
-          <div className="space-y-2">
-            <Label>Employment type</Label>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="employment-type">Employment type</FieldLabel>
             <Select
               value={values.employmentType}
               onValueChange={(employmentType) => onChange({ employmentType })}
             >
-              <SelectTrigger className="w-full">
+              <SelectTrigger id="employment-type" className="w-full">
                 <SelectValue placeholder="Select type" />
               </SelectTrigger>
               <SelectContent>
@@ -150,9 +155,9 @@ export function JobRoleFields({
                 <SelectItem value="internship">Internship</SelectItem>
               </SelectContent>
             </Select>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="deadline">Application deadline</Label>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="deadline">Application deadline</FieldLabel>
             <Input
               id="deadline"
               type="date"
@@ -161,17 +166,17 @@ export function JobRoleFields({
                 onChange({ applicationDeadline: e.target.value })
               }
             />
-          </div>
+          </Field>
         </div>
-      </FieldGroup>
+      </FormSection>
 
-      <FieldGroup
+      <FormSection
         title="Compensation"
         description="Optional, but candidates notice when this is filled in."
       >
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="salaryMin">Salary min</Label>
+          <Field>
+            <FieldLabel htmlFor="salaryMin">Salary min</FieldLabel>
             <Input
               id="salaryMin"
               type="number"
@@ -180,9 +185,9 @@ export function JobRoleFields({
               onChange={(e) => onChange({ salaryMin: e.target.value })}
               placeholder="120000"
             />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="salaryMax">Salary max</Label>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="salaryMax">Salary max</FieldLabel>
             <Input
               id="salaryMax"
               type="number"
@@ -191,14 +196,14 @@ export function JobRoleFields({
               onChange={(e) => onChange({ salaryMax: e.target.value })}
               placeholder="160000"
             />
-          </div>
-          <div className="space-y-2">
-            <Label>Currency</Label>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="currency">Currency</FieldLabel>
             <Select
               value={values.salaryCurrency}
               onValueChange={(salaryCurrency) => onChange({ salaryCurrency })}
             >
-              <SelectTrigger className="w-full">
+              <SelectTrigger id="currency" className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -209,14 +214,14 @@ export function JobRoleFields({
                 ))}
               </SelectContent>
             </Select>
-          </div>
+          </Field>
         </div>
-      </FieldGroup>
+      </FormSection>
 
-      <FieldGroup title="Requirements">
+      <FormSection title="Requirements">
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="expMin">Min years experience</Label>
+          <Field>
+            <FieldLabel htmlFor="expMin">Min years experience</FieldLabel>
             <Input
               id="expMin"
               type="number"
@@ -224,9 +229,9 @@ export function JobRoleFields({
               value={values.experienceMin}
               onChange={(e) => onChange({ experienceMin: e.target.value })}
             />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="expMax">Max years experience</Label>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="expMax">Max years experience</FieldLabel>
             <Input
               id="expMax"
               type="number"
@@ -234,10 +239,10 @@ export function JobRoleFields({
               value={values.experienceMax}
               onChange={(e) => onChange({ experienceMax: e.target.value })}
             />
-          </div>
+          </Field>
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="responsibilities">Responsibilities</Label>
+        <Field>
+          <FieldLabel htmlFor="responsibilities">Responsibilities</FieldLabel>
           <RichTextEditor
             id="responsibilities"
             value={values.responsibilities}
@@ -245,9 +250,9 @@ export function JobRoleFields({
             minHeight="8rem"
             placeholder="One responsibility per line."
           />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="qualifications">Qualifications</Label>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="qualifications">Qualifications</FieldLabel>
           <RichTextEditor
             id="qualifications"
             value={values.qualifications}
@@ -255,9 +260,9 @@ export function JobRoleFields({
             minHeight="8rem"
             placeholder="One qualification per line."
           />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="benefits">Benefits</Label>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="benefits">Benefits</FieldLabel>
           <RichTextEditor
             id="benefits"
             value={values.benefits}
@@ -265,7 +270,7 @@ export function JobRoleFields({
             minHeight="7rem"
             placeholder="Health insurance, flexible hours, learning stipend…"
           />
-        </div>
+        </Field>
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-3">
             <Label>Custom fields</Label>
@@ -291,9 +296,10 @@ export function JobRoleFields({
                 key={field.id}
                 className="grid gap-2 rounded-[var(--radius-md)] border border-border-default p-3 sm:grid-cols-[1fr_1fr_auto]"
               >
-                <div className="space-y-1">
-                  <Label className="text-xs">Field label</Label>
+                <Field>
+                  <FieldLabel htmlFor={`custom-label-${field.id}`}>Field label</FieldLabel>
                   <RichTextEditor
+                    id={`custom-label-${field.id}`}
                     singleLine
                     value={field.label}
                     onChange={(label) =>
@@ -305,10 +311,11 @@ export function JobRoleFields({
                     }
                     placeholder="e.g. Travel requirement"
                   />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-xs">Value</Label>
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor={`custom-value-${field.id}`}>Value</FieldLabel>
                   <RichTextEditor
+                    id={`custom-value-${field.id}`}
                     singleLine
                     value={field.value}
                     onChange={(value) =>
@@ -320,7 +327,7 @@ export function JobRoleFields({
                     }
                     placeholder="e.g. 20% travel"
                   />
-                </div>
+                </Field>
                 <div className="flex items-end">
                   <Button
                     type="button"
@@ -381,7 +388,7 @@ export function JobRoleFields({
                     })
                   }
                 >
-                  <SelectTrigger className="w-full">
+                  <SelectTrigger className="w-full" aria-label="Importance">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -419,9 +426,9 @@ export function JobRoleFields({
             ))}
           </div>
         </div>
-      </FieldGroup>
+      </FormSection>
 
-      <FieldGroup
+      <FormSection
         title="Application questions"
         description="These open when someone clicks Apply. You can add up to 10."
       >
@@ -429,7 +436,7 @@ export function JobRoleFields({
           questions={values.screeningQuestions}
           onChange={(screeningQuestions) => onChange({ screeningQuestions })}
         />
-      </FieldGroup>
+      </FormSection>
     </div>
   );
 }

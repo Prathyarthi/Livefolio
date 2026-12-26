@@ -129,16 +129,17 @@ function TaskCard({ task, onOpen }: { task: Task; onOpen: () => void }) {
   const due = dueState(task, localDay());
   return (
     <article className="flex flex-col gap-2 rounded-[var(--radius-md)] border border-border-default bg-surface-raised p-3 transition-colors hover:border-border-strong">
-      <button
-        type="button"
+      <Button
+        variant="link"
+        size="xs"
         onClick={onOpen}
         className={cn(
-          "cursor-pointer text-left text-sm leading-snug font-medium underline-offset-4 hover:underline",
+          "h-auto justify-start p-0 text-left text-sm! leading-snug whitespace-normal",
           task.status === "done" ? "text-text-muted line-through" : "text-text-primary",
         )}
       >
         {task.title}
-      </button>
+      </Button>
       {task.dueDate || task.assignee || task.priority !== "none" ? (
         <div className="flex h-5 items-center gap-2 text-xs text-text-muted">
           {task.priority !== "none" ? (

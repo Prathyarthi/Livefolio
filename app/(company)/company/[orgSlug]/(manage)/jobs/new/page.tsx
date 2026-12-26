@@ -6,8 +6,8 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { useCreateJob } from "@/features/jobs/api/use-jobs";
 import { useJobOptions } from "@/features/jobs/api/use-job-board";
 import { assignablePeople } from "@/features/jobs/components/job-menu";
@@ -258,8 +258,8 @@ export default function NewJobPage() {
         {showRecruiter ? (
           <div className="flex min-w-0 max-w-[46rem] flex-col gap-8">
             {workspaces.length > 1 ? (
-              <div className="space-y-2">
-                <Label htmlFor="job-workspace">Workspace</Label>
+              <Field>
+                <FieldLabel htmlFor="job-workspace">Workspace</FieldLabel>
                 <WorkspaceSelect
                   id="job-workspace"
                   workspaces={workspaces}
@@ -267,10 +267,10 @@ export default function NewJobPage() {
                   onChange={setWorkspaceId}
                   className="w-full sm:w-72"
                 />
-                <p className="text-xs text-text-muted">
+                <FieldDescription>
                   People in this workspace can see the job and its applicants.
-                </p>
-              </div>
+                </FieldDescription>
+              </Field>
             ) : null}
             <section className="grid gap-4 border-b border-border-default pb-8">
               <div>

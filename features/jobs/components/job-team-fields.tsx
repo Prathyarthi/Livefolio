@@ -1,6 +1,5 @@
 "use client";
 
-import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -8,6 +7,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Field, FieldLabel } from "@/components/ui/field";
 import type { JobStage, Person } from "@/features/jobs/api/use-job-board";
 import {
   PRIORITY_LABELS,
@@ -40,8 +40,8 @@ function PersonSelect({
   onChange: (value: string | null) => void;
 }) {
   return (
-    <div className="grid min-w-0 gap-2">
-      <Label htmlFor={id}>{label}</Label>
+    <Field>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <Select
         value={value ?? NOBODY}
         onValueChange={(next) => onChange(next === NOBODY ? null : next)}
@@ -59,7 +59,7 @@ function PersonSelect({
           ))}
         </SelectContent>
       </Select>
-    </div>
+    </Field>
   );
 }
 
@@ -94,8 +94,8 @@ export function JobTeamFields({
         value={values.hiringManagerId}
         onChange={(hiringManagerId) => onChange({ hiringManagerId })}
       />
-      <div className="grid min-w-0 gap-2">
-        <Label htmlFor="job-priority">Priority</Label>
+      <Field>
+        <FieldLabel htmlFor="job-priority">Priority</FieldLabel>
         <Select
           value={values.priority}
           onValueChange={(next) => onChange({ priority: next as JobPriority })}
@@ -112,10 +112,10 @@ export function JobTeamFields({
             ))}
           </SelectContent>
         </Select>
-      </div>
+      </Field>
       {stages.length > 0 ? (
-        <div className="grid min-w-0 gap-2">
-          <Label htmlFor="job-stage">{stageLabel}</Label>
+        <Field>
+          <FieldLabel htmlFor="job-stage">{stageLabel}</FieldLabel>
           <Select
             value={values.stageId ?? stages[0].id}
             onValueChange={(stageId) => onChange({ stageId })}
@@ -132,7 +132,7 @@ export function JobTeamFields({
               ))}
             </SelectContent>
           </Select>
-        </div>
+        </Field>
       ) : null}
     </div>
   );

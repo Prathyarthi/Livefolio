@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { BrandButton } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Item } from "@/components/ui/item";
 import {
   CandidateTrack,
   CandidateTrackSummary,
@@ -69,8 +70,7 @@ function Section({
   );
 }
 
-const ROW =
-  "-mx-2 flex items-center gap-3 rounded-[var(--radius-md)] px-2 py-2.5 transition-colors hover:bg-surface-sunken";
+const ROW = "-mx-2 flex-nowrap gap-3 border-0 px-2 py-2.5";
 
 function Nothing({ children }: { children: ReactNode }) {
   return <p className="py-4 text-sm text-text-secondary">{children}</p>;
@@ -95,41 +95,43 @@ function JobRows({
         const candidates = job._count.applications;
         return (
           <li key={job.id}>
-            <Link href={jobPath(orgSlug, job.id)} className={ROW}>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium text-text-primary">
-                  {stripRichTextToPlain(job.title)}
+            <Item asChild className={ROW}>
+              <Link href={jobPath(orgSlug, job.id)}>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium text-text-primary">
+                    {stripRichTextToPlain(job.title)}
+                  </span>
+                  {showWorkspace ? (
+                    <span className="block truncate text-[13px] text-text-secondary">
+                      {job.workspace.name}
+                    </span>
+                  ) : null}
                 </span>
-                {showWorkspace ? (
-                  <span className="block truncate text-[13px] text-text-secondary">
-                    {job.workspace.name}
+                {stages && candidates > 0 ? (
+                  <span className="hidden w-36 shrink-0 items-center gap-2.5 sm:flex">
+                    <CandidateTrack counts={job.pipeline ?? {}} />
+                    <span className="w-6 text-right text-[13px] tabular-nums text-text-secondary">
+                      {candidates}
+                    </span>
                   </span>
                 ) : null}
-              </span>
-              {stages && candidates > 0 ? (
-                <span className="hidden w-36 shrink-0 items-center gap-2.5 sm:flex">
-                  <CandidateTrack counts={job.pipeline ?? {}} />
-                  <span className="w-6 text-right text-[13px] tabular-nums text-text-secondary">
-                    {candidates}
+                {stages ? (
+                  <span className="w-32 shrink-0">
+                    <StageLabel
+                      name={
+                        (job.stageId && stageNames.get(job.stageId)) ||
+                        JOB_STATUS_LABELS[job.status]
+                      }
+                      status={job.status}
+                      className="max-w-full"
+                    />
                   </span>
+                ) : null}
+                <span className="hidden w-14 shrink-0 text-right text-[13px] text-text-muted sm:block">
+                  {formatRelativeTime(job.lastActivityAt)}
                 </span>
-              ) : null}
-              {stages ? (
-                <span className="w-32 shrink-0">
-                  <StageLabel
-                    name={
-                      (job.stageId && stageNames.get(job.stageId)) ||
-                      JOB_STATUS_LABELS[job.status]
-                    }
-                    status={job.status}
-                    className="max-w-full"
-                  />
-                </span>
-              ) : null}
-              <span className="hidden w-14 shrink-0 text-right text-[13px] text-text-muted sm:block">
-                {formatRelativeTime(job.lastActivityAt)}
-              </span>
-            </Link>
+              </Link>
+            </Item>
           </li>
         );
       })}
@@ -234,23 +236,22 @@ function NewApplicants({ orgSlug, data }: { orgSlug: string; data: Overview }) {
     <ul className="divide-y divide-border-default">
       {data.newApplicants.map((applicant) => (
         <li key={applicant.id}>
-          <Link
-            href={jobPath(orgSlug, applicant.job.id, "applicants", applicant.id)}
-            className={ROW}
-          >
-            <PersonAvatar person={applicant.user} className="size-7" />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-medium text-text-primary">
-                {applicant.user.name}
+          <Item asChild className={ROW}>
+            <Link href={jobPath(orgSlug, applicant.job.id, "applicants", applicant.id)}>
+              <PersonAvatar person={applicant.user} className="size-7" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium text-text-primary">
+                  {applicant.user.name}
+                </span>
+                <span className="block truncate text-[13px] text-text-secondary">
+                  {stripRichTextToPlain(applicant.job.title)}
+                </span>
               </span>
-              <span className="block truncate text-[13px] text-text-secondary">
-                {stripRichTextToPlain(applicant.job.title)}
+              <span className="shrink-0 text-[13px] text-text-muted">
+                {formatRelativeTime(applicant.submittedAt)}
               </span>
-            </span>
-            <span className="shrink-0 text-[13px] text-text-muted">
-              {formatRelativeTime(applicant.submittedAt)}
-            </span>
-          </Link>
+            </Link>
+          </Item>
         </li>
       ))}
     </ul>

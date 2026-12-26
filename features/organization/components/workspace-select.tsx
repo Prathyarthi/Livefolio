@@ -57,7 +57,8 @@ export function WorkspaceSelect({
       onValueChange={(next) => onChange(next === ALL ? null : next)}
       disabled={disabled}
     >
-      <SelectTrigger id={id} aria-label="Workspace" className={className}>
+      {/* With an id, the field's own visible label names it. */}
+      <SelectTrigger id={id} aria-label={id ? undefined : "Workspace"} className={className}>
         <SelectValue placeholder="Choose a workspace" />
       </SelectTrigger>
       <SelectContent>

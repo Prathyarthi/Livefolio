@@ -300,14 +300,15 @@ export function JobsTable({
     if (!column) return label;
     const Arrow = dir === "asc" ? ArrowUp : ArrowDown;
     return (
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="xs"
         onClick={() => sortBy(column)}
-        className="inline-flex cursor-pointer items-center gap-1 rounded-sm font-medium hover:text-text-primary"
+        className="-ml-2 text-text-secondary"
       >
         {label}
-        {sort === column ? <Arrow className="size-3" aria-hidden /> : null}
-      </button>
+        {sort === column ? <Arrow data-icon="inline-end" aria-hidden /> : null}
+      </Button>
     );
   }
 
