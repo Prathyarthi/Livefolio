@@ -32,6 +32,7 @@ import { useOverview, type Overview } from "@/features/overview/api/use-overview
 import { SetupChecklist } from "@/features/overview/components/setup-checklist";
 import { useTasks, useUpdateTask, type Task } from "@/features/tasks/api/use-tasks";
 import { dueState, localDay } from "@/features/tasks/lib/tasks";
+import { useMyApprovals } from "@/features/workflows/api/use-workflows";
 import { stripRichTextToPlain } from "@/lib/rich-text";
 import { cn } from "@/lib/utils";
 
@@ -149,6 +150,32 @@ function JobRows({
         );
       })}
     </ul>
+  );
+}
+
+/** Jobs this person has to approve. Hidden when there are none. */
+function MyApprovals({ orgSlug }: { orgSlug: string }) {
+  const { data } = useMyApprovals(orgSlug);
+  if (!data || data.approvals.length === 0) return null;
+  return (
+    <Section title="Waiting for your approval">
+      <ul className="divide-y divide-border-default">
+        {data.approvals.map(({ id, job, run, createdAt }) => (
+          <li key={id}>
+            <Item asChild className={ROW}>
+              <Link href={jobPath(orgSlug, job.id)}>
+                <span className="min-w-0 flex-1 truncate text-sm font-medium text-text-primary">
+                  {stripRichTextToPlain(job.title)}
+                </span>
+                <span className="shrink-0 text-[13px] text-text-secondary">
+                  {run.workflow.name}, asked {formatRelativeTime(createdAt)}
+                </span>
+              </Link>
+            </Item>
+          </li>
+        ))}
+      </ul>
+    </Section>
   );
 }
 
@@ -469,6 +496,7 @@ export function OverviewPage({ orgSlug }: { orgSlug: string }) {
               <Candidates data={data} />
               <div className="grid items-start gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
                 <div className="flex min-w-0 flex-col gap-8">
+                  <MyApprovals orgSlug={orgSlug} />
                   {data.awaitingJobs.length > 0 ? (
                     <Section
                       title="Awaiting approval"
