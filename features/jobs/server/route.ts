@@ -7,7 +7,9 @@ import {
   listAccessibleWorkspaces,
   requireOrgMember,
   requireWorkspaceAccess,
+  requireWorkspaceAccessById,
   requireWorkspaceJobManager,
+  requireWorkspaceJobManagerById,
 } from "@/features/organization/lib/org-access";
 import {
   OrgPlanLimitError,
@@ -362,9 +364,9 @@ export const jobs = new Elysia({ prefix: "/jobs" })
       return { error: "Forbidden" };
     }
 
-    const workspaceAccess = await requireWorkspaceAccess(
+    const workspaceAccess = await requireWorkspaceAccessById(
       job.organizationId,
-      job.workspace.slug,
+      job.workspaceId,
       session.userId,
     );
     if (!workspaceAccess) {
@@ -563,7 +565,6 @@ export const jobs = new Elysia({ prefix: "/jobs" })
           workspaceId: true,
           status: true,
           publishedAt: true,
-          workspace: { select: { slug: true } },
         },
       });
       if (!existing) {
@@ -571,9 +572,9 @@ export const jobs = new Elysia({ prefix: "/jobs" })
         return { error: "Job not found" };
       }
 
-      const membership = await requireWorkspaceJobManager(
+      const membership = await requireWorkspaceJobManagerById(
         existing.organizationId,
-        existing.workspace.slug,
+        existing.workspaceId,
         session.userId,
       );
       if (!membership) {
@@ -788,8 +789,8 @@ export const jobs = new Elysia({ prefix: "/jobs" })
       select: {
         id: true,
         organizationId: true,
+        workspaceId: true,
         status: true,
-        workspace: { select: { slug: true } },
       },
     });
     if (!existing) {
@@ -797,9 +798,9 @@ export const jobs = new Elysia({ prefix: "/jobs" })
       return { error: "Job not found" };
     }
 
-    const membership = await requireWorkspaceJobManager(
+    const membership = await requireWorkspaceJobManagerById(
       existing.organizationId,
-      existing.workspace.slug,
+      existing.workspaceId,
       session.userId,
     );
     if (!membership) {

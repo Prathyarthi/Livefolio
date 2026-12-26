@@ -139,15 +139,18 @@ export async function getWorkspaceBySlug(
   });
 }
 
-export async function requireWorkspaceAccess(
+/** Resolves access by workspace ID. The workspace must belong to the organization. */
+export async function requireWorkspaceAccessById(
   organizationId: string,
-  workspaceSlug: string,
+  workspaceId: string,
   userId: string,
 ) {
   const membership = await getMembership(organizationId, userId);
   if (!membership) return null;
 
-  const workspace = await getWorkspaceBySlug(organizationId, workspaceSlug);
+  const workspace = await prisma.workspace.findFirst({
+    where: { id: workspaceId, organizationId },
+  });
   if (!workspace) return null;
 
   if (canManageOrganization(membership.role)) {
@@ -155,17 +158,36 @@ export async function requireWorkspaceAccess(
   }
 
   const assigned = await prisma.workspaceMember.findUnique({
-    where: {
-      workspaceId_userId: {
-        workspaceId: workspace.id,
-        userId,
-      },
-    },
+    where: { workspaceId_userId: { workspaceId: workspace.id, userId } },
     select: { id: true },
   });
   if (!assigned) return null;
 
   return { membership, role: membership.role as OrgRole, workspace };
+}
+
+export async function requireWorkspaceJobManagerById(
+  organizationId: string,
+  workspaceId: string,
+  userId: string,
+) {
+  const access = await requireWorkspaceAccessById(
+    organizationId,
+    workspaceId,
+    userId,
+  );
+  if (!access || !canManageJobs(access.role)) return null;
+  return access;
+}
+
+export async function requireWorkspaceAccess(
+  organizationId: string,
+  workspaceSlug: string,
+  userId: string,
+) {
+  const workspace = await getWorkspaceBySlug(organizationId, workspaceSlug);
+  if (!workspace) return null;
+  return requireWorkspaceAccessById(organizationId, workspace.id, userId);
 }
 
 export async function requireWorkspaceJobManager(
@@ -191,13 +213,13 @@ export async function requireWorkspaceJobManagerForJob(
     select: {
       id: true,
       organizationId: true,
-      workspace: { select: { slug: true } },
+      workspaceId: true,
     },
   });
   if (!job) return null;
-  const access = await requireWorkspaceJobManager(
+  const access = await requireWorkspaceJobManagerById(
     job.organizationId,
-    job.workspace.slug,
+    job.workspaceId,
     userId,
   );
   if (!access) return null;
