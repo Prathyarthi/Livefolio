@@ -106,6 +106,12 @@ export type Job = {
   }>;
 };
 
+/** What the public job endpoint returns: no internal hiring fields. */
+export type PublicJob = Omit<
+  Job,
+  "organizationId" | "workspaceId" | "workspace" | "_count" | "storedFiles"
+>;
+
 export type JobInput = {
   workspaceSlug?: string;
   title: string;
@@ -137,7 +143,7 @@ export function usePublicJob(slug: string | undefined) {
       const res = await fetch(`/api/jobs/public/${slug}`, { cache: "no-store" });
       if (res.status === 404) return null;
       if (!res.ok) await throwApiError(res, "Failed to load job");
-      return res.json() as Promise<Job>;
+      return res.json() as Promise<PublicJob>;
     },
   });
 }

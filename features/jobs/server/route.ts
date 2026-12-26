@@ -23,6 +23,7 @@ import {
   parseScreeningQuestions,
 } from "@/features/jobs/lib/screening-questions";
 import { companyProfilePublishError } from "@/features/organization/lib/company-profile";
+import { PUBLIC_JOB_SELECT } from "@/features/jobs/lib/public-job";
 
 const OPEN_JOB_STATUSES = new Set(["published", "paused"]);
 
@@ -258,7 +259,7 @@ export const jobs = new Elysia({ prefix: "/jobs" })
   .get("/public/:slug", async (ctx) => {
     const job = await prisma.job.findUnique({
       where: { slug: ctx.params.slug },
-      include: jobPublicInclude,
+      select: PUBLIC_JOB_SELECT,
     });
 
     if (!job || (job.status !== "published" && job.status !== "paused")) {
