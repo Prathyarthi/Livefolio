@@ -132,7 +132,7 @@ export async function saveWorkflow(scope: CompanyScope, input: WorkflowInput, id
   }
 
   const { organizationId } = scope;
-  const [stages, members, assigned, workspace] = await Promise.all([
+  const [stages, members, assigned, workspace, integrations] = await Promise.all([
     prisma.jobStage.findMany({ where: { organizationId }, select: { id: true } }),
     prisma.organizationMember.findMany({
       where: { organizationId },
@@ -147,6 +147,14 @@ export async function saveWorkflow(scope: CompanyScope, input: WorkflowInput, id
           select: { customJobFields: true },
         })
       : null,
+    prisma.orgIntegration.findMany({
+      where: {
+        organizationId,
+        // One that belongs to a workspace can't serve jobs of the others.
+        OR: [{ workspaceId: null }, ...(workspaceId ? [{ workspaceId }] : [])],
+      },
+      select: { id: true, kind: true },
+    }),
   ]);
   const inWorkspace = assigned && new Set(assigned.map((row) => row.userId));
   const checked = checkDefinition(input.definition, {
@@ -159,6 +167,7 @@ export async function saveWorkflow(scope: CompanyScope, input: WorkflowInput, id
         .map((row) => row.userId),
     ),
     fields: parseJobFieldDefs(workspace?.customJobFields),
+    integrations: new Map(integrations.map((item) => [item.id, item.kind])),
   });
   if (!checked.ok) throw new ServiceError(400, checked.error);
 

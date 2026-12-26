@@ -1,5 +1,6 @@
 import { firstStageForStatus, type StageLike } from "@/features/jobs/lib/stages";
 import {
+  CANDIDATE,
   parseDefinition,
   type RunStatus,
   type WorkflowDefinition,
@@ -24,6 +25,9 @@ export const STEP_LABELS: Record<WorkflowStep["type"], string> = {
   assign: "Assign someone",
   task: "Create a task",
   notify: "Send a notification",
+  email: "Send an email",
+  slack: "Post in Slack",
+  webhook: "Send to a webhook",
 };
 
 export const RUN_STATUS_LABELS: Record<RunStatus, string> = {
@@ -95,5 +99,35 @@ export function workflowTemplates(stages: readonly StageLike[]): WorkflowTemplat
       },
     });
   }
+  templates.push(
+    {
+      id: "reply",
+      name: "Reply to applicants",
+      description: "Everyone who applies gets an email from you right away.",
+      definition: {
+        trigger: { type: "application" },
+        conditions: [],
+        steps: [
+          {
+            type: "email",
+            to: CANDIDATE,
+            subject: "We received your application",
+            message:
+              "Thank you for applying. We read every application and will get back to you, whatever we decide.",
+          },
+        ],
+      },
+    },
+    {
+      id: "slack",
+      name: "New applicants in Slack",
+      description: "Post in a Slack channel when someone applies.",
+      definition: {
+        trigger: { type: "application" },
+        conditions: [],
+        steps: [{ type: "slack", integrationId: "", message: "New application" }],
+      },
+    },
+  );
   return templates;
 }
