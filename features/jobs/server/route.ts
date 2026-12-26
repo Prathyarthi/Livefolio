@@ -28,6 +28,11 @@ import {
   getJobStagesWithCounts,
   saveJobStages,
 } from "@/features/jobs/server/job-stages";
+import {
+  deleteJobView,
+  listJobViews,
+  saveJobView,
+} from "@/features/jobs/server/job-views";
 import { canManageOrganization } from "@/features/organization/lib/permissions";
 
 const EMPLOYMENT_TYPES = [
@@ -280,6 +285,33 @@ export const jobs = new Elysia({ prefix: "/jobs" })
       }),
     },
   )
+
+  // Company: the viewer's own saved views of the jobs page
+  .get("/org/:orgSlug/views", async (ctx) => {
+    const scope = await loadCompanyScope(ctx.request, ctx.params.orgSlug);
+    return { views: await listJobViews(scope) };
+  })
+
+  .post(
+    "/org/:orgSlug/views",
+    async (ctx) => {
+      const scope = await loadCompanyScope(ctx.request, ctx.params.orgSlug);
+      await saveJobView(scope, ctx.body);
+      return { views: await listJobViews(scope) };
+    },
+    {
+      body: t.Object({
+        name: t.String({ minLength: 1, maxLength: 60 }),
+        query: t.String({ maxLength: 4000 }),
+      }),
+    },
+  )
+
+  .delete("/org/:orgSlug/views/:viewId", async (ctx) => {
+    const scope = await loadCompanyScope(ctx.request, ctx.params.orgSlug);
+    await deleteJobView(scope, ctx.params.viewId);
+    return { views: await listJobViews(scope) };
+  })
 
   // Company: one change for many jobs
   .post(

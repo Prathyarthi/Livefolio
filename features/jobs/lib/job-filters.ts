@@ -103,3 +103,18 @@ export function parseJobSort(query: Query): { sort: JobSort; dir: "asc" | "desc"
   const dir = query.dir === "asc" || query.dir === "desc" ? query.dir : natural;
   return { sort, dir };
 }
+
+/**
+ * The part of the jobs page's address that a saved view remembers, always
+ * written the same way so two views can be compared. The page number is left out.
+ */
+export function jobViewQuery(query: Query): string {
+  const params = jobFilterParams(parseJobFilters(query));
+  if (query.view === "list") {
+    const { sort, dir } = parseJobSort(query);
+    params.set("view", "list");
+    params.set("sort", sort);
+    params.set("dir", dir);
+  }
+  return params.toString();
+}

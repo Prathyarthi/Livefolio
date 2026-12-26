@@ -4,6 +4,7 @@ import { useCallback, useMemo } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
   jobFilterParams,
+  jobViewQuery,
   parseJobFilters,
   parseJobSort,
   type JobFilters,
@@ -25,6 +26,8 @@ export function useJobView() {
     const params = Object.fromEntries(new URLSearchParams(query));
     return {
       filters: parseJobFilters(params),
+      /** What a saved view would remember of this page. */
+      viewQuery: jobViewQuery(params),
       view: (params.view === "list" ? "list" : "board") as JobView,
       page: Math.max(1, Number.parseInt(params.page ?? "", 10) || 1),
       ...parseJobSort(params),
@@ -84,5 +87,10 @@ export function useJobView() {
     [write],
   );
 
-  return { ...state, setFilters, setView, setSort, setPage };
+  const openView = useCallback(
+    (saved: string) => write(() => new URLSearchParams(saved)),
+    [write],
+  );
+
+  return { ...state, setFilters, setView, setSort, setPage, openView };
 }

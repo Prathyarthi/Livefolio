@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { activeFilterCount, jobFilterParams, parseJobFilters, parseJobSort } from "./job-filters";
+import { activeFilterCount, jobFilterParams, jobViewQuery, parseJobFilters, parseJobSort } from "./job-filters";
 
 describe("job filters", () => {
   test("survive a round trip through the URL", () => {
@@ -46,5 +46,17 @@ describe("job filters", () => {
     const params = jobFilterParams({ field });
     expect(parseJobFilters(Object.fromEntries(params)).field).toEqual(field);
     expect(parseJobFilters({ field: "f1" }).field).toBeNull();
+  });
+});
+
+describe("saved views", () => {
+  test("the same view always reads the same", () => {
+    const saved = jobViewQuery({ view: "list", priority: "high", q: " ops ", page: "3", junk: "1" });
+    expect(saved).toBe("q=ops&priority=high&view=list&sort=activity&dir=desc");
+    expect(jobViewQuery(Object.fromEntries(new URLSearchParams(saved)))).toBe(saved);
+  });
+
+  test("sorting doesn't matter on the board", () => {
+    expect(jobViewQuery({ sort: "title", dir: "asc" })).toBe("");
   });
 });

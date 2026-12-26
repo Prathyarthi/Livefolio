@@ -200,3 +200,34 @@ export function useSaveStages(orgSlug: string) {
     onSuccess: () => refreshJobs(queryClient, orgSlug),
   });
 }
+
+export type SavedJobView = { id: string; name: string; query: string };
+
+export function useSavedViews(orgSlug: string) {
+  return useQuery({
+    queryKey: hiringKey(orgSlug, "views"),
+    queryFn: () =>
+      apiRequest<{ views: SavedJobView[] }>(`/api/jobs/org/${orgSlug}/views`, {
+        fallback: "Failed to load your views",
+      }),
+  });
+}
+
+/** Saves or deletes one of the viewer's own views. */
+export function useChangeViews(orgSlug: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (change: { save: { name: string; query: string } } | { delete: string }) =>
+      "save" in change
+        ? apiRequest<{ views: SavedJobView[] }>(`/api/jobs/org/${orgSlug}/views`, {
+            method: "POST",
+            body: change.save,
+            fallback: "Failed to save the view",
+          })
+        : apiRequest<{ views: SavedJobView[] }>(
+            `/api/jobs/org/${orgSlug}/views/${change.delete}`,
+            { method: "DELETE", fallback: "Failed to delete the view" },
+          ),
+    onSuccess: (result) => queryClient.setQueryData(hiringKey(orgSlug, "views"), result),
+  });
+}

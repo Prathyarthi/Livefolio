@@ -21,6 +21,7 @@ import {
 import { assignablePeople } from "@/features/jobs/components/job-menu";
 import { JobsBoard } from "@/features/jobs/components/jobs-board";
 import { JobColumnsMenu, JobsTable } from "@/features/jobs/components/jobs-table";
+import { SavedViewsMenu } from "@/features/jobs/components/saved-views-menu";
 import { useJobActions } from "@/features/jobs/components/use-job-actions";
 import { useJobView, type JobView } from "@/features/jobs/components/use-job-view";
 import { activeJobFields } from "@/features/jobs/lib/job-fields";
@@ -31,7 +32,7 @@ import { newJobPath, orgDashboardPath } from "@/features/organization/lib/paths"
 import { cn } from "@/lib/utils";
 
 export function JobsPage({ orgSlug }: { orgSlug: string }) {
-  const { filters: requested, view, sort, dir, page, ...set } = useJobView();
+  const { filters: requested, view, sort, dir, page, viewQuery, ...set } = useJobView();
   const org = useOrganization(orgSlug);
   const options = useJobOptions(orgSlug);
   const { data: members } = useOrgMembers(orgSlug);
@@ -172,6 +173,7 @@ export function JobsPage({ orgSlug }: { orgSlug: string }) {
               people={people}
               onChange={set.setFilters}
             />
+            <SavedViewsMenu orgSlug={orgSlug} current={viewQuery} onOpen={set.openView} />
             <div className="ml-auto flex items-center gap-1">
               {board ? null : <JobColumnsMenu fields={fields} />}
               <ToggleGroup
