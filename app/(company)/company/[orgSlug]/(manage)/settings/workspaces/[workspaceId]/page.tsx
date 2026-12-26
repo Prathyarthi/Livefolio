@@ -1,175 +1,51 @@
 "use client";
 
-import {
-  PageSkeleton,
-  QueryError,
-} from "@/features/organization/components/workspace-ui";
-import { useEffect, useState } from "react";
+import { useState, type FormEvent } from "react";
 import { useParams } from "next/navigation";
+import { Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
 import {
-  useWorkspace,
   useUpdateWorkspace,
+  useWorkspace,
 } from "@/features/organization/api/use-organization";
+import { SettingsHeader } from "@/features/organization/components/settings-shell";
 import { WorkspaceTeamSection } from "@/features/organization/components/workspace-team-section";
+import { ListSkeleton, QueryError } from "@/features/organization/components/workspace-ui";
+
+type Workspace = NonNullable<ReturnType<typeof useWorkspace>["data"]>;
 
 export default function WorkspaceSettingsPage() {
-  const params = useParams<{ orgSlug: string; workspaceId: string }>();
-  const orgSlug = params.orgSlug;
-  const workspaceId = params.workspaceId;
-
+  const { orgSlug, workspaceId } = useParams<{ orgSlug: string; workspaceId: string }>();
   const { data: workspace, isLoading, error, refetch } = useWorkspace(orgSlug, workspaceId);
-  const updateWorkspace = useUpdateWorkspace(orgSlug, workspaceId);
 
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [customFields, setCustomFields] = useState<Array<{ id: string; label: string; }>>([]);
-
-  useEffect(() => {
-    if (!workspace) return;
-    setName(workspace.name);
-    setDescription(workspace.description ?? "");
-    setCustomFields(
-      Array.isArray(workspace.customJobFields) ? workspace.customJobFields : [],
-    );
-  }, [workspace]);
-
-  if (error) {
+  if (isLoading) return <ListSkeleton rows={4} />;
+  if (error || !workspace) {
     return (
-      <div className="mx-auto w-full max-w-3xl p-4 md:p-8">
-        <QueryError
-          error={error}
-          fallback="Couldn't load this workspace."
-          onRetry={() => void refetch()}
-        />
-      </div>
+      <QueryError
+        error={error}
+        fallback="Couldn't load this workspace."
+        onRetry={() => void refetch()}
+      />
     );
-  }
-
-  if (isLoading || !workspace) {
-    return (
-      <PageSkeleton />
-    );
-  }
-
-  async function handleSave() {
-    try {
-      await updateWorkspace.mutateAsync({
-        name: name.trim(),
-        description: description.trim() || null,
-        customJobFields: customFields.filter((f) => f.label.trim()),
-      });
-      toast.success("Workspace settings saved");
-    } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Failed to save settings",
-      );
-    }
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-8 p-4 md:p-8">
-      <header className="space-y-1">
-        <p className="font-mono text-xs uppercase tracking-wider text-text-secondary">Workspace Settings</p>
-        <h1 className="text-2xl font-semibold tracking-tight text-text-primary md:text-3xl">Manage workspace</h1>
-        <p className="text-body-sm text-text-secondary">
-          Configure the workspace name and set up custom fields that apply to all jobs here.
-        </p>
-      </header>
-
-      {!workspace.permissions.manageOrganization ? (
-        <p className="text-body-sm text-text-secondary">
-          Only owners and admins can edit workspace settings.
-        </p>
-      ) : (
-        <div className="space-y-6 rounded-[var(--radius-lg)] border border-border-default bg-surface-raised p-4 md:p-8">
-          <div className="space-y-5">
-            <div className="space-y-2">
-              <Label htmlFor="name">Workspace name</Label>
-              <Input
-                id="name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="description">Description</Label>
-              <Textarea
-                id="description"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                rows={3}
-              />
-            </div>
-
-            <div className="space-y-3 pt-4 border-t border-border-default">
-              <div>
-                <Label className="text-base">Custom Job Fields</Label>
-                <p className="text-xs text-text-muted">
-                  Define additional fields (like "Travel required" or "Team size") that will automatically appear when creating new jobs in this workspace.
-                </p>
-              </div>
-              
-              <div className="space-y-3">
-                {customFields.map((field, index) => (
-                  <div
-                    key={field.id}
-                    className="flex items-center gap-2"
-                  >
-                    <Input
-                      value={field.label}
-                      onChange={(e) =>
-                        setCustomFields((prev) =>
-                          prev.map((item, i) =>
-                            i === index ? { ...item, label: e.target.value } : item,
-                          ),
-                        )
-                      }
-                      placeholder="Field label"
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() =>
-                        setCustomFields((prev) =>
-                          prev.filter((_, i) => i !== index),
-                        )
-                      }
-                    >
-                      Remove
-                    </Button>
-                  </div>
-                ))}
-              </div>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() =>
-                  setCustomFields((prev) => [
-                    ...prev,
-                    { id: crypto.randomUUID(), label: "" },
-                  ])
-                }
-              >
-                Add custom field
-              </Button>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 border-t border-border-default pt-6">
-            <Button onClick={handleSave} disabled={updateWorkspace.isPending}>
-              Save changes
-            </Button>
-          </div>
-        </div>
-      )}
-
+    <div className="flex flex-col gap-8">
+      <SettingsHeader
+        title={workspace.name}
+        description={
+          workspace.permissions.manageOrganization
+            ? undefined
+            : workspace.description || "Only owners and admins can change this workspace."
+        }
+      />
+      {workspace.permissions.manageOrganization ? (
+        <WorkspaceForm key={workspace.id} orgSlug={orgSlug} workspace={workspace} />
+      ) : null}
       <WorkspaceTeamSection
         orgSlug={orgSlug}
         workspaceId={workspaceId}
@@ -177,5 +53,102 @@ export default function WorkspaceSettingsPage() {
         viewerRole={workspace.role}
       />
     </div>
+  );
+}
+
+function WorkspaceForm({ orgSlug, workspace }: { orgSlug: string; workspace: Workspace }) {
+  const updateWorkspace = useUpdateWorkspace(orgSlug, workspace.id);
+  const [name, setName] = useState(workspace.name);
+  const [description, setDescription] = useState(workspace.description ?? "");
+  const [fields, setFields] = useState<Array<{ id: string; label: string }>>(() =>
+    Array.isArray(workspace.customJobFields) ? workspace.customJobFields : [],
+  );
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    try {
+      await updateWorkspace.mutateAsync({
+        name: name.trim(),
+        description: description.trim() || null,
+        customJobFields: fields.filter((field) => field.label.trim()),
+      });
+      toast.success("Workspace saved");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Couldn't save the workspace");
+    }
+  }
+
+  return (
+    <form onSubmit={save} className="flex flex-col gap-8">
+      <FieldGroup>
+        <Field>
+          <FieldLabel htmlFor="workspace-name">Name</FieldLabel>
+          <Input
+            id="workspace-name"
+            required
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="workspace-description">Description</FieldLabel>
+          <Textarea
+            id="workspace-description"
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
+            rows={2}
+          />
+        </Field>
+      </FieldGroup>
+
+      <FieldGroup className="gap-3 border-t border-border-default pt-8">
+        <div className="flex flex-col gap-0.5">
+          <h3 className="text-sm font-semibold text-text-primary">Extra job fields</h3>
+          <p className="text-[13px] text-text-secondary">
+            Shown when someone creates a job in this workspace, like “Travel required”.
+          </p>
+        </div>
+        {fields.map((field, index) => (
+          <div key={field.id} className="flex items-center gap-2">
+            <Input
+              aria-label={`Field ${index + 1}`}
+              value={field.label}
+              onChange={(event) =>
+                setFields((all) =>
+                  all.map((item) =>
+                    item.id === field.id ? { ...item, label: event.target.value } : item,
+                  ),
+                )
+              }
+              placeholder="Field name"
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-9"
+              aria-label={`Remove ${field.label || "this field"}`}
+              onClick={() => setFields((all) => all.filter((item) => item.id !== field.id))}
+            >
+              <X aria-hidden />
+            </Button>
+          </div>
+        ))}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="self-start"
+          onClick={() => setFields((all) => [...all, { id: crypto.randomUUID(), label: "" }])}
+        >
+          <Plus data-icon="inline-start" aria-hidden />
+          Add field
+        </Button>
+      </FieldGroup>
+
+      <Button type="submit" className="self-start" disabled={updateWorkspace.isPending}>
+        {updateWorkspace.isPending ? "Saving…" : "Save changes"}
+      </Button>
+    </form>
   );
 }

@@ -25,13 +25,11 @@ export function OrgBrandingImageField({
   orgId,
   kind,
   imageUrl,
-  onImageUrlChange,
 }: {
   orgSlug: string;
   orgId: string;
   kind: "org_logo" | "org_banner";
   imageUrl: string;
-  onImageUrlChange: (url: string) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
@@ -42,8 +40,8 @@ export function OrgBrandingImageField({
   const maxBytes = isBanner ? MAX_ORG_BANNER_BYTES : MAX_ORG_LOGO_BYTES;
   const label = isBanner ? "Company banner" : "Company logo";
   const hint = isBanner
-    ? "1600×400 recommended · JPEG, PNG, or WebP · up to 5MB"
-    : "400×400 recommended · JPEG, PNG, or WebP · up to 2MB";
+    ? "JPEG, PNG or WebP up to 5 MB. 1600 × 400 works best."
+    : "JPEG, PNG or WebP up to 2 MB. 400 × 400 works best.";
 
   function closeCropper() {
     if (cropSrc) URL.revokeObjectURL(cropSrc);
@@ -83,7 +81,6 @@ export function OrgBrandingImageField({
         orgId,
       });
       if (result.publicUrl) {
-        onImageUrlChange(result.publicUrl);
         await queryClient.invalidateQueries({ queryKey: ["organizations"] });
         await queryClient.invalidateQueries({ queryKey: ["jobs"] });
         toast.success(`${isBanner ? "Banner" : "Logo"} uploaded`);
@@ -105,7 +102,6 @@ export function OrgBrandingImageField({
       await updateOrg.mutateAsync(
         isBanner ? { bannerUrl: null } : { logoUrl: null },
       );
-      onImageUrlChange("");
       toast.success(`${isBanner ? "Banner" : "Logo"} removed`);
     } catch (error) {
       toast.error(
@@ -115,11 +111,15 @@ export function OrgBrandingImageField({
   }
 
   return (
-    <div className="space-y-2">
+    <section className="flex flex-col gap-3">
+      <div className="flex flex-col gap-0.5">
+        <h3 className="text-sm font-semibold text-text-primary">{label}</h3>
+        <p className="text-[13px] text-text-secondary">{hint}</p>
+      </div>
       <div
         className={cn(
-          "relative overflow-hidden rounded-[var(--radius-lg)] border-2 border-dashed border-border-default bg-surface-sunken/60",
-          isBanner ? "aspect-[4/1] min-h-[140px]" : "aspect-square w-28",
+          "relative overflow-hidden rounded-[var(--radius-lg)] bg-surface-sunken",
+          isBanner ? "aspect-[4/1]" : "aspect-square w-24",
         )}
       >
         {imageUrl ? (
@@ -130,12 +130,8 @@ export function OrgBrandingImageField({
             className="h-full w-full object-cover"
           />
         ) : (
-          <div className="flex h-full flex-col items-center justify-center gap-1 px-4 text-center">
-            <ImageIcon className="h-6 w-6 text-text-muted" />
-            <p className="text-sm font-medium text-text-primary">{label}</p>
-            {!isBanner ? null : (
-              <p className="hidden text-xs text-text-muted sm:block">{hint}</p>
-            )}
+          <div className="flex h-full items-center justify-center">
+            <ImageIcon className="size-5 text-text-muted" aria-hidden />
           </div>
         )}
       </div>
@@ -167,7 +163,6 @@ export function OrgBrandingImageField({
           </Button>
         ) : null}
       </div>
-      <p className="text-xs text-text-muted">{hint}</p>
       <input
         ref={inputRef}
         type="file"
@@ -187,6 +182,6 @@ export function OrgBrandingImageField({
         onCancel={closeCropper}
         onConfirm={uploadCroppedFile}
       />
-    </div>
+    </section>
   );
 }

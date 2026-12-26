@@ -6,7 +6,7 @@ import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { OverviewSetup } from "@/features/overview/api/use-overview";
 import { CreateWorkspaceDialog } from "@/features/organization/components/create-workspace-dialog";
-import { newJobPath, orgPath } from "@/features/organization/lib/paths";
+import { newJobPath, settingsPath } from "@/features/organization/lib/paths";
 import { cn } from "@/lib/utils";
 
 const CHANGED = "livefolio:setup-dismissed";
@@ -62,14 +62,14 @@ export function SetupChecklist({
       title: "Add company details",
       detail: "Needed before a job can go live.",
       action: "Add details",
-      href: orgPath(orgSlug, "settings"),
+      href: settingsPath(orgSlug),
     },
     {
       done: setup.team,
       title: "Invite your team",
       detail: "Recruiters and hiring managers you'll assign to jobs.",
       action: "Invite people",
-      href: `${orgPath(orgSlug, "settings")}#team`,
+      href: settingsPath(orgSlug, "team"),
     },
     {
       done: setup.job,

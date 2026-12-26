@@ -78,14 +78,14 @@ export function CompanyVerificationSection({
   }
 
   return (
-    <section className="space-y-4 border-t border-border-default pt-8">
+    <section className="flex flex-col gap-4 border-t border-border-default pt-8">
       <div className="space-y-1">
-        <h2 className="flex items-center gap-2 text-h3 text-text-primary">
+        <h3 className="flex items-center gap-1.5 text-sm font-semibold text-text-primary">
           Verification
           {isVerified ? (
-            <BadgeCheck className="size-5 shrink-0 text-brand-secondary" aria-label="Verified company" />
+            <BadgeCheck className="size-4 shrink-0 text-brand-secondary" aria-label="Verified company" />
           ) : null}
-        </h2>
+        </h3>
         <p className="text-body-sm text-text-secondary">
           Confirm an email on your website&apos;s domain. A badge then shows
           beside the company name on job pages. The address stays private.
@@ -107,7 +107,7 @@ export function CompanyVerificationSection({
         </div>
       ) : !host ? (
         <p className="text-body-sm text-text-secondary">
-          Add a company website above and save it first. The email has to be
+          Add your website domain in Company details first. The email has to be
           on that domain.
         </p>
       ) : pendingMasked ? (
