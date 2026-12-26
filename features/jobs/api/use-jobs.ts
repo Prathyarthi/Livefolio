@@ -3,6 +3,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiRequestError, throwApiError } from "@/lib/api-request";
 import { invalidateHiring } from "@/features/organization/api/hiring-queries";
+import type { JobPriority } from "@/features/jobs/lib/stages";
 import type { ScreeningQuestion } from "@/features/jobs/lib/screening-questions";
 
 export { ApiRequestError };
@@ -93,6 +94,10 @@ export type JobInput = {
   benefits?: string | null;
   applicationDeadline?: string | null;
   status?: "draft" | "published" | "paused" | "closed";
+  stageId?: string;
+  priority?: JobPriority;
+  recruiterId?: string | null;
+  hiringManagerId?: string | null;
   requirements?: JobRequirement[];
 };
 

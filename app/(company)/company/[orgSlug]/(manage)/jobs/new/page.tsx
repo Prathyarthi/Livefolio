@@ -8,9 +8,17 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { useCreateJob } from "@/features/jobs/api/use-jobs";
+import { useJobOptions } from "@/features/jobs/api/use-job-board";
+import { assignablePeople } from "@/features/jobs/components/job-menu";
+import {
+  JobTeamFields,
+  type JobTeamValues,
+} from "@/features/jobs/components/job-team-fields";
+import { useJobErrorToast } from "@/features/jobs/components/use-job-actions";
 import { JobRoleFields } from "@/features/jobs/components/job-role-fields";
 import { JobCandidatePreview } from "@/features/jobs/components/job-candidate-preview";
 import {
+  useOrgMembers,
   useOrganization,
   useWorkspace,
 } from "@/features/organization/api/use-organization";
@@ -62,6 +70,23 @@ export default function NewJobPage() {
   const { data: workspace } = useWorkspace(orgSlug, workspaceId);
   const { data: organization } = useOrganization(orgSlug);
   const createJob = useCreateJob(orgSlug);
+
+  const showError = useJobErrorToast(orgSlug);
+  const { data: options } = useJobOptions(orgSlug);
+  const { data: members } = useOrgMembers(orgSlug);
+  const people = assignablePeople(members, workspaceId);
+  // Publishing decides the stage by itself, so this only offers unpublished ones.
+  const draftStages =
+    options?.stages.filter((stage) => stage.category === "draft") ?? [];
+  const [team, setTeam] = useState<JobTeamValues>({
+    stageId: null,
+    priority: "none",
+    recruiterId: null,
+    hiringManagerId: null,
+  });
+  // Someone picked before the workspace changed may not be in the new one.
+  const assigned = (id: string | null) =>
+    people.some((person) => person.id === id) ? id : null;
 
   const [form, setForm] = useState<JobRoleFormState>(emptyJobRoleForm);
   const appliedFields = useRef<WorkspaceFieldDef[]>([]);
@@ -117,6 +142,10 @@ export default function NewJobPage() {
         ...formStateToJobInput(form),
         workspaceId,
         status: publish ? "published" : "draft",
+        ...(!publish && team.stageId ? { stageId: team.stageId } : {}),
+        priority: team.priority,
+        recruiterId: assigned(team.recruiterId),
+        hiringManagerId: assigned(team.hiringManagerId),
       });
       if (sourcePdf) {
         try {
@@ -136,40 +165,7 @@ export default function NewJobPage() {
       toast.success(publish ? "Job published" : "Draft saved");
       router.push(jobPath(orgSlug, job.id));
     } catch (error) {
-      const upgradeSlug =
-        error &&
-        typeof error === "object" &&
-        "upgradeOrgSlug" in error &&
-        typeof (error as { upgradeOrgSlug?: unknown }).upgradeOrgSlug === "string"
-          ? (error as { upgradeOrgSlug: string }).upgradeOrgSlug
-          : orgSlug;
-      const upgradeRequired =
-        error &&
-        typeof error === "object" &&
-        "upgradeRequired" in error &&
-        (error as { upgradeRequired?: unknown }).upgradeRequired === true;
-      const profileIncomplete =
-        error instanceof Error &&
-        error.message.toLowerCase().includes("company settings");
-      toast.error(
-        error instanceof Error ? error.message : "Failed to create job",
-        upgradeRequired
-          ? {
-              action: {
-                label: "Upgrade",
-                onClick: () =>
-                  router.push(`/company/${upgradeSlug}/billing`),
-              },
-            }
-          : profileIncomplete
-            ? {
-                action: {
-                  label: "Settings",
-                  onClick: () => router.push(`/company/${orgSlug}/settings`),
-                },
-              }
-            : undefined,
-      );
+      showError(error, "Failed to create job");
     }
   }
 
@@ -186,7 +182,7 @@ export default function NewJobPage() {
           owner or admin to add you.
         </p>
         <Button asChild variant="outline">
-          <Link href={orgDashboardPath(orgSlug)}>Dashboard</Link>
+          <Link href={orgDashboardPath(orgSlug)}>Go to overview</Link>
         </Button>
       </div>
     );
@@ -284,6 +280,25 @@ export default function NewJobPage() {
                 </p>
               </div>
             ) : null}
+            <section className="grid gap-4 border-b border-border-default pb-6">
+              <div>
+                <h2 className="text-sm font-semibold text-text-primary">Hiring team</h2>
+                <p className="text-xs text-text-muted">
+                  Only your team sees this. People you assign are notified.
+                </p>
+              </div>
+              <JobTeamFields
+                values={{
+                  ...team,
+                  recruiterId: assigned(team.recruiterId),
+                  hiringManagerId: assigned(team.hiringManagerId),
+                }}
+                stages={draftStages.length > 1 ? draftStages : []}
+                stageLabel="Save draft in"
+                people={people}
+                onChange={(changes) => setTeam((prev) => ({ ...prev, ...changes }))}
+              />
+            </section>
             <JobRoleFields
               values={form}
               onChange={patchForm}
