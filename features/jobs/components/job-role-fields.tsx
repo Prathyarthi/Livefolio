@@ -37,11 +37,11 @@ function FieldGroup({
   children: ReactNode;
 }) {
   return (
-    <section className="space-y-4 border-t border-border-default pt-6 first:border-t-0 first:pt-0">
-      <div className="space-y-1">
-        <h2 className="text-h3 text-text-primary">{title}</h2>
+    <section className="flex flex-col gap-4 border-t border-border-default pt-8 first:border-t-0 first:pt-0">
+      <div className="flex flex-col gap-0.5">
+        <h2 className="text-sm font-semibold text-text-primary">{title}</h2>
         {description ? (
-          <p className="text-body-sm text-text-secondary">{description}</p>
+          <p className="text-[13px] text-text-secondary">{description}</p>
         ) : null}
       </div>
       {children}
@@ -59,7 +59,7 @@ export function JobRoleFields({
   descriptionExtra?: ReactNode;
 }) {
   return (
-    <div className="space-y-2">
+    <div className="flex flex-col gap-8">
       <FieldGroup
         title="The role"
         description="What candidates see first on the public job page."
@@ -104,7 +104,7 @@ export function JobRoleFields({
       </FieldGroup>
 
       <FieldGroup
-        title="Location & type"
+        title="Location and type"
         description="Where the work happens and how the role is structured."
       >
         <div className="grid gap-4 sm:grid-cols-2">
@@ -124,7 +124,7 @@ export function JobRoleFields({
               value={values.workplaceType}
               onValueChange={(workplaceType) => onChange({ workplaceType })}
             >
-              <SelectTrigger>
+              <SelectTrigger className="w-full">
                 <SelectValue placeholder="Select workplace" />
               </SelectTrigger>
               <SelectContent>
@@ -140,7 +140,7 @@ export function JobRoleFields({
               value={values.employmentType}
               onValueChange={(employmentType) => onChange({ employmentType })}
             >
-              <SelectTrigger>
+              <SelectTrigger className="w-full">
                 <SelectValue placeholder="Select type" />
               </SelectTrigger>
               <SelectContent>
@@ -198,7 +198,7 @@ export function JobRoleFields({
               value={values.salaryCurrency}
               onValueChange={(salaryCurrency) => onChange({ salaryCurrency })}
             >
-              <SelectTrigger>
+              <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -381,7 +381,7 @@ export function JobRoleFields({
                     })
                   }
                 >
-                  <SelectTrigger>
+                  <SelectTrigger className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

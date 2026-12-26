@@ -7,6 +7,7 @@ import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useCreateJob } from "@/features/jobs/api/use-jobs";
 import { useJobOptions } from "@/features/jobs/api/use-job-board";
 import { assignablePeople } from "@/features/jobs/components/job-menu";
@@ -227,44 +228,35 @@ export default function NewJobPage() {
 
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1">
-          <p className="font-mono text-xs uppercase tracking-wider text-text-secondary">New job</p>
-          <h1 className="text-2xl font-semibold tracking-tight text-text-primary md:text-3xl">Create a role</h1>
-          <p className="text-body-sm text-text-secondary">
-            Candidates will apply with their Livefolio. Fill in compensation,
-            location, and requirements so the public page feels complete.
-          </p>
+          <h1 className="text-xl font-semibold tracking-tight text-text-primary">New job</h1>
         </div>
-        <div
-          className="inline-flex rounded-[var(--radius-md)] border border-border-default bg-surface-raised p-1"
-          role="group"
-          aria-label="Layout view"
+        <ToggleGroup
+          type="single"
+          size="sm"
+          variant="outline"
+          value={layoutMode}
+          onValueChange={(next) => {
+            const option = LAYOUT_OPTIONS.find((item) => item.value === next);
+            if (option) setLayoutMode(option.value);
+          }}
+          aria-label="Show"
         >
           {LAYOUT_OPTIONS.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              onClick={() => setLayoutMode(option.value)}
-              className={cn(
-                "rounded-[calc(var(--radius-md)-2px)] px-3 py-1.5 text-sm transition-colors",
-                layoutMode === option.value
-                  ? "bg-brand-primary text-white"
-                  : "text-text-secondary hover:bg-surface-sunken/60 hover:text-text-primary",
-              )}
-            >
+            <ToggleGroupItem key={option.value} value={option.value}>
               {option.label}
-            </button>
+            </ToggleGroupItem>
           ))}
-        </div>
+        </ToggleGroup>
       </header>
 
       <div
         className={cn(
-          "grid items-start gap-6",
+          "grid items-start gap-6 lg:gap-12",
           layoutMode === "both" && "lg:grid-cols-2",
         )}
       >
         {showRecruiter ? (
-          <div className="space-y-6 rounded-[var(--radius-lg)] border border-border-default bg-surface-raised p-4 md:p-8">
+          <div className="flex min-w-0 max-w-[46rem] flex-col gap-8">
             {workspaces.length > 1 ? (
               <div className="space-y-2">
                 <Label htmlFor="job-workspace">Workspace</Label>
@@ -280,10 +272,10 @@ export default function NewJobPage() {
                 </p>
               </div>
             ) : null}
-            <section className="grid gap-4 border-b border-border-default pb-6">
+            <section className="grid gap-4 border-b border-border-default pb-8">
               <div>
                 <h2 className="text-sm font-semibold text-text-primary">Hiring team</h2>
-                <p className="text-xs text-text-muted">
+                <p className="text-[13px] text-text-secondary">
                   Only your team sees this. People you assign are notified.
                 </p>
               </div>

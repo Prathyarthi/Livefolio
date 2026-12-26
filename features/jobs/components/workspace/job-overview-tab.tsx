@@ -9,22 +9,19 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useActivity } from "@/features/activity/api/use-activity";
 import { ActivityList } from "@/features/activity/components/activity-list";
+import { CandidateTrackSummary } from "@/features/applications/components/candidate-track";
+import type { StageCounts } from "@/features/applications/lib/pipeline";
 import { PRIORITY_LABELS, PersonAvatar, PriorityIcon } from "@/features/jobs/components/job-bits";
-import {
-  JobRequirementCard,
-  JobTextSection,
-} from "@/features/jobs/components/job-text-section";
 import { useJobWorkspace } from "@/features/jobs/components/workspace/job-context";
 import {
   EMPLOYMENT_TYPE_LABELS,
-  PIPELINE_STAGES,
-  PIPELINE_STAGE_LABELS,
   WORKPLACE_TYPE_LABELS,
   formatDeadline,
   formatExperienceRange,
   formatSalaryRange,
 } from "@/features/jobs/constants/labels";
 import type { Person } from "@/features/jobs/api/use-job-board";
+import { textBlocks } from "@/features/jobs/lib/text-blocks";
 import { jobPath } from "@/features/organization/lib/paths";
 import { getAppOrigin } from "@/lib/domain";
 
@@ -47,6 +44,41 @@ function day(value: string) {
   });
 }
 
+function labels(requirements: Array<{ label: string }>) {
+  return requirements.map((item) => `- ${item.label}`).join("\n");
+}
+
+function JobText({
+  title,
+  text,
+  lines,
+}: {
+  title: string;
+  text: string | null;
+  lines?: boolean;
+}) {
+  const blocks = textBlocks(text, { lines });
+  if (blocks.length === 0) return null;
+  return (
+    <section className="flex max-w-[42rem] flex-col gap-2 text-[15px] leading-relaxed text-text-primary">
+      <h2 className="text-sm font-semibold">{title}</h2>
+      {blocks.map((block, index) =>
+        block.type === "text" ? (
+          <RichText key={index} as="p" text={block.text} />
+        ) : (
+          <ul key={index} className="flex list-disc flex-col gap-1 pl-5 marker:text-text-muted">
+            {block.items.map((item, itemIndex) => (
+              <li key={itemIndex}>
+                <RichText as="span" text={item} />
+              </li>
+            ))}
+          </ul>
+        ),
+      )}
+    </section>
+  );
+}
+
 export function JobOverviewTab() {
   const { orgSlug, job } = useJobWorkspace();
   const activity = useActivity(orgSlug, job.id);
@@ -54,9 +86,10 @@ export function JobOverviewTab() {
   const base = jobPath(orgSlug, job.id);
   const publicUrl = `${getAppOrigin()}/jobs/${job.slug}`;
   const isPublic = job.status === "published" || job.status === "paused";
-  const stageCount = new Map(
-    job.applicantStages?.map((row) => [row.stage, row.count] as const),
+  const counts: StageCounts = Object.fromEntries(
+    job.applicantStages?.map((row) => [row.stage, row.count]) ?? [],
   );
+  const hasCandidates = (job._count?.applications ?? 0) > 0;
   const required = job.requirements.filter((item) => item.type === "required");
   const preferred = job.requirements.filter((item) => item.type === "preferred");
 
@@ -94,45 +127,27 @@ export function JobOverviewTab() {
 
   return (
     <div className="mx-auto grid w-full max-w-[1200px] items-start gap-8 p-4 pb-12 md:p-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
-      <div className="flex min-w-0 flex-col gap-6">
-        <section aria-label="Candidates by stage">
-          <ul className="grid grid-cols-3 gap-px overflow-hidden rounded-[var(--radius-lg)] border border-border-default bg-border-default sm:grid-cols-6">
-            {PIPELINE_STAGES.filter((stage) => stage !== "rejected").map((stage) => {
-              const count = stageCount.get(stage) ?? 0;
-              return (
-                <li key={stage} className="bg-surface-raised">
-                  <Link
-                    href={`${base}/applicants`}
-                    className="flex flex-col px-3 py-2.5 transition-colors hover:bg-surface-sunken"
-                  >
-                    <span className="truncate text-xs text-text-secondary">
-                      {PIPELINE_STAGE_LABELS[stage]}
-                    </span>
-                    <span
-                      className={
-                        count
-                          ? "font-semibold tabular-nums text-text-primary"
-                          : "font-semibold tabular-nums text-text-muted"
-                      }
-                    >
-                      {count}
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
+      <div className="flex min-w-0 flex-col gap-8">
+        <section aria-labelledby="job-candidates" className="flex flex-col gap-3">
+          <h2 id="job-candidates" className="text-sm font-semibold text-text-primary">
+            Candidates
+          </h2>
+          {hasCandidates ? (
+            <CandidateTrackSummary counts={counts} href={`${base}/applicants`} />
+          ) : (
+            <p className="text-sm text-text-secondary">
+              {job.status === "published"
+                ? "Nobody has applied yet. Share the public link to get the first candidates."
+                : "Candidates can apply once the job is published."}
+            </p>
+          )}
         </section>
-        <JobTextSection title="Description" body={job.description} />
-        <JobTextSection title="Responsibilities" body={job.responsibilities} />
-        <JobTextSection title="Qualifications" body={job.qualifications} />
-        <JobTextSection title="Benefits" body={job.benefits} />
-        {required.length > 0 || preferred.length > 0 ? (
-          <section className="grid gap-6 sm:grid-cols-2">
-            <JobRequirementCard title="Required" items={required.map((item) => item.label)} />
-            <JobRequirementCard title="Preferred" items={preferred.map((item) => item.label)} />
-          </section>
-        ) : null}
+        <JobText title="Description" text={job.description} />
+        <JobText title="Responsibilities" text={job.responsibilities} lines />
+        <JobText title="Qualifications" text={job.qualifications} lines />
+        <JobText title="Benefits" text={job.benefits} lines />
+        <JobText title="Required skills" text={labels(required)} lines />
+        <JobText title="Preferred skills" text={labels(preferred)} lines />
       </div>
 
       <aside className="flex min-w-0 flex-col gap-6">

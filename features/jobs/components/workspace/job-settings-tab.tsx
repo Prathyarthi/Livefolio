@@ -44,7 +44,7 @@ export function JobSettingsTab() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4 pb-12 md:p-8">
+    <div className="flex w-full max-w-[46rem] flex-col gap-10 p-4 pb-12 md:p-8">
       <Section
         title="Hiring team"
         text="Only your team sees this. Changes here are saved right away."
@@ -94,7 +94,7 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <section className="flex flex-col gap-5 rounded-[var(--radius-lg)] border border-border-default bg-surface-raised p-4 md:p-6">
+    <section className="flex flex-col gap-5 border-t border-border-default pt-8 first:border-t-0 first:pt-0">
       <div>
         <h2 className="text-base font-semibold text-text-primary">{title}</h2>
         <p className="text-sm text-text-secondary">{text}</p>
@@ -154,7 +154,7 @@ function DetailsForm({
         values={form}
         onChange={(patch) => setForm((current) => ({ ...current, ...patch }))}
       />
-      <div className="sticky bottom-0 -mx-4 -mb-4 flex items-center gap-2 rounded-b-[var(--radius-lg)] border-t border-border-default bg-surface-raised px-4 py-3 md:-mx-6 md:-mb-6 md:px-6">
+      <div className="sticky bottom-0 -mx-1 mt-3 flex items-center gap-2 border-t border-border-default bg-surface-base px-1 py-3">
         <Button size="sm" onClick={() => void save()} disabled={!changed || updateJob.isPending}>
           {updateJob.isPending ? "Saving…" : "Save details"}
         </Button>
