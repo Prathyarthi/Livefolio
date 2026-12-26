@@ -3,8 +3,15 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { Plus } from "lucide-react";
+import { Bar, BarChart, XAxis } from "recharts";
 import { toast } from "sonner";
 import { BrandButton } from "@/components/ui/button";
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig,
+} from "@/components/ui/chart";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Item } from "@/components/ui/item";
@@ -30,6 +37,10 @@ import { cn } from "@/lib/utils";
 
 const TASKS_SHOWN = 6;
 
+const trendConfig = {
+  count: { label: "Applications", color: "var(--chart-1)" },
+} satisfies ChartConfig;
+
 function dayLabel(date: string) {
   return new Date(`${date.slice(0, 10)}T12:00:00`).toLocaleDateString("en-US", {
     month: "short",
@@ -38,16 +49,18 @@ function dayLabel(date: string) {
 }
 
 function Section({
+  id,
   title,
   links = [],
   children,
 }: {
+  id?: string;
   title: string;
   links?: Array<{ href: string; label: string; title?: string }>;
   children: ReactNode;
 }) {
   return (
-    <section className="min-w-0">
+    <section id={id} className="min-w-0 scroll-mt-20">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border-default pb-2">
         <h2 className="text-sm font-semibold text-text-primary">{title}</h2>
         {links.length > 0 ? (
@@ -258,33 +271,122 @@ function NewApplicants({ orgSlug, data }: { orgSlug: string; data: Overview }) {
   );
 }
 
+function Figures({
+  data,
+  jobsHref,
+}: {
+  data: Overview;
+  jobsHref: (filters: Partial<JobFilters>) => string;
+}) {
+  const { counts } = data;
+  const figures = [
+    { label: "Active jobs", value: counts.active, href: jobsHref({ statuses: ["published"] }) },
+    ...(data.awaitingStageIds.length
+      ? [
+          {
+            label: "Awaiting approval",
+            value: counts.awaitingApproval,
+            href: jobsHref({ stages: data.awaitingStageIds }),
+          },
+        ]
+      : []),
+    { label: "New candidates", value: counts.newApplicants, href: "#applicants" },
+    {
+      label: "Open tasks",
+      value: counts.openTasks,
+      note: counts.overdueTasks ? `${counts.overdueTasks} overdue` : null,
+      href: "#tasks",
+    },
+    {
+      label: "Quiet jobs",
+      value: counts.quiet,
+      href: jobsHref({ quiet: true }),
+      title: `Open jobs nobody has touched in ${QUIET_JOB_DAYS} days`,
+    },
+  ];
+  return (
+    <ul
+      aria-label="At a glance"
+      className="grid grid-cols-2 gap-x-6 gap-y-4 border-y border-border-default py-4 sm:grid-cols-3 lg:flex lg:gap-x-0 lg:divide-x lg:divide-border-default"
+    >
+      {figures.map((figure) => (
+        <li key={figure.label} className="lg:flex-1 lg:px-6 lg:first:pl-0 lg:last:pr-0">
+          <Link href={figure.href} title={figure.title} className="group flex flex-col gap-0.5">
+            <span className="text-[13px] text-text-secondary underline-offset-4 group-hover:text-text-primary group-hover:underline">
+              {figure.label}
+            </span>
+            <span className="flex items-baseline gap-2">
+              <span
+                className={cn(
+                  "text-2xl font-semibold tracking-tight tabular-nums",
+                  figure.value ? "text-text-primary" : "text-text-muted",
+                )}
+              >
+                {figure.value.toLocaleString()}
+              </span>
+              {figure.note ? <span className="text-[13px] text-danger">{figure.note}</span> : null}
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Candidates({ data }: { data: Overview }) {
   const counts: StageCounts = Object.fromEntries(
     data.pipeline.map((row) => [row.stage, row.count]),
   );
   const recent = data.trend.reduce((sum, row) => sum + row.count, 0);
   const total = data.pipeline.reduce((sum, row) => sum + row.count, 0);
+  const days = data.trend.length;
+  if (total === 0) {
+    return (
+      <Section title="Candidates">
+        <Nothing>Nobody has applied yet. Candidates show up here once a job is published.</Nothing>
+      </Section>
+    );
+  }
   return (
-    <section aria-labelledby="overview-candidates" className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 id="overview-candidates" className="text-sm font-semibold text-text-primary">
-          Candidates
-        </h2>
-        {total > 0 ? (
-          <p className="text-[13px] text-text-secondary">
-            {recent === 0 ? "Nobody" : recent.toLocaleString()} applied in the last{" "}
-            {data.trend.length} days
-          </p>
-        ) : null}
-      </div>
-      {total > 0 ? (
-        <CandidateTrackSummary counts={counts} />
-      ) : (
-        <p className="text-sm text-text-secondary">
-          Nobody has applied yet. Candidates show up here once a job is published.
-        </p>
-      )}
-    </section>
+    <div className="grid items-start gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+      <Section title="Candidates by stage">
+        <CandidateTrackSummary counts={counts} className="pt-4" />
+      </Section>
+      <Section title={`Applications, last ${days} days`}>
+        {recent === 0 ? (
+          <Nothing>Nobody applied in the last {days} days.</Nothing>
+        ) : (
+          <div className="flex items-end gap-5 pt-4">
+            <p className="text-2xl font-semibold tracking-tight text-text-primary tabular-nums">
+              {recent.toLocaleString()}
+            </p>
+            <ChartContainer
+              config={trendConfig}
+              className="aspect-auto h-16 min-w-0 flex-1"
+              role="img"
+              aria-label={`${recent} applications in the last ${days} days, by day`}
+            >
+              <BarChart data={data.trend} margin={{ left: 0, right: 0, top: 0, bottom: 0 }}>
+                <XAxis
+                  dataKey="date"
+                  tickLine={false}
+                  tickFormatter={dayLabel}
+                  ticks={[data.trend[0].date, data.trend[days - 1].date]}
+                  interval="preserveStartEnd"
+                  height={18}
+                />
+                <ChartTooltip
+                  content={
+                    <ChartTooltipContent labelFormatter={(value) => dayLabel(String(value))} />
+                  }
+                />
+                <Bar dataKey="count" fill="var(--color-count)" radius={2} isAnimationActive={false} />
+              </BarChart>
+            </ChartContainer>
+          </div>
+        )}
+      </Section>
+    </div>
   );
 }
 
@@ -321,21 +423,6 @@ export function OverviewPage({ orgSlug }: { orgSlug: string }) {
   }
 
   const showWorkspace = !workspace && workspaces.length > 1;
-  const jobLinks = [
-    ...(data?.counts.active
-      ? [{ href: jobsHref({ statuses: ["published"] }), label: `${data.counts.active} active` }]
-      : []),
-    ...(data?.counts.quiet
-      ? [
-          {
-            href: jobsHref({ quiet: true }),
-            label: `${data.counts.quiet} quiet`,
-            title: `Open jobs nobody has touched in ${QUIET_JOB_DAYS} days`,
-          },
-        ]
-      : []),
-    { href: jobsHref({}), label: "All jobs" },
-  ];
 
   return (
     <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-8 p-4 pb-12 md:p-8">
@@ -378,6 +465,7 @@ export function OverviewPage({ orgSlug }: { orgSlug: string }) {
             )
           ) : (
             <>
+              <Figures data={data} jobsHref={jobsHref} />
               <Candidates data={data} />
               <div className="grid items-start gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
                 <div className="flex min-w-0 flex-col gap-8">
@@ -402,7 +490,7 @@ export function OverviewPage({ orgSlug }: { orgSlug: string }) {
                       />
                     </Section>
                   ) : null}
-                  <Section title="Recent jobs" links={jobLinks}>
+                  <Section title="Recent jobs" links={[{ href: jobsHref({}), label: "All jobs" }]}>
                     {data.recentJobs.length === 0 ? (
                       <Nothing>
                         No jobs yet.{" "}
@@ -426,10 +514,10 @@ export function OverviewPage({ orgSlug }: { orgSlug: string }) {
                   </Section>
                 </div>
                 <div className="flex min-w-0 flex-col gap-8">
-                  <Section title="Waiting for a first review">
+                  <Section id="applicants" title="Waiting for a first review">
                     <NewApplicants orgSlug={orgSlug} data={data} />
                   </Section>
-                  <Section title="Open tasks">
+                  <Section id="tasks" title="Open tasks">
                     <OpenTasks orgSlug={orgSlug} workspaceId={workspaceId} />
                   </Section>
                 </div>
