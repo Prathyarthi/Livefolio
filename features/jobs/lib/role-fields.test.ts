@@ -36,4 +36,19 @@ describe("applyWorkspaceFields", () => {
   test("ignores fields without a label", () => {
     expect(applyWorkspaceFields([], [{ label: " " }, {}])).toEqual([]);
   });
+
+  test("a renamed field keeps its answer", () => {
+    const current = [{ id: "e1", label: "Squad", value: "8" }];
+    expect(applyWorkspaceFields(current, [eng[0]])).toEqual([
+      { id: "e1", label: "Team size", value: "8" },
+    ]);
+  });
+
+  test("team-only answers don't follow a job to another workspace", () => {
+    const filled = [{ id: "b", label: "Budget", value: "90000" }];
+    const internal = [{ id: "b", label: "Budget", internal: true }];
+    expect(applyWorkspaceFields(filled, sales, internal).map((f) => f.label)).toEqual([
+      "Territory",
+    ]);
+  });
 });

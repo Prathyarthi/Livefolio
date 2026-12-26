@@ -10,7 +10,7 @@ import {
 import { loadCompanyScope } from "@/features/organization/server/scope";
 import { parsePageParams } from "@/lib/pagination";
 import { parseJobFilters, parseJobSort } from "@/features/jobs/lib/job-filters";
-import { PUBLIC_JOB_SELECT } from "@/features/jobs/lib/public-job";
+import { PUBLIC_JOB_SELECT, toPublicJob } from "@/features/jobs/lib/public-job";
 import { JOB_PRIORITIES, JOB_STATUSES } from "@/features/jobs/lib/stages";
 import {
   listJobDepartments,
@@ -124,7 +124,10 @@ export const jobs = new Elysia({ prefix: "/jobs" })
   .get("/public/:slug", async (ctx) => {
     const job = await prisma.job.findUnique({
       where: { slug: ctx.params.slug },
-      select: PUBLIC_JOB_SELECT,
+      select: {
+        ...PUBLIC_JOB_SELECT,
+        workspace: { select: { customJobFields: true } },
+      },
     });
 
     if (!job || (job.status !== "published" && job.status !== "paused")) {
@@ -132,7 +135,7 @@ export const jobs = new Elysia({ prefix: "/jobs" })
       return { error: "Job not found" };
     }
 
-    return job;
+    return toPublicJob(job);
   })
 
   // Company: list jobs for an organization (optionally one workspace)

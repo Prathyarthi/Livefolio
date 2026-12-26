@@ -1,3 +1,5 @@
+import { parseJobFieldDefs, publicJobFields } from "@/features/jobs/lib/job-fields";
+
 /**
  * Everything an anonymous visitor may read about a job. This is an allowlist:
  * internal hiring fields (owner, priority, stage, ranking profile) stay private
@@ -43,3 +45,13 @@ export const PUBLIC_JOB_SELECT = {
   },
   requirements: { orderBy: { sortOrder: "asc" } },
 } as const;
+
+/** Takes out team-only fields, which need the workspace's definitions to spot. */
+export function toPublicJob<
+  T extends { customFields: unknown; workspace: { customJobFields: unknown } },
+>({ workspace, ...job }: T) {
+  return {
+    ...job,
+    customFields: publicJobFields(parseJobFieldDefs(workspace.customJobFields), job.customFields),
+  };
+}

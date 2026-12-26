@@ -21,7 +21,13 @@ import {
   formatSalaryRange,
 } from "@/features/jobs/constants/labels";
 import type { Person } from "@/features/jobs/api/use-job-board";
+import {
+  fieldDefFor,
+  formatJobFieldValue,
+  parseJobFieldDefs,
+} from "@/features/jobs/lib/job-fields";
 import { textBlocks } from "@/features/jobs/lib/text-blocks";
+import { useOrganization } from "@/features/organization/api/use-organization";
 import { jobPath } from "@/features/organization/lib/paths";
 import { getAppOrigin } from "@/lib/domain";
 
@@ -81,6 +87,10 @@ function JobText({
 
 export function JobOverviewTab() {
   const { orgSlug, job, canManage } = useJobWorkspace();
+  const { data: org } = useOrganization(orgSlug);
+  const fieldDefs = parseJobFieldDefs(
+    org?.workspaces.find((item) => item.id === job.workspaceId)?.customJobFields,
+  );
   const activity = useActivity(orgSlug, job.id);
   const latest = activity.data?.pages[0]?.items.slice(0, 6) ?? [];
   const base = jobPath(orgSlug, job.id);
@@ -119,7 +129,11 @@ export function JobOverviewTab() {
       .filter((field) => field.label?.trim() && field.value?.trim())
       .map((field): [string, ReactNode] => [
         field.label,
-        <RichText key={field.label} as="span" text={field.value} />,
+        <RichText
+          key={field.label}
+          as="span"
+          text={formatJobFieldValue(fieldDefFor(fieldDefs, field), field.value)}
+        />,
       ]),
     ["Created", day(job.createdAt)],
     ["Published", job.publishedAt && day(job.publishedAt)],

@@ -13,6 +13,12 @@ import { deleteObjectQuiet, isR2Configured } from "@/lib/r2";
 import { recordActivity } from "@/features/activity/server/record";
 import type { ActivityInput } from "@/features/activity/lib/types";
 import { createUniqueJobPublicId } from "@/features/jobs/lib/slug-server";
+import {
+  checkJobFieldValues,
+  missingJobFields,
+  parseJobFieldDefs,
+  type JobFieldDef,
+} from "@/features/jobs/lib/job-fields";
 import { refreshJobSearchProfile } from "@/features/jobs/lib/extract-search-profile";
 import { OPEN_JOB_STATUSES, resolveStageChange } from "@/features/jobs/lib/stages";
 import {
@@ -162,9 +168,6 @@ function jobFieldData(input: JobFieldsInput) {
   if (input.salaryCurrency !== undefined) {
     data.salaryCurrency = optionalTrim(input.salaryCurrency) ?? "USD";
   }
-  if (input.customFields !== undefined) {
-    data.customFields = (input.customFields ?? []) as Prisma.InputJsonValue;
-  }
   if (input.screeningQuestions !== undefined) {
     const result = normalizeScreeningQuestionsForSave(
       parseScreeningQuestions(input.screeningQuestions),
@@ -176,6 +179,18 @@ function jobFieldData(input: JobFieldsInput) {
     data.applicationDeadline = optionalDate(input.applicationDeadline);
   }
   return data;
+}
+
+function checkedCustomFields(defs: JobFieldDef[], next: unknown, previous?: unknown) {
+  const result = checkJobFieldValues(defs, next, previous);
+  if (!result.ok) throw new ServiceError(400, result.error);
+  return result.values;
+}
+
+function assertRequiredFields(missing: string[], action: string) {
+  if (missing.length === 0) return;
+  const names = new Intl.ListFormat("en").format(missing);
+  throw new ServiceError(400, `Fill in ${names} before ${action} this job.`);
 }
 
 function requirementData(requirements: JobRequirementInput[]) {
@@ -301,6 +316,8 @@ export async function createJob(input: {
   if (!access) throw new ServiceError(403, "Forbidden");
 
   const fields = jobFieldData(job);
+  const fieldDefs = parseJobFieldDefs(access.workspace.customJobFields);
+  fields.customFields = checkedCustomFields(fieldDefs, job.customFields);
   const stages = await getJobStages(organization.id);
   const target = resolveStageChange({
     stages,
@@ -310,6 +327,9 @@ export async function createJob(input: {
     requestedStatus: job.status,
   });
   if (!target.ok) throw new ServiceError(400, target.error);
+  if (target.status === "published") {
+    assertRequiredFields(missingJobFields(fieldDefs, fields.customFields), "publishing");
+  }
 
   const people = await resolveAssignees(organization.id, workspaceId, [
     job.recruiterId,
@@ -440,6 +460,7 @@ export async function updateJob(input: {
       where: { id: jobId },
       include: {
         organization: { select: { slug: true } },
+        workspace: { select: { customJobFields: true } },
         recruiter: { select: { name: true } },
         hiringManager: { select: { name: true } },
         requirements: { orderBy: { sortOrder: "asc" } },
@@ -453,6 +474,23 @@ export async function updateJob(input: {
     const publishes = target.status === "published" && job.status !== "published";
     if (opens && !holdsOrgLock) {
       throw new ServiceError(409, "This job was just changed by someone else. Try again.");
+    }
+    const fieldDefs = parseJobFieldDefs(job.workspace.customJobFields);
+    if (changes.customFields !== undefined) {
+      fields.customFields = checkedCustomFields(
+        fieldDefs,
+        changes.customFields,
+        job.customFields,
+      );
+    }
+    if (target.status === "published") {
+      const missing = missingJobFields(fieldDefs, fields.customFields ?? job.customFields);
+      // A live job may predate a required field, so only emptying one is refused.
+      const before = publishes ? [] : missingJobFields(fieldDefs, job.customFields);
+      assertRequiredFields(
+        missing.filter((label) => !before.includes(label)),
+        publishes ? "publishing" : "saving",
+      );
     }
     if (opens || publishes) await assertCompanyProfileForPublish(tx, organizationId);
     if (opens) await assertCanOpenJob(tx, organizationId, workspaceId, jobId);

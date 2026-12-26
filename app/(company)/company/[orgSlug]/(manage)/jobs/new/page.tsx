@@ -40,7 +40,6 @@ import {
   formStateToJobInput,
   validateJobRoleForm,
   type JobRoleFormState,
-  type WorkspaceFieldDef,
 } from "@/features/jobs/lib/role-fields";
 import { PdfExtractField } from "@/features/uploads/components/pdf-extract-field";
 import { uploadStoredFile } from "@/features/uploads/api/client";
@@ -90,15 +89,13 @@ export default function NewJobPage() {
     people.some((person) => person.id === id) ? id : null;
 
   const [form, setForm] = useState<JobRoleFormState>(emptyJobRoleForm);
-  const appliedFields = useRef<WorkspaceFieldDef[]>([]);
+  const appliedFields = useRef<unknown>([]);
   const [sourcePdf, setSourcePdf] = useState<File | null>(null);
   const [layoutMode, setLayoutMode] = useState<LayoutMode>("both");
 
   useEffect(() => {
     if (!workspace) return;
-    const next = Array.isArray(workspace.customJobFields)
-      ? (workspace.customJobFields as WorkspaceFieldDef[])
-      : [];
+    const next: unknown = workspace.customJobFields;
     const previous = appliedFields.current;
     appliedFields.current = next;
     setForm((prev) => ({
@@ -293,6 +290,7 @@ export default function NewJobPage() {
             </section>
             <JobRoleFields
               values={form}
+              fieldDefs={workspace?.customJobFields}
               onChange={patchForm}
               descriptionExtra={
                 <PdfExtractField
@@ -316,6 +314,7 @@ export default function NewJobPage() {
             <JobCandidatePreview
               form={form}
               organization={organization}
+              fieldDefs={workspace?.customJobFields}
               compact={layoutMode === "both"}
             />
             {layoutMode === "candidate" ? (

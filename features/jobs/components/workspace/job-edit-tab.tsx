@@ -27,7 +27,6 @@ import {
   formStateToJobInput,
   jobToFormState,
   validateJobRoleForm,
-  type WorkspaceFieldDef,
 } from "@/features/jobs/lib/role-fields";
 import { useWorkspace } from "@/features/organization/api/use-organization";
 import { orgJobsPath } from "@/features/organization/lib/paths";
@@ -74,11 +73,7 @@ export function JobEditTab() {
           key={job.id}
           orgSlug={orgSlug}
           job={job}
-          workspaceFields={
-            Array.isArray(workspace.data?.customJobFields)
-              ? (workspace.data.customJobFields as WorkspaceFieldDef[])
-              : []
-          }
+          fieldDefs={workspace.data?.customJobFields}
         />
       )}
       {job.status === "draft" ? <DeleteDraft orgSlug={orgSlug} job={job} /> : null}
@@ -109,11 +104,11 @@ function Section({
 function DetailsForm({
   orgSlug,
   job,
-  workspaceFields,
+  fieldDefs,
 }: {
   orgSlug: string;
   job: Job;
-  workspaceFields: WorkspaceFieldDef[];
+  fieldDefs: unknown;
 }) {
   const updateJob = useUpdateJob(orgSlug);
   const showError = useJobErrorToast(orgSlug);
@@ -121,7 +116,7 @@ function DetailsForm({
     const state = jobToFormState(job);
     return {
       ...state,
-      customFields: applyWorkspaceFields(state.customFields, workspaceFields),
+      customFields: applyWorkspaceFields(state.customFields, fieldDefs),
     };
   });
   const [saved, setSaved] = useState(form);
@@ -155,6 +150,7 @@ function DetailsForm({
       >
         <JobRoleFields
           values={form}
+          fieldDefs={fieldDefs}
           onChange={(patch) => setForm((current) => ({ ...current, ...patch }))}
         />
         <div className="sticky bottom-0 -mx-1 mt-3 flex items-center gap-2 border-t border-border-default bg-surface-base px-1 py-3">
@@ -174,7 +170,11 @@ function DetailsForm({
         </div>
       </Section>
       <div className="sticky top-6 hidden max-h-[calc(100svh-3rem)] overflow-y-auto xl:col-start-2 xl:row-span-3 xl:row-start-1 xl:block">
-        <JobCandidatePreview form={form} organization={job.organization} />
+        <JobCandidatePreview
+          form={form}
+          organization={job.organization}
+          fieldDefs={fieldDefs}
+        />
       </div>
     </>
   );

@@ -41,6 +41,11 @@ import {
   assignablePeople,
 } from "@/features/jobs/components/job-menu";
 import { JOB_STATUS_LABELS } from "@/features/jobs/constants/labels";
+import {
+  formatJobFieldValue,
+  parseJobFieldValues,
+  type JobFieldDef,
+} from "@/features/jobs/lib/job-fields";
 import type { JobFilters, JobSort } from "@/features/jobs/lib/job-filters";
 import { formatRelativeTime } from "@/features/notifications/lib/time";
 import type { OrgMember } from "@/features/organization/api/use-organization";
@@ -155,6 +160,20 @@ const COLUMNS: Column[] = [
   },
 ];
 
+/** The workspace's own fields, as columns people can turn on. */
+function fieldColumns(fields: readonly JobFieldDef[]): Column[] {
+  return fields.map((field) => ({
+    id: `field:${field.id}`,
+    label: field.label,
+    hidden: true,
+    numeric: field.type === "number",
+    cell: (job) => {
+      const answer = parseJobFieldValues(job.customFields).find((item) => item.id === field.id);
+      return answer ? stripRichTextToPlain(formatJobFieldValue(field, answer.value)) : null;
+    },
+  }));
+}
+
 const STORAGE_KEY = "livefolio:jobs-columns";
 const DEFAULT_COLUMNS = COLUMNS.filter((column) => !column.hidden)
   .map((column) => column.id)
@@ -190,7 +209,7 @@ function useVisibleColumns() {
   return { visible, toggle };
 }
 
-export function JobColumnsMenu() {
+export function JobColumnsMenu({ fields }: { fields: readonly JobFieldDef[] }) {
   const { visible, toggle } = useVisibleColumns();
   return (
     <DropdownMenu>
@@ -200,15 +219,15 @@ export function JobColumnsMenu() {
           Columns
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-44">
-        {COLUMNS.map((column) => (
+      <DropdownMenuContent align="end" className="max-h-96 max-w-64 min-w-44 overflow-y-auto">
+        {[...COLUMNS, ...fieldColumns(fields)].map((column) => (
           <DropdownMenuCheckboxItem
             key={column.id}
             checked={visible.has(column.id)}
             onSelect={(event) => event.preventDefault()}
             onCheckedChange={(on) => toggle(column.id, on)}
           >
-            {column.label}
+            <span className="truncate">{column.label}</span>
           </DropdownMenuCheckboxItem>
         ))}
       </DropdownMenuContent>
@@ -223,6 +242,7 @@ export function JobsTable({
   dir,
   page,
   stages,
+  fields,
   members,
   canManage,
   changing,
@@ -238,6 +258,7 @@ export function JobsTable({
   dir: "asc" | "desc";
   page: number;
   stages: readonly JobStage[];
+  fields: readonly JobFieldDef[];
   members: readonly OrgMember[] | undefined;
   canManage: boolean;
   changing: boolean;
@@ -272,7 +293,7 @@ export function JobsTable({
   }
   if (!data || data.total === 0) return empty;
 
-  const columns = COLUMNS.filter((column) => visible.has(column.id));
+  const columns = [...COLUMNS, ...fieldColumns(fields)].filter((column) => visible.has(column.id));
   const stageNames = new Map(data.stages.map((stage) => [stage.id, stage.name]));
   const stageName = (job: JobCard) =>
     (job.stageId && stageNames.get(job.stageId)) || JOB_STATUS_LABELS[job.status];

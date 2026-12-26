@@ -42,6 +42,7 @@ export type JobCard = {
   createdAt: string;
   lastActivityAt: string;
   workspace: { id: string; name: string };
+  customFields?: unknown;
   recruiter: Person | null;
   hiringManager: Person | null;
   /** `tasks` counts the open ones only. */

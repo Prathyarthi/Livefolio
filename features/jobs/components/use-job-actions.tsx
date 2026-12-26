@@ -20,7 +20,7 @@ import {
   type JobChanges,
   type JobStage,
 } from "@/features/jobs/api/use-job-board";
-import { orgPath } from "@/features/organization/lib/paths";
+import { jobPath, orgPath } from "@/features/organization/lib/paths";
 import { ApiRequestError } from "@/lib/api-request";
 import { stripRichTextToPlain } from "@/lib/rich-text";
 
@@ -30,7 +30,7 @@ type ChangeableJob = Pick<JobCard, "id" | "title" | "status">;
 export function useJobErrorToast(orgSlug: string) {
   const router = useRouter();
   return useCallback(
-    (error: unknown, fallback = "Something went wrong. Try again.") => {
+    (error: unknown, fallback = "Something went wrong. Try again.", jobId?: string) => {
       const message = error instanceof Error ? error.message : fallback;
       const go = (label: string, href: string) => ({
         action: { label, onClick: () => router.push(href) },
@@ -42,6 +42,8 @@ export function useJobErrorToast(orgSlug: string) {
         );
       } else if (message.toLowerCase().includes("company settings")) {
         toast.error(message, go("Settings", orgPath(orgSlug, "settings")));
+      } else if (jobId && message.endsWith("before publishing this job.")) {
+        toast.error(message, go("Edit job", `${jobPath(orgSlug, jobId)}/edit`));
       } else {
         toast.error(message);
       }
@@ -90,7 +92,7 @@ export function useJobActions(orgSlug: string, stages: readonly JobStage[]) {
       await changeJob.mutateAsync({ id: job.id, changes });
       return true;
     } catch (error) {
-      showError(error);
+      showError(error, undefined, job.id);
       return false;
     }
   }

@@ -70,7 +70,7 @@ export type WorkspaceDetail = {
   id: string;
   name: string;
   description: string | null;
-  customJobFields?: any;
+  customJobFields?: unknown;
   organization: { id: string; slug: string; name: string };
   role: string;
   permissions: {

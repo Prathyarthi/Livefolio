@@ -5,9 +5,24 @@ import { useParams } from "next/navigation";
 import { Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  JOB_FIELD_TYPES,
+  JOB_FIELD_TYPE_LABELS,
+  activeJobFields,
+  type JobFieldDef,
+  type JobFieldType,
+} from "@/features/jobs/lib/job-fields";
 import {
   useUpdateWorkspace,
   useWorkspace,
@@ -17,6 +32,8 @@ import { WorkspaceTeamSection } from "@/features/organization/components/workspa
 import { ListSkeleton, QueryError } from "@/features/organization/components/workspace-ui";
 
 type Workspace = NonNullable<ReturnType<typeof useWorkspace>["data"]>;
+/** Options are typed as one line and split when saved. */
+type FieldDraft = Omit<JobFieldDef, "options"> & { options: string };
 
 export default function WorkspaceSettingsPage() {
   const { orgSlug, workspaceId } = useParams<{ orgSlug: string; workspaceId: string }>();
@@ -60,8 +77,11 @@ function WorkspaceForm({ orgSlug, workspace }: { orgSlug: string; workspace: Wor
   const updateWorkspace = useUpdateWorkspace(orgSlug, workspace.id);
   const [name, setName] = useState(workspace.name);
   const [description, setDescription] = useState(workspace.description ?? "");
-  const [fields, setFields] = useState<Array<{ id: string; label: string }>>(() =>
-    Array.isArray(workspace.customJobFields) ? workspace.customJobFields : [],
+  const [fields, setFields] = useState<FieldDraft[]>(() =>
+    activeJobFields(workspace.customJobFields).map((field) => ({
+      ...field,
+      options: field.options.join(", "),
+    })),
   );
 
   async function save(event: FormEvent) {
@@ -70,7 +90,9 @@ function WorkspaceForm({ orgSlug, workspace }: { orgSlug: string; workspace: Wor
       await updateWorkspace.mutateAsync({
         name: name.trim(),
         description: description.trim() || null,
-        customJobFields: fields.filter((field) => field.label.trim()),
+        customJobFields: fields
+          .filter((field) => field.label.trim())
+          .map((field) => ({ ...field, options: field.options.split(",") })),
       });
       toast.success("Workspace saved");
     } catch (error) {
@@ -105,41 +127,40 @@ function WorkspaceForm({ orgSlug, workspace }: { orgSlug: string; workspace: Wor
         <div className="flex flex-col gap-0.5">
           <h3 className="text-sm font-semibold text-text-primary">Extra job fields</h3>
           <p className="text-[13px] text-text-secondary">
-            Shown when someone creates a job in this workspace, like “Travel required”.
+            Everyone who creates a job in this workspace fills these in.
           </p>
         </div>
         {fields.map((field, index) => (
-          <div key={field.id} className="flex items-center gap-2">
-            <Input
-              aria-label={`Field ${index + 1}`}
-              value={field.label}
-              onChange={(event) =>
-                setFields((all) =>
-                  all.map((item) =>
-                    item.id === field.id ? { ...item, label: event.target.value } : item,
-                  ),
-                )
-              }
-              placeholder="Field name"
-            />
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="size-9"
-              aria-label={`Remove ${field.label || "this field"}`}
-              onClick={() => setFields((all) => all.filter((item) => item.id !== field.id))}
-            >
-              <X aria-hidden />
-            </Button>
-          </div>
+          <JobFieldRow
+            key={field.id}
+            field={field}
+            index={index}
+            onChange={(change) =>
+              setFields((all) =>
+                all.map((item) => (item.id === field.id ? { ...item, ...change } : item)),
+              )
+            }
+            onRemove={() => setFields((all) => all.filter((item) => item.id !== field.id))}
+          />
         ))}
         <Button
           type="button"
           variant="outline"
           size="sm"
           className="self-start"
-          onClick={() => setFields((all) => [...all, { id: crypto.randomUUID(), label: "" }])}
+          onClick={() =>
+            setFields((all) => [
+              ...all,
+              {
+                id: crypto.randomUUID(),
+                label: "",
+                type: "text",
+                options: "",
+                required: false,
+                internal: false,
+              },
+            ])
+          }
         >
           <Plus data-icon="inline-start" aria-hidden />
           Add field
@@ -150,5 +171,81 @@ function WorkspaceForm({ orgSlug, workspace }: { orgSlug: string; workspace: Wor
         {updateWorkspace.isPending ? "Saving…" : "Save changes"}
       </Button>
     </form>
+  );
+}
+
+function JobFieldRow({
+  field,
+  index,
+  onChange,
+  onRemove,
+}: {
+  field: FieldDraft;
+  index: number;
+  onChange: (change: Partial<FieldDraft>) => void;
+  onRemove: () => void;
+}) {
+  const label = field.label.trim() || `field ${index + 1}`;
+  return (
+    <div className="flex flex-col gap-2.5 border-b border-border-default pb-4">
+      <div className="flex items-center gap-2">
+        <Input
+          aria-label={`Field ${index + 1}`}
+          value={field.label}
+          maxLength={120}
+          onChange={(event) => onChange({ label: event.target.value })}
+          placeholder="Field name"
+        />
+        <Select
+          value={field.type}
+          onValueChange={(type) => onChange({ type: type as JobFieldType })}
+        >
+          <SelectTrigger aria-label={`Type of ${label}`} className="w-36 shrink-0 sm:w-44">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {JOB_FIELD_TYPES.map((type) => (
+              <SelectItem key={type} value={type}>
+                {JOB_FIELD_TYPE_LABELS[type]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="size-9"
+          aria-label={`Remove ${label}`}
+          onClick={onRemove}
+        >
+          <X aria-hidden />
+        </Button>
+      </div>
+      {field.type === "choice" ? (
+        <Input
+          aria-label={`Options for ${label}`}
+          value={field.options}
+          onChange={(event) => onChange({ options: event.target.value })}
+          placeholder="Options, separated by commas"
+        />
+      ) : null}
+      <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-text-secondary">
+        <label className="flex items-center gap-2">
+          <Checkbox
+            checked={field.required}
+            onCheckedChange={(on) => onChange({ required: on === true })}
+          />
+          Required to publish
+        </label>
+        <label className="flex items-center gap-2">
+          <Checkbox
+            checked={field.internal}
+            onCheckedChange={(on) => onChange({ internal: on === true })}
+          />
+          Team only
+        </label>
+      </div>
+    </div>
   );
 }

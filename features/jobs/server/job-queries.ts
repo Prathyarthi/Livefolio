@@ -26,6 +26,7 @@ export const JOB_CARD_SELECT = {
   publishedAt: true,
   createdAt: true,
   lastActivityAt: true,
+  customFields: true,
   workspace: { select: { id: true, name: true } },
   recruiter: { select: PERSON_SELECT },
   hiringManager: { select: PERSON_SELECT },
@@ -54,6 +55,8 @@ export function jobWhere(
     ...(filters.department
       ? { department: { equals: filters.department, mode: "insensitive" } }
       : {}),
+    // Matches one entry of the list, whatever else it holds.
+    ...(filters.field ? { customFields: { array_contains: [filters.field] } } : {}),
     AND: [
       ...(filters.statuses.length ? [{ status: { in: filters.statuses } }] : []),
       ...(filters.quiet

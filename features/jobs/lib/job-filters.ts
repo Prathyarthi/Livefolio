@@ -25,6 +25,8 @@ export type JobFilters = {
   recruiter: string | null;
   hiringManager: string | null;
   department: string | null;
+  /** One of the workspace's own fields, and the answer to look for. */
+  field: { id: string; value: string } | null;
   quiet: boolean;
 };
 
@@ -40,6 +42,11 @@ function text(value: string | undefined) {
   return value?.trim().slice(0, 200) || null;
 }
 
+function fieldAnswer(value: string | undefined): JobFilters["field"] {
+  const [, id, answer] = /^([^:]{1,120}):(.{1,120})$/.exec(value?.trim() ?? "") ?? [];
+  return id && answer ? { id, value: answer } : null;
+}
+
 /** Reads filters from a URL. The page and the API share it, so they agree. */
 export function parseJobFilters(query: Query): JobFilters {
   return {
@@ -51,6 +58,7 @@ export function parseJobFilters(query: Query): JobFilters {
     recruiter: text(query.recruiter),
     hiringManager: text(query.manager),
     department: text(query.department),
+    field: fieldAnswer(query.field),
     quiet: query.quiet === "1",
   };
 }
@@ -68,6 +76,7 @@ export function jobFilterParams(filters: Partial<JobFilters>): URLSearchParams {
   set("recruiter", filters.recruiter);
   set("manager", filters.hiringManager);
   set("department", filters.department);
+  set("field", filters.field && `${filters.field.id}:${filters.field.value}`);
   if (filters.quiet) params.set("quiet", "1");
   return params;
 }
@@ -81,6 +90,7 @@ export function activeFilterCount(filters: JobFilters): number {
     filters.recruiter,
     filters.hiringManager,
     filters.department,
+    filters.field,
     filters.quiet,
   ].filter(Boolean).length;
 }

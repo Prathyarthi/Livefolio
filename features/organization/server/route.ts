@@ -1,4 +1,5 @@
 import Elysia, { t } from "elysia";
+import { checkJobFieldDefs } from "@/features/jobs/lib/job-fields";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { createDefaultJobStages } from "@/features/jobs/server/job-stages";
@@ -920,6 +921,15 @@ export const organization = new Elysia({ prefix: "/organizations" })
         return { error: new WorkspaceNameTakenError().message };
       }
 
+      const jobFields =
+        ctx.body.customJobFields === undefined
+          ? null
+          : checkJobFieldDefs(workspace.customJobFields, ctx.body.customJobFields);
+      if (jobFields && !jobFields.ok) {
+        ctx.set.status = 400;
+        return { error: jobFields.error };
+      }
+
       const updated = await prisma.workspace.update({
         where: { id: workspace.id },
         data: {
@@ -927,9 +937,7 @@ export const organization = new Elysia({ prefix: "/organizations" })
           ...(ctx.body.description !== undefined
             ? { description: optionalTrim(ctx.body.description) }
             : {}),
-          ...(ctx.body.customJobFields !== undefined
-            ? { customJobFields: ctx.body.customJobFields }
-            : {}),
+          ...(jobFields ? { customJobFields: jobFields.fields } : {}),
         },
         select: { id: true, name: true, description: true, customJobFields: true },
       });

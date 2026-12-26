@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { CandidateJobBody } from "@/features/jobs/components/public-job-view";
 import type { Job, JobOrganization } from "@/features/jobs/api/use-jobs";
+import { parseJobFieldDefs, publicJobFields } from "@/features/jobs/lib/job-fields";
 import {
   formStateToJobInput,
   type JobRoleFormState,
@@ -23,7 +24,7 @@ type PreviewOrg = Pick<
   | "verified"
 >;
 
-function formToPreviewJob(form: JobRoleFormState, org: PreviewOrg): Job {
+function formToPreviewJob(form: JobRoleFormState, org: PreviewOrg, fieldDefs: unknown): Job {
   const input = formStateToJobInput(form);
   const now = new Date().toISOString();
   return {
@@ -45,7 +46,7 @@ function formToPreviewJob(form: JobRoleFormState, org: PreviewOrg): Job {
     salaryMin: input.salaryMin ?? null,
     salaryMax: input.salaryMax ?? null,
     salaryCurrency: input.salaryCurrency ?? "USD",
-    customFields: input.customFields ?? [],
+    customFields: publicJobFields(parseJobFieldDefs(fieldDefs), input.customFields),
     screeningQuestions: input.screeningQuestions ?? [],
     responsibilities: input.responsibilities ?? null,
     qualifications: input.qualifications ?? null,
@@ -74,13 +75,16 @@ function formToPreviewJob(form: JobRoleFormState, org: PreviewOrg): Job {
 export function JobCandidatePreview({
   form,
   organization,
+  fieldDefs,
   compact = true,
 }: {
   form: JobRoleFormState;
   organization: PreviewOrg;
+  /** The workspace's job fields, so team-only ones stay out. */
+  fieldDefs: unknown;
   compact?: boolean;
 }) {
-  const job = formToPreviewJob(form, organization);
+  const job = formToPreviewJob(form, organization, fieldDefs);
   const hasTitle = Boolean(stripRichTextToPlain(form.title));
 
   return (

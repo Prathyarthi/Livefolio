@@ -28,6 +28,7 @@ import {
   activeFilterCount,
   type JobFilters,
 } from "@/features/jobs/lib/job-filters";
+import type { JobFieldDef } from "@/features/jobs/lib/job-fields";
 import { JOB_PRIORITIES } from "@/features/jobs/lib/stages";
 
 type SetFilters = (changes: Partial<JobFilters>) => void;
@@ -39,6 +40,7 @@ const NO_FILTERS: Partial<JobFilters> = {
   recruiter: null,
   hiringManager: null,
   department: null,
+  field: null,
   quiet: false,
 };
 
@@ -121,12 +123,14 @@ export function JobFilterMenu({
   filters,
   stages,
   departments,
+  fields,
   people,
   onChange,
 }: {
   filters: JobFilters;
   stages: readonly JobStage[];
   departments: readonly string[];
+  fields: readonly JobFieldDef[];
   people: readonly Person[];
   onChange: SetFilters;
 }) {
@@ -216,6 +220,28 @@ export function JobFilterMenu({
             </DropdownMenuSubContent>
           </DropdownMenuSub>
         ) : null}
+        {fields
+          .filter((field) => field.type === "choice" || field.type === "yes_no")
+          .map((field) => (
+            <DropdownMenuSub key={field.id}>
+              <DropdownMenuSubTrigger className="max-w-64">
+                <span className="truncate">{field.label}</span>
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className={listClass}>
+                {(field.type === "yes_no" ? ["Yes", "No"] : field.options).map((value) => (
+                  <DropdownMenuCheckboxItem
+                    key={value}
+                    checked={filters.field?.id === field.id && filters.field.value === value}
+                    onCheckedChange={(on) =>
+                      onChange({ field: on ? { id: field.id, value } : null })
+                    }
+                  >
+                    <span className="truncate">{value}</span>
+                  </DropdownMenuCheckboxItem>
+                ))}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          ))}
         <DropdownMenuSeparator />
         <DropdownMenuCheckboxItem
           checked={filters.quiet}
@@ -232,11 +258,13 @@ export function JobFilterMenu({
 export function JobFilterChips({
   filters,
   stages,
+  fields,
   people,
   onChange,
 }: {
   filters: JobFilters;
   stages: readonly JobStage[];
+  fields: readonly JobFieldDef[];
   people: readonly Person[];
   onChange: SetFilters;
 }) {
@@ -285,6 +313,11 @@ export function JobFilterChips({
       label: `Department: ${filters.department}`,
       clear: { department: null },
     });
+  }
+  if (filters.field) {
+    const { id, value } = filters.field;
+    const name = fields.find((field) => field.id === id)?.label ?? "Field";
+    chips.push({ key: "field", label: `${name}: ${value}`, clear: { field: null } });
   }
   if (filters.quiet) {
     chips.push({

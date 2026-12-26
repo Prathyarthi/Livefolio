@@ -4,6 +4,7 @@ import {
   parseScreeningQuestions,
   type ScreeningQuestion,
 } from "@/features/jobs/lib/screening-questions";
+import { fieldDefFor, labelKey, parseJobFieldDefs } from "@/features/jobs/lib/job-fields";
 import { stripRichTextToPlain } from "@/lib/rich-text";
 
 export const SENIORITY_OPTIONS = [
@@ -104,31 +105,31 @@ export function emptyJobRoleForm(): JobRoleFormState {
   };
 }
 
-/** A field a workspace adds to every job form. */
-export type WorkspaceFieldDef = { id?: string; label?: string };
-
 /**
  * Swaps in a workspace's fields when it is chosen or changed. Anything the
- * person already filled in, or added themselves, stays.
+ * person already filled in, or added themselves, stays. Team-only answers of
+ * the previous workspace don't: here they would be ordinary, public details.
  */
 export function applyWorkspaceFields(
   current: CustomFieldDraft[],
-  next: WorkspaceFieldDef[],
-  previous: WorkspaceFieldDef[] = [],
+  next: unknown,
+  previous?: unknown,
 ): CustomFieldDraft[] {
-  const labelKey = (label?: string) => (label ?? "").trim().toLowerCase();
-  const previousLabels = new Set(previous.map((def) => labelKey(def.label)));
-  const kept = current.filter(
-    (field) => field.value.trim() || !previousLabels.has(labelKey(field.label)),
-  );
-  const labels = new Set(kept.map((field) => labelKey(field.label)));
-  const added = next
-    .filter((def) => labelKey(def.label) && !labels.has(labelKey(def.label)))
-    .map((def) => ({
-      id: def.id ?? crypto.randomUUID(),
-      label: def.label!,
-      value: "",
-    }));
+  const defs = parseJobFieldDefs(next).filter((def) => !def.removed);
+  const oldDefs = parseJobFieldDefs(previous);
+  const kept = current.flatMap((field) => {
+    const old = fieldDefFor(oldDefs, field);
+    const own = fieldDefFor(defs, field);
+    if (old?.internal && !own?.internal) return [];
+    if (own) {
+      return [{ ...field, id: own.id, label: own.id === field.id ? own.label : field.label }];
+    }
+    return old && !field.value.trim() ? [] : [field];
+  });
+  const taken = new Set(kept.map((field) => labelKey(field.label)));
+  const added = defs
+    .filter((def) => !taken.has(labelKey(def.label)))
+    .map((def) => ({ id: def.id, label: def.label, value: "" }));
   return [...kept, ...added];
 }
 

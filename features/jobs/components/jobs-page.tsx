@@ -23,6 +23,7 @@ import { JobsBoard } from "@/features/jobs/components/jobs-board";
 import { JobColumnsMenu, JobsTable } from "@/features/jobs/components/jobs-table";
 import { useJobActions } from "@/features/jobs/components/use-job-actions";
 import { useJobView, type JobView } from "@/features/jobs/components/use-job-view";
+import { activeJobFields } from "@/features/jobs/lib/job-fields";
 import { activeFilterCount } from "@/features/jobs/lib/job-filters";
 import { useOrgMembers, useOrganization } from "@/features/organization/api/use-organization";
 import { PageSkeleton, QueryError } from "@/features/organization/components/workspace-ui";
@@ -50,7 +51,15 @@ export function JobsPage({ orgSlug }: { orgSlug: string }) {
   const canManage = permissions.manageJobs;
   // A link can carry a workspace this person cannot open.
   const workspace = workspaces.find((item) => item.id === requested.workspace) ?? null;
-  const filters = { ...requested, workspace: workspace?.id ?? null };
+  // Each workspace has its own fields, so they show once it's clear which one.
+  const fields = activeJobFields(
+    (workspace ?? (workspaces.length === 1 ? workspaces[0] : null))?.customJobFields,
+  );
+  const filters = {
+    ...requested,
+    workspace: workspace?.id ?? null,
+    field: fields.some((field) => field.id === requested.field?.id) ? requested.field : null,
+  };
   const people = assignablePeople(members, workspace?.id);
   const narrowed = activeFilterCount(filters) > 0 || filters.q !== "";
   const hasJobs = workspaces.some(
@@ -108,6 +117,7 @@ export function JobsPage({ orgSlug }: { orgSlug: string }) {
         dir={dir}
         page={page}
         stages={stages}
+        fields={fields}
         members={members}
         canManage={canManage}
         changing={actions.isPending}
@@ -158,11 +168,12 @@ export function JobsPage({ orgSlug }: { orgSlug: string }) {
               filters={filters}
               stages={stages}
               departments={options.data?.departments ?? []}
+              fields={fields}
               people={people}
               onChange={set.setFilters}
             />
             <div className="ml-auto flex items-center gap-1">
-              {board ? null : <JobColumnsMenu />}
+              {board ? null : <JobColumnsMenu fields={fields} />}
               <ToggleGroup
                 type="single"
                 size="sm"
@@ -187,6 +198,7 @@ export function JobsPage({ orgSlug }: { orgSlug: string }) {
           <JobFilterChips
             filters={filters}
             stages={stages}
+            fields={fields}
             people={people}
             onChange={set.setFilters}
           />

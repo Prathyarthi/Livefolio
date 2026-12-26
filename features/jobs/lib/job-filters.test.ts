@@ -40,4 +40,11 @@ describe("job filters", () => {
     expect(parseJobSort({ sort: "title" })).toEqual({ sort: "title", dir: "asc" });
     expect(parseJobSort({ sort: "title", dir: "desc" })).toEqual({ sort: "title", dir: "desc" });
   });
+
+  test("keeps a job field filter, even when the answer has a colon", () => {
+    const field = { id: "f1", value: "Tier: 1, senior" };
+    const params = jobFilterParams({ field });
+    expect(parseJobFilters(Object.fromEntries(params)).field).toEqual(field);
+    expect(parseJobFilters({ field: "f1" }).field).toBeNull();
+  });
 });
