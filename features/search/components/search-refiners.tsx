@@ -1,8 +1,8 @@
 "use client";
 
 import { useId } from "react";
-import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   EXPERIENCE_BANDS,
   type FacetBucket,
@@ -40,24 +40,19 @@ export function SortToggle({
   onChange: (value: SearchSort) => void;
 }) {
   return (
-    <div
-      className="inline-flex h-8 items-center rounded-[var(--radius-md)] border border-border-default bg-surface-base p-0.5"
-      role="group"
+    <ToggleGroup
+      type="single"
+      size="sm"
+      variant="outline"
+      value={value}
+      onValueChange={(next) => {
+        if (next) onChange(next as SearchSort);
+      }}
       aria-label="Sort results"
     >
-      {(["relevance", "recent"] as const).map((option) => (
-        <Button
-          key={option}
-          size="sm"
-          variant={value === option ? "default" : "ghost"}
-          className="h-7"
-          onClick={() => onChange(option)}
-          aria-pressed={value === option}
-        >
-          {option === "relevance" ? "Best match" : "Most recent"}
-        </Button>
-      ))}
-    </div>
+      <ToggleGroupItem value="relevance">Best match</ToggleGroupItem>
+      <ToggleGroupItem value="recent">Most recent</ToggleGroupItem>
+    </ToggleGroup>
   );
 }
 
@@ -72,7 +67,7 @@ export function ReferencesToggle({
   return (
     <label
       htmlFor={id}
-      className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-[var(--radius-md)] border border-border-default bg-surface-base px-2.5 text-body-sm text-text-secondary"
+      className="inline-flex h-8 cursor-pointer items-center gap-2 px-1.5 text-sm whitespace-nowrap text-text-secondary"
       title="Use named reference stories when matching and ranking"
     >
       <Switch

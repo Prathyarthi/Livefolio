@@ -93,8 +93,7 @@ export function ApplicantCompareView({
   return (
     <div className="mx-auto w-full max-w-[1200px] space-y-6 p-6 md:p-8">
       <header className="space-y-2">
-        <p className="font-mono text-xs uppercase tracking-wider text-text-secondary">Compare</p>
-        <h1 className="text-2xl font-semibold tracking-tight text-text-primary md:text-3xl">Evidence comparison</h1>
+        <h1 className="text-xl font-semibold tracking-tight text-text-primary">Evidence comparison</h1>
         <p className="max-w-2xl text-body-sm text-text-secondary">
           Side-by-side requirement matches for{" "}
           <RichText as="span" text={jobTitle} /> — grounded in
@@ -112,7 +111,7 @@ export function ApplicantCompareView({
         >
           {/* Header row */}
           <div className="sticky top-0 left-0 z-30 border-b border-border-default bg-surface-raised p-4">
-            <p className="font-mono text-[11px] uppercase tracking-wider text-text-muted">Requirement</p>
+            <p className="text-[13px] font-medium text-text-secondary">Requirement</p>
           </div>
           {applicants.map((applicant) => (
             <div
@@ -120,14 +119,14 @@ export function ApplicantCompareView({
               className="sticky top-0 z-20 border-b border-l border-border-default bg-surface-raised p-4"
             >
               <div className="mb-3 flex items-baseline justify-between gap-2">
-                <span className="font-mono text-[11px] uppercase tracking-wider text-text-muted">Score</span>
+                <span className="text-[13px] font-medium text-text-secondary">Score</span>
                 <span className="flex items-baseline gap-1.5">
                   {applicant.evidence.referenceBonus ? (
-                    <span className="font-mono text-[11px] tabular-nums text-brand-primary">
+                    <span className="text-[11px] tabular-nums text-brand-primary">
                       +{applicant.evidence.referenceBonus} refs
                     </span>
                   ) : null}
-                  <span className="font-mono text-2xl font-semibold leading-none tabular-nums text-text-primary">
+                  <span className="text-lg font-semibold leading-none tabular-nums text-text-primary">
                     {applicant.evidence.rankScore ?? "—"}
                   </span>
                 </span>
@@ -226,7 +225,7 @@ export function ApplicantCompareView({
 
           {/* Score summary row */}
           <div className="sticky left-0 z-10 border-b border-border-default bg-surface-raised p-4">
-            <p className="font-mono text-[11px] uppercase tracking-wider text-text-muted">
+            <p className="text-[13px] font-medium text-text-secondary">
               Match overview
             </p>
           </div>
@@ -357,7 +356,7 @@ function RequirementCompareRow({
         <p className="text-body-sm font-medium text-text-primary">
           <RichText as="span" text={row.label} />
         </p>
-        <p className="mt-1 text-xs uppercase tracking-wide text-text-muted">
+        <p className="mt-1 text-[13px] text-text-secondary">
           {row.type === "required" ? "Required" : "Preferred"}
           {row.category ? ` · ${row.category}` : ""}
         </p>
@@ -379,7 +378,7 @@ function RequirementCompareRow({
                   <span className="sr-only">Evidence found</span>
                 </span>
               ) : (
-                <span className="font-mono text-sm text-text-muted" aria-label="No clear evidence">
+                <span className="text-sm text-text-muted" aria-label="No clear evidence">
                   —
                 </span>
               )}

@@ -108,11 +108,8 @@ export default function CompanyTalentPage() {
     return (
       <div className="mx-auto w-full max-w-[1200px] space-y-6 p-4 md:p-8">
         <div className="flex flex-col items-start gap-4 rounded-[var(--radius-lg)] border border-border-default bg-surface-raised p-6 md:p-8">
-          <div className="flex items-center gap-2">
-            <Lock className="h-4 w-4 text-text-muted" aria-hidden />
-            <p className="font-mono text-xs uppercase tracking-wider text-text-secondary">Talent · Pro</p>
-          </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-text-primary">
+          <Lock className="size-4 text-text-muted" aria-hidden />
+          <h1 className="text-xl font-semibold tracking-tight text-text-primary">
             Talent search is on Pro and above
           </h1>
           <p className="max-w-xl text-body-sm text-text-secondary">
@@ -130,15 +127,14 @@ export default function CompanyTalentPage() {
   return (
     <div className="mx-auto w-full max-w-[1200px] space-y-6 p-4 md:p-8">
       <header className="space-y-1">
-        <p className="font-mono text-xs uppercase tracking-wider text-text-secondary">Talent</p>
-        <h1 className="text-2xl font-semibold tracking-tight text-text-primary md:text-3xl">Find talent</h1>
+        <h1 className="text-xl font-semibold tracking-tight text-text-primary">Find talent</h1>
         <p className="max-w-2xl text-body-sm text-text-secondary">
           Search people who opted in so you can reach them. This is separate
           from applicants on your jobs. Pick a job to rank everyone against it.
         </p>
       </header>
 
-      <div className="space-y-4 rounded-[var(--radius-lg)] border border-border-default bg-surface-raised p-4 md:p-6">
+      <div className="space-y-4 border-b border-border-default pb-5">
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
           <Input
@@ -261,7 +257,7 @@ export default function CompanyTalentPage() {
                         {person.title || "Untitled"}
                       </p>
                       {ranked && person.score > 0 ? (
-                        <span className="font-mono text-lg font-semibold tabular-nums text-text-primary" title="Match score">{person.score}</span>
+                        <span className="text-lg font-semibold tabular-nums text-text-primary" title="Match score">{person.score}</span>
                       ) : null}
                     </div>
                     {person.headline ? (

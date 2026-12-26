@@ -197,21 +197,21 @@ export default function JobApplicantsPage() {
 
   return (
     <div className="mx-auto w-full max-w-[1200px] space-y-5 p-4 md:p-8">
-      <p className="text-body-sm text-text-secondary">
+      <p className="text-sm text-text-secondary">
         {hasActiveFilters
           ? `${data?.matchedCount ?? 0}${data?.truncated ? "+" : ""} of ${counts?.all ?? 0} candidates match`
           : `Ranked by proof. Select 2 to ${MAX_COMPARE_CANDIDATES} to compare them.`}
       </p>
 
       {/* Slim sticky toolbar */}
-      <div className="sticky top-0 z-30 -mx-4 border-b border-border-default bg-surface-base/90 px-4 py-2 backdrop-blur-md md:mx-0 md:rounded-[var(--radius-lg)] md:border md:px-3">
+      <div className="sticky top-0 z-30 -mx-4 border-b border-border-default bg-surface-base px-4 py-2 md:mx-0 md:border-b-0 md:px-0">
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-[12rem] flex-1">
             <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-text-muted" />
             <Input
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              className="h-9 pl-9"
+              className="pl-9"
               placeholder="Search skills, years, roles…"
               aria-label="Search applicants"
             />
@@ -288,7 +288,7 @@ export default function JobApplicantsPage() {
             {tabs.map((item) => (
               <TabsTrigger key={item.id} value={item.id} className="flex-none gap-1.5 px-2.5">
                 {item.label}
-                <span className="font-mono text-[11px] tabular-nums text-text-muted">{item.count}</span>
+                <span className="text-[11px] tabular-nums text-text-muted">{item.count}</span>
               </TabsTrigger>
             ))}
           </TabsList>
@@ -330,11 +330,11 @@ export default function JobApplicantsPage() {
         </Panel>
       ) : (
         <div className="space-y-3">
-          <Panel className="overflow-hidden">
-            <div className="hidden items-center gap-3 border-b border-border-default px-4 py-2 font-mono text-[11px] uppercase tracking-wider text-text-muted md:flex">
+          <div className="border-b border-border-default">
+            <div className="hidden items-center gap-3 border-b border-border-default px-1 py-2 text-[13px] font-medium text-text-secondary md:flex">
               <span className="w-4" />
-              <span className="flex-1">Candidate · why this rank</span>
-              <span className="w-8 text-center">★</span>
+              <span className="flex-1">Candidate and why they rank here</span>
+              <span className="w-8" />
               <span className="w-36">Stage</span>
               <span className="w-16 text-right">Score</span>
               <span className="w-8" />
@@ -354,7 +354,7 @@ export default function JobApplicantsPage() {
                 />
               ))}
             </ul>
-          </Panel>
+          </div>
           <ListPagination
             page={data.page ?? page}
             pageSize={data.pageSize ?? DEFAULT_PAGE_SIZE}

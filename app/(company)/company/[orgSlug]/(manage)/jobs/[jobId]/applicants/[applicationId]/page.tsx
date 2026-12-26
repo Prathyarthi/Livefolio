@@ -153,7 +153,7 @@ export default function ApplicantDetailPage() {
         </Avatar>
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold tracking-tight text-text-primary md:text-3xl">{summary.name}</h1>
+            <h1 className="text-xl font-semibold tracking-tight text-text-primary">{summary.name}</h1>
             <StageBadge
               stage={data.stage}
               label={PIPELINE_STAGE_LABELS[data.stage as PipelineStage] ?? data.stage}
@@ -301,7 +301,7 @@ export default function ApplicantDetailPage() {
                     <Badge variant={req.matched ? "success" : "neutral"}>
                       {req.matched ? "Evidence found" : "No clear evidence"}
                     </Badge>
-                    <span className="text-xs uppercase text-text-muted">
+                    <span className="text-[13px] text-text-secondary capitalize">
                       {req.type}
                     </span>
                     <span className="font-medium text-text-primary">
