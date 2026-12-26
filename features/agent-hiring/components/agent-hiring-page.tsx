@@ -89,8 +89,8 @@ export function AgentHiringPage() {
       />
       {workspaces.length === 0 ? (
         <p className="text-body-sm text-text-secondary">
-          Every job belongs to a workspace, and you aren&apos;t in one yet. Ask an
-          owner or admin to add you.
+          Every job belongs to a workspace, and you aren&apos;t in one yet. Create
+          one, or ask an owner or admin to add you.
         </p>
       ) : null}
       {workspaces.length > 1 ? (

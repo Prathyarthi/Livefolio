@@ -178,8 +178,8 @@ export default function NewJobPage() {
       <div className="mx-auto w-full max-w-3xl space-y-3 p-4 md:p-8">
         <h1 className="text-h3 text-text-primary">No workspace to post in</h1>
         <p className="text-body-sm text-text-secondary">
-          Every job belongs to a workspace, and you aren&apos;t in one yet. Ask an
-          owner or admin to add you.
+          Every job belongs to a workspace, and you aren&apos;t in one yet. Create
+          one, or ask an owner or admin to add you.
         </p>
         <Button asChild variant="outline">
           <Link href={orgDashboardPath(orgSlug)}>Go to overview</Link>
