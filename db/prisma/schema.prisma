@@ -54,6 +54,9 @@ model User {
   tasksCreated            Task[]                   @relation("TaskCreator")
   activityEvents          ActivityEvent[]
   jobViews                JobView[]
+  workflows               Workflow[]
+  approvalsAsked          WorkflowApproval[] @relation("ApprovalApprover")
+  approvalsDecided        WorkflowApproval[] @relation("ApprovalDecider")
   applications        Application[]
   recruiterNotes      RecruiterNote[]
   emailSendLogs        EmailSendLog[]
@@ -651,6 +654,8 @@ model Organization {
   jobs                 Job[]
   jobStages            JobStage[]
   jobViews             JobView[]
+  workflows            Workflow[]
+  workflowRuns         WorkflowRun[]
   tasks                Task[]
   activityEvents       ActivityEvent[]
   billingSubscriptions BillingSubscription[]
@@ -744,6 +749,7 @@ model Workspace {
   jobs         Job[]
   tasks          Task[]
   activityEvents ActivityEvent[]
+  workflows      Workflow[]
 
   @@unique([organizationId, slug])
   @@index([organizationId])
@@ -836,6 +842,8 @@ model Job {
   storedFiles  StoredFile[]
   tasks          Task[]
   activityEvents ActivityEvent[]
+  workflowRuns      WorkflowRun[]
+  workflowApprovals WorkflowApproval[]
 
   @@index([organizationId, status])
   @@index([workspaceId, status])
@@ -933,6 +941,8 @@ model ActivityEvent {
   type           String
   /// Null when the change was not made by a person.
   actorId        String?
+  /// Name of the workflow that made the change. Kept as text so it outlives the workflow.
+  workflowName   String?
   payload        Json     @default("{}")
   createdAt      DateTime @default(now())
 
@@ -945,6 +955,92 @@ model ActivityEvent {
   @@index([organizationId, createdAt(sort: Desc)])
   @@index([entityType, entityId])
   @@map("activity_events")
+}
+
+/// A process a company sets up: when something happens to a job, do these steps.
+model Workflow {
+  id             String   @id @default(uuid())
+  organizationId String
+  /// Null runs it for jobs in every workspace.
+  workspaceId    String?
+  name           String
+  enabled        Boolean  @default(false)
+  /// { trigger, conditions, steps }. See features/workflows/lib/definition.ts
+  definition     Json
+  /// Whoever saved it last. Steps can only do what this person can do.
+  ownerId        String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  workspace    Workspace?    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  owner        User?         @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  runs         WorkflowRun[]
+
+  @@index([organizationId, enabled])
+  @@map("workflows")
+}
+
+/// One pass of a workflow over one job. This table is also the work queue.
+/// A partial unique index allows one unfinished run per workflow, job and application.
+model WorkflowRun {
+  id             String    @id @default(uuid())
+  organizationId String
+  workflowId     String
+  jobId          String
+  applicationId  String?
+  /// Copy taken when the run started, so later edits don't change it midway.
+  definition     Json
+  /// queued | approval | done | rejected | failed | cancelled
+  status         String    @default("queued")
+  stepIndex      Int       @default(0)
+  /// [{ step, text, at }]
+  log            Json      @default("[]")
+  error          String?
+  attempts       Int       @default(0)
+  /// When to pick it up next. Null while only a person can move it on.
+  runAt          DateTime? @default(now())
+  lockedUntil    DateTime?
+  /// How many workflows led to this one. Limits chains.
+  depth          Int       @default(0)
+  createdAt      DateTime  @default(now())
+  finishedAt     DateTime?
+
+  organization Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  workflow     Workflow           @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  job          Job                @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  application  Application?       @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  approvals    WorkflowApproval[]
+
+  @@index([status, runAt])
+  @@index([workflowId, createdAt(sort: Desc)])
+  @@index([jobId, createdAt(sort: Desc)])
+  @@map("workflow_runs")
+}
+
+model WorkflowApproval {
+  id          String    @id @default(uuid())
+  runId       String
+  stepIndex   Int
+  jobId       String
+  approverId  String?
+  /// pending | approved | rejected | cancelled
+  status      String    @default("pending")
+  note        String?   @db.Text
+  dueAt       DateTime?
+  decidedById String?
+  decidedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  run       WorkflowRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  job       Job         @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  approver  User?       @relation("ApprovalApprover", fields: [approverId], references: [id], onDelete: SetNull)
+  decidedBy User?       @relation("ApprovalDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+
+  @@unique([runId, stepIndex])
+  @@index([jobId, status])
+  @@index([approverId, status])
+  @@map("workflow_approvals")
 }
 
 model JobRequirement {
@@ -1012,6 +1108,7 @@ model Application {
   user     User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
   snapshot ApplicationSnapshot?
   notes    RecruiterNote[]
+  workflowRuns WorkflowRun[]
 
   @@unique([jobId, userId])
   @@index([userId, submittedAt])
