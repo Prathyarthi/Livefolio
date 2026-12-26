@@ -1,50 +1,11 @@
 "use client";
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { ApiRequestError, throwApiError } from "@/lib/api-request";
+import { invalidateHiring } from "@/features/organization/api/hiring-queries";
 import type { ScreeningQuestion } from "@/features/jobs/lib/screening-questions";
 
-export class ApiRequestError extends Error {
-  upgradeRequired?: boolean;
-  upgradeOrgSlug?: string | null;
-
-  constructor(
-    message: string,
-    extras?: { upgradeRequired?: boolean; upgradeOrgSlug?: string | null },
-  ) {
-    super(message);
-    this.name = "ApiRequestError";
-    this.upgradeRequired = extras?.upgradeRequired;
-    this.upgradeOrgSlug = extras?.upgradeOrgSlug;
-  }
-}
-
-async function throwApiError(
-  response: Response,
-  fallbackMessage: string,
-): Promise<never> {
-  const body = (await response
-    .clone()
-    .json()
-    .catch(() => null)) as {
-    error?: unknown;
-    message?: unknown;
-    upgradeRequired?: unknown;
-    upgradeOrgSlug?: unknown;
-  } | null;
-  const text = body ? "" : await response.text().catch(() => "");
-  const message = [body?.error, body?.message].find(
-    (value): value is string =>
-      typeof value === "string" && value.trim().length > 0,
-  );
-  throw new ApiRequestError(
-    message?.trim() || text.trim() || fallbackMessage,
-    {
-      upgradeRequired: body?.upgradeRequired === true,
-      upgradeOrgSlug:
-        typeof body?.upgradeOrgSlug === "string" ? body.upgradeOrgSlug : null,
-    },
-  );
-}
+export { ApiRequestError };
 
 export type JobRequirement = {
   id?: string;
@@ -196,6 +157,7 @@ export function useCreateJob(orgSlug: string) {
       return res.json() as Promise<Job>;
     },
     onSuccess: () => {
+      void invalidateHiring(qc, orgSlug);
       qc.invalidateQueries({ queryKey: ["jobs", "org", orgSlug] });
       qc.invalidateQueries({ queryKey: ["organizations", orgSlug] });
     },
@@ -221,6 +183,7 @@ export function useUpdateJob(orgSlug: string) {
       return res.json() as Promise<Job>;
     },
     onSuccess: (job) => {
+      void invalidateHiring(qc, orgSlug);
       qc.invalidateQueries({ queryKey: ["jobs", "org", orgSlug] });
       qc.invalidateQueries({ queryKey: ["jobs", "id", job.id] });
       qc.invalidateQueries({ queryKey: ["jobs", "public", job.slug] });
@@ -238,6 +201,7 @@ export function useDeleteJob(orgSlug: string) {
       return res.json();
     },
     onSuccess: () => {
+      void invalidateHiring(qc, orgSlug);
       qc.invalidateQueries({ queryKey: ["jobs", "org", orgSlug] });
       qc.invalidateQueries({ queryKey: ["organizations", orgSlug] });
     },

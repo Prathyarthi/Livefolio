@@ -23,6 +23,7 @@ import {
   useUpdateOrganization,
 } from "@/features/organization/api/use-organization";
 import { CompanyTeamSection } from "@/features/organization/components/company-team-section";
+import { WorkspacesSection } from "@/features/organization/components/workspaces-section";
 import { OrgBrandingImageField } from "@/features/organization/components/org-branding-field";
 import { CompanyVerificationSection } from "@/features/verification/components/company-verification-section";
 import {
@@ -73,6 +74,14 @@ export default function CompanySettingsPage() {
     setLogoUrl(org.logoUrl ?? "");
     setBannerUrl(org.bannerUrl ?? "");
   }, [org]);
+
+  // The sections only exist once the company has loaded, so the browser's own
+  // jump to #team or #workspaces finds nothing.
+  const loaded = Boolean(org);
+  useEffect(() => {
+    if (!loaded || !window.location.hash) return;
+    document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
+  }, [loaded]);
 
   const profileDraft = {
     name,
@@ -415,6 +424,12 @@ export default function CompanySettingsPage() {
           </section>
         </div>
       )}
+
+      <WorkspacesSection
+        orgSlug={orgSlug}
+        workspaces={org.workspaces}
+        canManage={org.permissions.manageOrganization}
+      />
 
       <CompanyTeamSection
         orgSlug={orgSlug}

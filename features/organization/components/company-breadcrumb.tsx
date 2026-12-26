@@ -103,7 +103,7 @@ export function buildHiringCrumbs({
     (parts.length === 1 && parts[0] === "dashboard")
   ) {
     items.push({ label: orgName, href: dashboardHref });
-    items.push({ label: "Dashboard" });
+    items.push({ label: "Overview" });
     return items;
   }
 

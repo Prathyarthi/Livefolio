@@ -1,49 +1,10 @@
 "use client";
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { invalidateHiring } from "@/features/organization/api/hiring-queries";
+import { ApiRequestError, throwApiError } from "@/lib/api-request";
 
-export class ApiRequestError extends Error {
-  upgradeRequired?: boolean;
-  upgradeOrgSlug?: string | null;
-
-  constructor(
-    message: string,
-    extras?: { upgradeRequired?: boolean; upgradeOrgSlug?: string | null },
-  ) {
-    super(message);
-    this.name = "ApiRequestError";
-    this.upgradeRequired = extras?.upgradeRequired;
-    this.upgradeOrgSlug = extras?.upgradeOrgSlug;
-  }
-}
-
-async function throwApiError(
-  response: Response,
-  fallbackMessage: string,
-): Promise<never> {
-  const body = (await response
-    .clone()
-    .json()
-    .catch(() => null)) as {
-    error?: unknown;
-    message?: unknown;
-    upgradeRequired?: unknown;
-    upgradeOrgSlug?: unknown;
-  } | null;
-  const text = body ? "" : await response.text().catch(() => "");
-  const message = [body?.error, body?.message].find(
-    (value): value is string =>
-      typeof value === "string" && value.trim().length > 0,
-  );
-  throw new ApiRequestError(
-    message?.trim() || text.trim() || fallbackMessage,
-    {
-      upgradeRequired: body?.upgradeRequired === true,
-      upgradeOrgSlug:
-        typeof body?.upgradeOrgSlug === "string" ? body.upgradeOrgSlug : null,
-    },
-  );
-}
+export { ApiRequestError };
 
 export type OrganizationWorkspace = {
   id: string;
@@ -125,81 +86,6 @@ export type WorkspaceDetail = {
   };
 };
 
-export type WorkspaceDashboardAttention = {
-  id: string;
-  kind: "new_applicant" | "quiet_job";
-  title: string;
-  subtitle: string;
-  href: string;
-  submittedAt?: string;
-};
-
-export type WorkspaceDashboard = {
-  greetingName: string | null;
-  workspace: {
-    id: string;
-    name: string;
-    description: string | null;
-  };
-  metrics: {
-    totalApplicants: number;
-    needsReview: number;
-    inPipeline: number;
-    offersHired: number;
-    applicantsDeltaPct: number | null;
-    needsReviewDeltaPct: number | null;
-  };
-  trend: Array<{ date: string; count: number }>;
-  pipeline: {
-    new: number;
-    reviewing: number;
-    shortlisted: number;
-    interview: number;
-    offer: number;
-    hired: number;
-    rejected: number;
-  };
-  attention: WorkspaceDashboardAttention[];
-  jobs: Array<{
-    id: string;
-    title: string;
-    status: string;
-    applicantCount: number;
-    updatedAt: string;
-    publishedAt: string | null;
-  }>;
-};
-
-export type OrganizationDashboardWorkspace = {
-  id: string;
-  name: string;
-  description: string | null;
-  publishedJobs: number;
-  totalJobs: number;
-  applicants: number;
-  needsReview: number;
-};
-
-export type OrganizationDashboard = {
-  greetingName: string | null;
-  organization: {
-    id: string;
-    name: string;
-    slug: string;
-  };
-  metrics: {
-    workspaces: number;
-    openRoles: number;
-    totalJobs: number;
-    applicants: number;
-    hired: number;
-  };
-  workspaces: OrganizationDashboardWorkspace[];
-  permissions: {
-    manageOrganization: boolean;
-  };
-};
-
 export function useOrganizations(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: ["organizations"],
@@ -244,44 +130,6 @@ export function useWorkspace(
   });
 }
 
-export function useWorkspaceDashboard(
-  orgSlug: string | undefined,
-  workspaceId: string | undefined,
-) {
-  return useQuery({
-    queryKey: [
-      "organizations",
-      orgSlug,
-      "workspaces",
-      workspaceId,
-      "dashboard",
-    ],
-    enabled: Boolean(orgSlug && workspaceId),
-    queryFn: async () => {
-      const res = await fetch(
-        `/api/organizations/${orgSlug}/workspaces/${workspaceId}/dashboard`,
-        { cache: "no-store" },
-      );
-      if (!res.ok) await throwApiError(res, "Failed to load workspace dashboard");
-      return res.json() as Promise<WorkspaceDashboard>;
-    },
-  });
-}
-
-export function useOrganizationDashboard(orgSlug: string | undefined) {
-  return useQuery({
-    queryKey: ["organizations", orgSlug, "dashboard"],
-    enabled: Boolean(orgSlug),
-    queryFn: async () => {
-      const res = await fetch(`/api/organizations/${orgSlug}/dashboard`, {
-        cache: "no-store",
-      });
-      if (!res.ok) await throwApiError(res, "Failed to load organization dashboard");
-      return res.json() as Promise<OrganizationDashboard>;
-    },
-  });
-}
-
 export function useCreateWorkspace(orgSlug: string) {
   const qc = useQueryClient();
   return useMutation({
@@ -304,7 +152,7 @@ export function useCreateWorkspace(orgSlug: string) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["organizations"] });
       qc.invalidateQueries({ queryKey: ["organizations", orgSlug] });
-      qc.invalidateQueries({ queryKey: ["organizations", orgSlug, "dashboard"] });
+      void invalidateHiring(qc, orgSlug);
     },
   });
 }

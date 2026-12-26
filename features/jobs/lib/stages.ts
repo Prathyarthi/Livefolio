@@ -53,6 +53,17 @@ export function firstStageForStatus<T extends StageLike>(
   );
 }
 
+/**
+ * Stages where a job is waiting to go live: every draft stage after the first.
+ * With the defaults that is Pending Approval.
+ */
+export function stagesAwaitingApproval<T extends StageLike>(stages: readonly T[]): T[] {
+  return [...stages]
+    .filter((stage) => stage.category === "draft")
+    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .slice(1);
+}
+
 export type StageChange<T extends StageLike> =
   | { ok: true; stage: T | null; status: JobStatus }
   | { ok: false; error: string };

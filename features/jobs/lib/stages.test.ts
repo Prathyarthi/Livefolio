@@ -4,6 +4,7 @@ import {
   JOB_STATUSES,
   firstStageForStatus,
   resolveStageChange,
+  stagesAwaitingApproval,
 } from "@/features/jobs/lib/stages";
 
 const stages = DEFAULT_JOB_STAGES.map((stage, sortOrder) => ({
@@ -80,5 +81,16 @@ describe("job stages", () => {
         requestedStatus: "closed",
       }).ok,
     ).toBe(false);
+  });
+
+  test("only draft stages after the first are waiting for approval", () => {
+    const waiting = stagesAwaitingApproval([
+      { id: "c", name: "Legal review", category: "draft", sortOrder: 3 },
+      { id: "a", name: "Draft", category: "draft", sortOrder: 0 },
+      { id: "b", name: "Pending Approval", category: "draft", sortOrder: 1 },
+      { id: "d", name: "Active", category: "published", sortOrder: 4 },
+    ]);
+    expect(waiting.map((stage) => stage.name)).toEqual(["Pending Approval", "Legal review"]);
+    expect(stagesAwaitingApproval([])).toEqual([]);
   });
 });
