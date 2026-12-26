@@ -4,6 +4,7 @@ export type SendEmailInput = {
   to: string | string[];
   subject: string;
   html: string;
+  replyTo?: string;
   tags?: { name: string; value: string }[];
   idempotencyKey?: string;
 };
@@ -112,6 +113,7 @@ function toApiPayload(input: SendEmailInput) {
     to: input.to,
     subject: input.subject,
     html: input.html,
+    ...(input.replyTo ? { replyTo: input.replyTo } : {}),
     ...(input.tags?.length ? { tags: input.tags } : {}),
   };
 }

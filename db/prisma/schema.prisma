@@ -654,6 +654,7 @@ model Organization {
   jobViews             JobView[]
   workflows            Workflow[]
   workflowRuns         WorkflowRun[]
+  integrations         OrgIntegration[]
   tasks                Task[]
   activityEvents       ActivityEvent[]
   billingSubscriptions BillingSubscription[]
@@ -748,6 +749,7 @@ model Workspace {
   tasks          Task[]
   activityEvents ActivityEvent[]
   workflows      Workflow[]
+  integrations   OrgIntegration[]
 
   @@unique([organizationId, slug])
   @@index([organizationId])
@@ -978,6 +980,27 @@ model Workflow {
   @@map("workflows")
 }
 
+/// Somewhere outside Livefolio that a company's workflows can send to.
+model OrgIntegration {
+  id             String   @id
+  organizationId String
+  /// Null lets workflows of every workspace use it.
+  workspaceId    String?
+  /// slack | webhook
+  kind           String
+  name           String
+  /// The address, encrypted. Whoever has a Slack address can post with it.
+  secret         String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  workspace    Workspace?   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@map("org_integrations")
+}
+
 /// One pass of a workflow over one job. This table is also the work queue.
 /// A partial unique index allows one unfinished run per workflow, job and application.
 model WorkflowRun {
@@ -1188,7 +1211,7 @@ model EmailSendLog {
   id         String   @id @default(uuid())
   userId     String?
   toEmail    String
-  /// welcome | no_portfolio | unpublished | published | blast | vouch_request | vouch_received | company_verification | org_invite
+  /// welcome | no_portfolio | unpublished | published | blast | vouch_request | vouch_received | company_verification | org_invite | workflow
   type       String
   campaignId String?
   resendId   String?
