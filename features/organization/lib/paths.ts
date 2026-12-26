@@ -35,6 +35,13 @@ export function agentPath(orgSlug: string, workspaceId?: string | null) {
   return withWorkspace(orgPath(orgSlug, "agent"), workspaceId);
 }
 
+export function settingsPath(
+  orgSlug: string,
+  section?: "branding" | "workspaces" | "team",
+) {
+  return orgPath(orgSlug, "settings", ...(section ? [section] : []));
+}
+
 export function workspaceSettingsPath(orgSlug: string, workspaceId: string) {
   return orgPath(orgSlug, "settings", "workspaces", workspaceId);
 }

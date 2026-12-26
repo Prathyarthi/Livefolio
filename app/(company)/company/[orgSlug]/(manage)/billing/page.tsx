@@ -31,7 +31,6 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Progress } from "@/components/ui/progress";
 import {
-  Eyebrow,
   PageHeader,
   PageSkeleton,
   Panel,
@@ -241,8 +240,7 @@ export default function CompanyBillingPage() {
     return (
       <div className="mx-auto w-full max-w-3xl space-y-6 p-4 md:p-8">
         <header className="space-y-1">
-          <p className="font-mono text-xs uppercase tracking-wider text-text-secondary">Billing</p>
-          <h1 className="text-2xl font-semibold tracking-tight text-text-primary md:text-3xl">Organization plan</h1>
+          <h1 className="text-xl font-semibold tracking-tight text-text-primary">Organization plan</h1>
         </header>
         <p className="rounded-[var(--radius-md)] bg-danger-bg px-4 py-3 text-body-sm text-danger">
           {error ?? "Failed to load billing"}
@@ -286,7 +284,6 @@ export default function CompanyBillingPage() {
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6 p-4 md:p-8">
       <PageHeader
-        eyebrow="Billing"
         title="Hiring plan"
         description="Proof-based ranking, references, compare, the gap report and pipeline are on every plan. Talent search starts on Pro. Paid plans are priced per seat."
       />
@@ -314,7 +311,7 @@ export default function CompanyBillingPage() {
       <Panel as="section" className="space-y-6 p-4 md:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <Eyebrow>Current plan</Eyebrow>
+            <h2 className="text-sm font-semibold text-text-primary">Current plan</h2>
             <p className="mt-1 text-xl font-semibold tracking-tight text-text-primary">
               {HIRING_PLAN_NAMES[tier]}
             </p>
@@ -330,7 +327,7 @@ export default function CompanyBillingPage() {
         <div className="space-y-2">
           <div className="flex items-baseline justify-between text-body-sm">
             <span className="text-text-secondary">Seats used</span>
-            <span className="font-mono tabular-nums text-text-primary">
+            <span className="tabular-nums text-text-primary">
               {seatsInUse}
               {seatLimit != null ? ` / ${seatLimit}` : " · unlimited"}
             </span>
@@ -353,7 +350,7 @@ export default function CompanyBillingPage() {
         <div className="divide-y divide-border-default border-y border-border-default text-body-sm">
           <div className="flex justify-between py-2">
             <span className="text-text-secondary">Open jobs</span>
-            <span className="font-mono tabular-nums text-text-primary">
+            <span className="tabular-nums text-text-primary">
               {billing.access.openJobCount}
               {billing.access.maxOpenJobs != null
                 ? ` / ${billing.access.maxOpenJobs}`
@@ -364,7 +361,7 @@ export default function CompanyBillingPage() {
           </div>
           <div className="flex justify-between py-2">
             <span className="text-text-secondary">Workspaces</span>
-            <span className="font-mono tabular-nums text-text-primary">
+            <span className="tabular-nums text-text-primary">
               {billing.access.workspaceCount}
               {billing.access.maxWorkspaces != null ? ` / ${billing.access.maxWorkspaces}` : " · unlimited"}
             </span>
@@ -373,7 +370,7 @@ export default function CompanyBillingPage() {
 
         {perSeatPlan && canManage && !cancelAtPeriodEnd ? (
           <div className="space-y-3">
-            <Eyebrow>Change seats</Eyebrow>
+            <h2 className="text-sm font-semibold text-text-primary">Change seats</h2>
             <div className="flex flex-wrap items-center gap-2">
               <SeatStepper
                 value={seatTarget}
@@ -423,7 +420,7 @@ export default function CompanyBillingPage() {
       {!isPaid && canManage ? (
         <Panel as="section" className="space-y-5 p-4 md:p-6">
           <div>
-            <Eyebrow>Upgrade</Eyebrow>
+            <h2 className="text-sm font-semibold text-text-primary">Upgrade</h2>
             <p className="mt-1 text-body-sm text-text-secondary">
               Pick a plan, billing period and seats. You can add seats later.
             </p>
@@ -446,7 +443,7 @@ export default function CompanyBillingPage() {
                 aria-pressed={selectedPlan === plan}
               >
                 <p className="font-medium text-text-primary">{HIRING_PLAN_NAMES[plan]}</p>
-                <p className="mt-1 font-mono text-sm tabular-nums text-text-primary">
+                <p className="mt-1 text-sm tabular-nums text-text-primary">
                   {formatSeatMonthlyHeadline(plan, billingInterval)}{" "}
                   <span className="text-text-muted">/ seat / mo</span>
                 </p>
@@ -461,7 +458,7 @@ export default function CompanyBillingPage() {
               <SeatStepper value={checkoutSeats} min={minSeats} onChange={setSeatCount} />
             </div>
             <p className="text-body-sm text-text-secondary">
-              <span className="font-mono tabular-nums text-text-primary">
+              <span className="tabular-nums text-text-primary">
                 {formatPeriodTotal(selectedPlan, billingInterval, checkoutSeats)}
               </span>{" "}
               / {billingInterval === "monthly" ? "month" : billingInterval === "quarterly" ? "quarter" : "year"}
@@ -498,7 +495,9 @@ export default function CompanyBillingPage() {
       {canManage ? (
         <Panel as="section" className="flex flex-wrap items-center justify-between gap-3 p-4 md:p-6">
           <div className="min-w-0">
-            <Eyebrow>{ENTERPRISE_PLAN.name} · {ENTERPRISE_PLAN.priceLabel}</Eyebrow>
+            <h2 className="text-sm font-semibold text-text-primary">
+              {ENTERPRISE_PLAN.name}, {ENTERPRISE_PLAN.priceLabel}
+            </h2>
             <p className="mt-1 text-body-sm text-text-secondary">
               {ENTERPRISE_PLAN.note}. Everything in Business, plus{" "}
               {ENTERPRISE_PLAN.features.map((f) => f.label.toLowerCase()).join(", ")}.
@@ -540,7 +539,7 @@ function SeatStepper({
       >
         <Minus className="h-3.5 w-3.5" />
       </Button>
-      <span className="w-10 text-center font-mono text-sm tabular-nums text-text-primary" aria-live="polite">
+      <span className="w-10 text-center text-sm tabular-nums text-text-primary" aria-live="polite">
         {value}
       </span>
       <Button

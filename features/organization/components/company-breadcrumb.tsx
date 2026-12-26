@@ -17,6 +17,7 @@ import {
   orgDashboardPath,
   orgJobsPath,
   orgPath,
+  settingsPath,
 } from "@/features/organization/lib/paths";
 import { stripRichTextToPlain } from "@/lib/rich-text";
 import { cn } from "@/lib/utils";
@@ -67,6 +68,9 @@ export function HiringBreadcrumb({
   );
 }
 
+/** Company and section. */
+const TOP_LEVEL_CRUMBS = 2;
+
 const SECTION_LABELS: Record<string, string> = {
   settings: "Settings",
   billing: "Billing",
@@ -95,9 +99,7 @@ export function buildHiringCrumbs({
 }): HiringCrumb[] {
   const base = orgPath(orgSlug);
   const dashboardHref = orgDashboardPath(orgSlug);
-  const items: HiringCrumb[] = [
-    { label: "Organizations", href: "/company" },
-  ];
+  const items: HiringCrumb[] = [];
 
   if (!pathname.startsWith(base)) {
     items.push({ label: orgName });
@@ -140,10 +142,11 @@ export function buildHiringCrumbs({
     ];
   }
 
-  if (first === "settings" && parts[1] === "workspaces") {
+  if (first === "settings" && parts[1] === "workspaces" && parts[2]) {
     return [
       ...items,
-      { label: "Settings", href: orgPath(orgSlug, "settings") },
+      { label: "Settings", href: settingsPath(orgSlug) },
+      { label: "Workspaces", href: settingsPath(orgSlug, "workspaces") },
       { label: workspaceName?.trim() || "Workspace" },
     ];
   }
@@ -183,10 +186,13 @@ export function CompanyBreadcrumbs({
     [pathname, orgSlug, orgName, workspaceName, jobTitle],
   );
 
+  // On a top-level page the title already says where you are.
+  if (items.length <= TOP_LEVEL_CRUMBS) return null;
+
   return (
     <div
       className={cn(
-        "flex h-16 items-center border-b border-border-default px-4 md:px-8",
+        "flex h-11 shrink-0 items-center px-4 pt-3 md:px-8",
         className,
       )}
     >

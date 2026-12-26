@@ -83,8 +83,7 @@ export function AgentHiringPage() {
   return (
     <div className="mx-auto w-full max-w-5xl space-y-6 p-4 md:p-8">
       <PageHeader
-        eyebrow="Hiring agent"
-        title="Describe the hire. The agent finds the people."
+        title="Hiring agent"
         description="Write what you need in plain words. The agent drafts the job for you to approve, then finds people who opted in to be found for this role, and drafts invites you send yourself."
       />
       {workspaces.length === 0 ? (

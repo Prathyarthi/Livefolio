@@ -84,13 +84,13 @@ export function JobCandidatePreview({
   const hasTitle = Boolean(stripRichTextToPlain(form.title));
 
   return (
-    <aside className="overflow-hidden rounded-[20px] border border-border-default bg-surface-raised">
+    <aside className="candidate-preview overflow-hidden rounded-[20px] border border-border-default bg-surface-raised">
       <div className="px-5 pb-4 pt-5">
-        <p className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-brand-secondary">
+        <p className="text-sm font-semibold text-text-primary">
           Candidate view
         </p>
-        <p className="mt-1.5 text-sm text-text-secondary">
-          Live preview of the public job page. Changes appear as you type.
+        <p className="mt-0.5 text-sm text-text-secondary">
+          The public job page, updated as you type.
         </p>
       </div>
       <CandidateJobBody

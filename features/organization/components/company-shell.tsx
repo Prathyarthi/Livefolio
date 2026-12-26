@@ -12,6 +12,7 @@ import { useSession, signOut } from "next-auth/react";
 import {
   LayoutDashboard,
   Briefcase,
+  Building2,
   Settings,
   LogOut,
   User,
@@ -207,15 +208,13 @@ function CompanySidebar({
                 <LogoMark className="h-8 w-8 shrink-0" />
               )}
               <span className="min-w-0 group-data-[collapsible=icon]:hidden">
-                <span className="flex min-w-0 items-center gap-1 font-display text-sm font-bold text-brand-primary">
+                <span className="flex min-w-0 items-center gap-1 text-sm font-semibold text-text-primary">
                   <span className="truncate">{org?.name ?? "Organization"}</span>
                   {org?.verified ? (
                     <BadgeCheck className="size-3.5 shrink-0 text-brand-secondary" aria-label="Verified company" />
                   ) : null}
                 </span>
-                <span className="block text-[11px] text-text-muted">
-                  {org?.verified ? "Verified company" : org?.name ? "Organization" : "Hiring"}
-                </span>
+                <span className="block text-xs text-text-muted">Hiring</span>
               </span>
             </Link>
             <a
@@ -353,7 +352,15 @@ function CompanySidebar({
       </SidebarContent>
 
       <SidebarFooter className="gap-1 border-t border-sidebar-border">
-        <SidebarMenu>
+        <SidebarMenu className="gap-0.5">
+          <SidebarMenuItem>
+            <SidebarMenuButton asChild tooltip="All companies">
+              <Link href="/company" onClick={closeMobile}>
+                <Building2 aria-hidden />
+                <span>All companies</span>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
           <SidebarMenuItem>
             <SidebarMenuButton asChild tooltip="Your Livefolio">
               <Link href="/dashboard" onClick={closeMobile}>
@@ -410,6 +417,15 @@ export function CompanyShell({ children }: { children: React.ReactNode }) {
   const canSearch = Boolean(org?.workspaces.length);
   const openSearch = () => setSearching(true);
 
+  // Dialogs and menus render outside the shell, so they take the hiring styles
+  // from the body.
+  useEffect(() => {
+    document.body.dataset.hiring = "";
+    return () => {
+      delete document.body.dataset.hiring;
+    };
+  }, []);
+
   useEffect(() => {
     if (!canSearch) return;
     function onKeyDown(event: KeyboardEvent) {
@@ -432,6 +448,7 @@ export function CompanyShell({ children }: { children: React.ReactNode }) {
 
   return (
     <SidebarProvider
+      className="hiring-app"
       style={
         {
           "--sidebar-width": "16rem",
