@@ -1,6 +1,7 @@
 import Elysia, { t } from "elysia";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
+import { createDefaultJobStages } from "@/features/jobs/server/job-stages";
 import {
   isValidOrgSlug,
   sanitizeHiringSlug,
@@ -394,6 +395,7 @@ export const organization = new Elysia({ prefix: "/organizations" })
             select: { id: true },
           });
 
+          await createDefaultJobStages(tx, created.id);
           await tx.organizationMember.create({
             data: {
               organizationId: created.id,

@@ -1,5 +1,6 @@
 "use client";
 
+import { orgRoleLabel } from "@/features/organization/lib/permissions";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -11,12 +12,6 @@ import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/logo";
 import { OAuthSignInButtons } from "@/features/auth/components/oauth-sign-in-buttons";
 import { safeCallbackPath } from "@/lib/auth-callback";
-
-const ROLE_LABELS: Record<string, string> = {
-  admin: "Admin",
-  recruiter: "Recruiter",
-  hiring_manager: "Hiring manager",
-};
 
 type InviteDetails = {
   status: "pending" | "accepted";
@@ -116,7 +111,7 @@ export function OrgInvitePage({
               Join {data.organizationName}
             </h1>
             <p className="mt-2 text-body-sm text-text-secondary">
-              You&apos;ll join as {ROLE_LABELS[data.role] ?? "a teammate"}. Use{" "}
+              You&apos;ll join as {orgRoleLabel(data.role)}. Use{" "}
               {data.email} to accept.
             </p>
           </div>

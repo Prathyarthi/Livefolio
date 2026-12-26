@@ -18,6 +18,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   ASSIGNABLE_ORG_ROLES,
+  orgRoleLabel,
   type AssignableOrgRole,
 } from "@/features/organization/lib/permissions";
 import {
@@ -30,13 +31,6 @@ import {
   useUpdateOrgMemberRole,
   type OrgMember,
 } from "@/features/organization/api/use-organization";
-
-const ROLE_LABELS: Record<string, string> = {
-  owner: "Owner",
-  admin: "Admin",
-  recruiter: "Recruiter",
-  hiring_manager: "Hiring manager",
-};
 
 function initials(name: string | null, email: string) {
   const source = name?.trim() || email;
@@ -226,14 +220,14 @@ export function CompanyTeamSection({
                     <SelectContent>
                       {ASSIGNABLE_ORG_ROLES.map((r) => (
                         <SelectItem key={r} value={r}>
-                          {ROLE_LABELS[r]}
+                          {orgRoleLabel(r)}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                 ) : (
                   <span className="text-body-sm text-text-secondary">
-                    {ROLE_LABELS[member.role] ?? member.role}
+                    {orgRoleLabel(member.role)}
                   </span>
                 )}
 
@@ -269,7 +263,7 @@ export function CompanyTeamSection({
                     {invite.email}
                   </p>
                   <p className="text-xs text-text-muted">
-                    {ROLE_LABELS[invite.role] ?? invite.role} · invite sent
+                    {orgRoleLabel(invite.role)} · invite sent
                   </p>
                 </div>
                 <Button
@@ -327,7 +321,7 @@ export function CompanyTeamSection({
                 <SelectContent>
                   {ASSIGNABLE_ORG_ROLES.map((r) => (
                     <SelectItem key={r} value={r}>
-                      {ROLE_LABELS[r]}
+                      {orgRoleLabel(r)}
                     </SelectItem>
                   ))}
                 </SelectContent>

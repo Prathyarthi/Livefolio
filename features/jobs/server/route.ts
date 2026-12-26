@@ -1,129 +1,30 @@
-import type { Prisma } from "@/db/generated/prisma/client";
 import Elysia, { t } from "elysia";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
-import { createUniqueJobPublicId } from "@/features/jobs/lib/slug-server";
+import { toErrorResponse } from "@/lib/service-error";
 import {
   listAccessibleWorkspaces,
   requireOrgMember,
   requireWorkspaceAccess,
-  requireWorkspaceJobManager,
 } from "@/features/organization/lib/org-access";
-import {
-  OrgPlanLimitError,
-  isOrgPlanLimitError,
-  orgPlanTier,
-  withOrganizationLock,
-} from "@/lib/org-entitlements";
-import { openJobBlockReason } from "@/lib/hiring-plans";
-import { refreshJobSearchProfile } from "@/features/jobs/lib/extract-search-profile";
-import { deleteObjectQuiet, isR2Configured } from "@/lib/r2";
-import {
-  normalizeScreeningQuestionsForSave,
-  parseScreeningQuestions,
-} from "@/features/jobs/lib/screening-questions";
-import { companyProfilePublishError } from "@/features/organization/lib/company-profile";
+import { loadCompanyScope } from "@/features/organization/server/scope";
+import { parsePageParams } from "@/lib/pagination";
+import { parseJobFilters, parseJobSort } from "@/features/jobs/lib/job-filters";
 import { PUBLIC_JOB_SELECT } from "@/features/jobs/lib/public-job";
+import { JOB_PRIORITIES, JOB_STATUSES } from "@/features/jobs/lib/stages";
+import {
+  listJobDepartments,
+  loadJobBoard,
+  searchJobs,
+} from "@/features/jobs/server/job-queries";
+import {
+  createJob,
+  deleteJob,
+  updateJob,
+  updateJobs,
+} from "@/features/jobs/server/job-service";
+import { getJobStages } from "@/features/jobs/server/job-stages";
 
-const OPEN_JOB_STATUSES = new Set(["published", "paused"]);
-
-const COMPANY_PROFILE_SELECT = {
-  name: true,
-  description: true,
-  websiteUrl: true,
-  location: true,
-  email: true,
-  phone: true,
-  address: true,
-  industry: true,
-  productsServices: true,
-  socialLinks: true,
-  slug: true,
-} as const;
-
-async function assertCompanyProfileForPublish(organizationId: string) {
-  const org = await prisma.organization.findUnique({
-    where: { id: organizationId },
-    select: COMPANY_PROFILE_SELECT,
-  });
-  if (!org) {
-    return {
-      ok: false as const,
-      status: 404 as const,
-      body: { error: "Organization not found" },
-    };
-  }
-  const error = companyProfilePublishError(org);
-  if (error) {
-    return {
-      ok: false as const,
-      status: 400 as const,
-      body: {
-        error,
-        companyProfileIncomplete: true,
-        settingsPath: `/company/${org.slug}/settings`,
-      },
-    };
-  }
-  return { ok: true as const };
-}
-
-async function assertCanOpenJob(
-  organizationId: string,
-  workspaceId: string,
-  opts?: {
-    excludeJobId?: string;
-    client?: Prisma.TransactionClient | typeof prisma;
-  },
-) {
-  const client = opts?.client ?? prisma;
-  const org = await client.organization.findUnique({
-    where: { id: organizationId },
-    select: {
-      id: true,
-      slug: true,
-      subscriptionStatus: true,
-      subscriptionCancelAtPeriodEnd: true,
-      subscriptionCurrentPeriodEnd: true,
-      subscriptionPlan: true,
-      subscriptionSeats: true,
-    },
-  });
-  if (!org) {
-    return {
-      ok: false as const,
-      status: 404 as const,
-      body: { error: "Organization not found" },
-    };
-  }
-
-  const openJobCount = await client.job.count({
-    where: {
-      organizationId,
-      status: { in: ["published", "paused"] },
-      ...(opts?.excludeJobId ? { id: { not: opts.excludeJobId } } : {}),
-    },
-  });
-  const workspaceOpenJobCount = await client.job.count({
-    where: {
-      organizationId,
-      workspaceId,
-      status: { in: ["published", "paused"] },
-      ...(opts?.excludeJobId ? { id: { not: opts.excludeJobId } } : {}),
-    },
-  });
-  // Over-limit orgs (e.g. after a downgrade) keep their open jobs; only new openings are blocked.
-  const blocked = openJobBlockReason(orgPlanTier(org), {
-    orgOpen: openJobCount,
-    workspaceOpen: workspaceOpenJobCount,
-  });
-  if (blocked) {
-    throw new OrgPlanLimitError(blocked, org.slug);
-  }
-  return { ok: true as const };
-}
-
-const JOB_STATUSES = ["draft", "published", "paused", "closed"] as const;
 const EMPLOYMENT_TYPES = [
   "full_time",
   "part_time",
@@ -131,27 +32,6 @@ const EMPLOYMENT_TYPES = [
   "internship",
 ] as const;
 const WORKPLACE_TYPES = ["remote", "hybrid", "on_site"] as const;
-const SENIORITY_LEVELS = [
-  "intern",
-  "entry",
-  "junior",
-  "mid",
-  "senior",
-  "staff",
-  "lead",
-  "principal",
-  "director",
-  "executive",
-] as const;
-const SALARY_PERIODS = ["year", "month", "hour"] as const;
-const EDUCATION_LEVELS = [
-  "none",
-  "high_school",
-  "associate",
-  "bachelor",
-  "master",
-  "phd",
-] as const;
 const REQUIREMENT_TYPES = ["required", "preferred"] as const;
 const REQUIREMENT_CATEGORIES = [
   "skill",
@@ -186,6 +66,9 @@ const jobPublicInclude = {
 
 const jobCompanyInclude = {
   ...jobPublicInclude,
+  stage: { select: { id: true, name: true, category: true } },
+  recruiter: { select: { id: true, name: true, avatar: true } },
+  hiringManager: { select: { id: true, name: true, avatar: true } },
   _count: { select: { applications: true } },
   storedFiles: {
     where: { kind: "job_source" },
@@ -200,60 +83,31 @@ const jobCompanyInclude = {
   },
 } as const;
 
-function optionalTrim(value?: string | null) {
-  if (value == null) return null;
-  const trimmed = value.trim();
-  return trimmed.length > 0 ? trimmed : null;
-}
-
-function toOptionalDate(value?: string | null) {
-  if (!value) return null;
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return null;
-  return d;
-}
-
-function toOptionalInt(value?: number | null) {
-  if (value == null) return null;
-  if (!Number.isFinite(value)) return null;
-  return Math.trunc(value);
-}
-
-function parseScreeningQuestionsBody(value: unknown) {
-  return normalizeScreeningQuestionsForSave(parseScreeningQuestions(value));
-}
-
-type RequirementInput = {
-  type: string;
-  category?: string;
-  label: string;
-  description?: string | null;
-  sortOrder?: number;
+const placementBody = {
+  status: t.Optional(t.Union(JOB_STATUSES.map((v) => t.Literal(v)))),
+  stageId: t.Optional(t.String({ minLength: 1, maxLength: 64 })),
+  priority: t.Optional(t.Union(JOB_PRIORITIES.map((v) => t.Literal(v)))),
+  recruiterId: t.Optional(t.Nullable(t.String({ minLength: 1, maxLength: 64 }))),
+  hiringManagerId: t.Optional(
+    t.Nullable(t.String({ minLength: 1, maxLength: 64 })),
+  ),
 };
 
-async function replaceRequirements(
-  jobId: string,
-  requirements: RequirementInput[] | undefined,
-) {
-  if (requirements === undefined) return;
-
-  await prisma.jobRequirement.deleteMany({ where: { jobId } });
-
-  if (requirements.length === 0) return;
-
-  await prisma.jobRequirement.createMany({
-    data: requirements.map((r, index) => ({
-      jobId,
-      type: r.type,
-      category: r.category ?? "skill",
-      label: r.label.trim(),
-      description: optionalTrim(r.description),
-      sortOrder: r.sortOrder ?? index,
-    })),
+function loadCompanyJob(id: string) {
+  return prisma.job.findUniqueOrThrow({
+    where: { id },
+    include: jobCompanyInclude,
   });
 }
 
 export const jobs = new Elysia({ prefix: "/jobs" })
+  .onError(({ error, set }) => {
+    const refusal = toErrorResponse(error);
+    if (!refusal) return;
+    set.status = refusal.status;
+    return refusal.body;
+  })
+
   // Public: get published job by slug
   .get("/public/:slug", async (ctx) => {
     const job = await prisma.job.findUnique({
@@ -335,6 +189,69 @@ export const jobs = new Elysia({ prefix: "/jobs" })
     }),
   })
 
+  // Company: jobs page by page, with filters, sorting and a count per stage
+  .get("/org/:orgSlug/search", async (ctx) => {
+    const filters = parseJobFilters(ctx.query);
+    const scope = await loadCompanyScope(
+      ctx.request,
+      ctx.params.orgSlug,
+      filters.workspace,
+    );
+    return searchJobs({
+      ...scope,
+      ...parseJobSort(ctx.query),
+      ...parsePageParams(ctx.query),
+      filters,
+    });
+  })
+
+  // Company: the same jobs grouped into board columns
+  .get("/org/:orgSlug/board", async (ctx) => {
+    const filters = parseJobFilters(ctx.query);
+    const scope = await loadCompanyScope(
+      ctx.request,
+      ctx.params.orgSlug,
+      filters.workspace,
+    );
+    const perStage = Number.parseInt(ctx.query.perStage ?? "", 10);
+    return loadJobBoard({
+      ...scope,
+      filters,
+      perStage: Math.min(Math.max(perStage || 50, 1), 500),
+    });
+  })
+
+  // Company: choices for filters and job forms
+  .get("/org/:orgSlug/options", async (ctx) => {
+    const scope = await loadCompanyScope(ctx.request, ctx.params.orgSlug);
+    const [stages, departments] = await Promise.all([
+      getJobStages(scope.organizationId),
+      listJobDepartments(scope.organizationId, scope.workspaceIds),
+    ]);
+    return { stages, departments };
+  })
+
+  // Company: one change for many jobs
+  .post(
+    "/org/:orgSlug/bulk",
+    async (ctx) => {
+      const scope = await loadCompanyScope(ctx.request, ctx.params.orgSlug);
+      return updateJobs({
+        organizationId: scope.organizationId,
+        workspaceIds: scope.workspaceIds,
+        actorId: scope.userId,
+        jobIds: ctx.body.jobIds,
+        changes: ctx.body.changes,
+      });
+    },
+    {
+      body: t.Object({
+        jobIds: t.Array(t.String({ maxLength: 64 }), { minItems: 1, maxItems: 100 }),
+        changes: t.Object(placementBody, { minProperties: 1 }),
+      }),
+    },
+  )
+
   // Company: get job by id (member)
   .get("/id/:id", async (ctx) => {
     const session = await getSession(ctx.request);
@@ -386,115 +303,21 @@ export const jobs = new Elysia({ prefix: "/jobs" })
 
       const org = await prisma.organization.findUnique({
         where: { slug: ctx.params.orgSlug },
-        select: { id: true },
+        select: { id: true, slug: true },
       });
       if (!org) {
         ctx.set.status = 404;
         return { error: "Organization not found" };
       }
 
-      const access = await requireWorkspaceJobManager(
-        org.id,
-        ctx.body.workspaceId,
-        session.userId,
-      );
-      if (!access) {
-        ctx.set.status = 403;
-        return { error: "Forbidden" };
-      }
-
-      const title = ctx.body.title.trim();
-      if (!title) {
-        ctx.set.status = 400;
-        return { error: "Job title is required" };
-      }
-
-      // Opaque public id — not derived from title (titles collide across companies)
-      const slug = await createUniqueJobPublicId();
-
-      const resolvedStatus = (ctx.body.status ?? "draft") as
-        | "draft"
-        | "published"
-        | "paused"
-        | "closed";
-      if (!(JOB_STATUSES as readonly string[]).includes(resolvedStatus)) {
-        ctx.set.status = 400;
-        return { error: "Invalid status" };
-      }
-
-      if (OPEN_JOB_STATUSES.has(resolvedStatus)) {
-        const profile = await assertCompanyProfileForPublish(org.id);
-        if (!profile.ok) {
-          ctx.set.status = profile.status;
-          return profile.body;
-        }
-      }
-
-      const screeningQuestionsResult = parseScreeningQuestionsBody(
-        ctx.body.screeningQuestions,
-      );
-      if (!screeningQuestionsResult.ok) {
-        ctx.set.status = 400;
-        return { error: screeningQuestionsResult.error };
-      }
-
-      const jobCreateData = {
-          organizationId: org.id,
-          workspaceId: access.workspace.id,
-          createdById: session.userId,
-          title,
-          slug,
-          description: ctx.body.description.trim(),
-          department: optionalTrim(ctx.body.department),
-          employmentType: optionalTrim(ctx.body.employmentType),
-          location: optionalTrim(ctx.body.location),
-          workplaceType: optionalTrim(ctx.body.workplaceType),
-          experienceMin: toOptionalInt(ctx.body.experienceMin),
-          experienceMax: toOptionalInt(ctx.body.experienceMax),
-          salaryMin: toOptionalInt(ctx.body.salaryMin),
-          salaryMax: toOptionalInt(ctx.body.salaryMax),
-          salaryCurrency: optionalTrim(ctx.body.salaryCurrency) ?? "USD",
-          responsibilities: optionalTrim(ctx.body.responsibilities),
-          qualifications: optionalTrim(ctx.body.qualifications),
-          benefits: optionalTrim(ctx.body.benefits),
-          customFields: ctx.body.customFields ?? [],
-          screeningQuestions: screeningQuestionsResult.questions,
-          applicationDeadline: toOptionalDate(ctx.body.applicationDeadline),
-          status: resolvedStatus,
-          publishedAt: resolvedStatus === "published" ? new Date() : null,
-      };
-
-      let job;
-      try {
-        if (OPEN_JOB_STATUSES.has(resolvedStatus)) {
-          job = await withOrganizationLock(org.id, async (tx) => {
-            await assertCanOpenJob(org.id, access.workspace.id, { client: tx });
-            return tx.job.create({
-              data: jobCreateData,
-              include: jobCompanyInclude,
-            });
-          });
-        } else {
-          job = await prisma.job.create({
-            data: jobCreateData,
-            include: jobCompanyInclude,
-          });
-        }
-      } catch (error) {
-        if (isOrgPlanLimitError(error)) {
-          ctx.set.status = error.status;
-          return error.toBody();
-        }
-        throw error;
-      }
-
-      await replaceRequirements(job.id, ctx.body.requirements);
-      await refreshJobSearchProfile(job.id);
-
-      return prisma.job.findUniqueOrThrow({
-        where: { id: job.id },
-        include: jobCompanyInclude,
+      const { workspaceId, ...job } = ctx.body;
+      const id = await createJob({
+        organization: org,
+        workspaceId,
+        actorId: session.userId,
+        job,
       });
+      return loadCompanyJob(id);
     },
     {
       body: t.Object({
@@ -520,7 +343,7 @@ export const jobs = new Elysia({ prefix: "/jobs" })
         customFields: t.Optional(t.Any()),
         screeningQuestions: t.Optional(t.Any()),
         applicationDeadline: t.Optional(t.Nullable(t.String())),
-        status: t.Optional(t.Union(JOB_STATUSES.map((v) => t.Literal(v)))),
+        ...placementBody,
         requirements: t.Optional(
           t.Array(
             t.Object({
@@ -548,179 +371,12 @@ export const jobs = new Elysia({ prefix: "/jobs" })
         return { error: "Unauthorized" };
       }
 
-      const existing = await prisma.job.findUnique({
-        where: { id: ctx.params.id },
-        select: {
-          id: true,
-          organizationId: true,
-          workspaceId: true,
-          status: true,
-          publishedAt: true,
-        },
+      await updateJob({
+        jobId: ctx.params.id,
+        actorId: session.userId,
+        changes: ctx.body,
       });
-      if (!existing) {
-        ctx.set.status = 404;
-        return { error: "Job not found" };
-      }
-
-      const membership = await requireWorkspaceJobManager(
-        existing.organizationId,
-        existing.workspaceId,
-        session.userId,
-      );
-      if (!membership) {
-        ctx.set.status = 403;
-        return { error: "Forbidden" };
-      }
-
-      const nextStatus = ctx.body.status;
-      if (
-        nextStatus &&
-        !(JOB_STATUSES as readonly string[]).includes(nextStatus)
-      ) {
-        ctx.set.status = 400;
-        return { error: "Invalid status" };
-      }
-
-      let publishedAt = existing.publishedAt;
-      if (nextStatus === "published" && existing.status !== "published") {
-        publishedAt = new Date();
-      }
-
-      const becomingOpen =
-        nextStatus !== undefined &&
-        OPEN_JOB_STATUSES.has(nextStatus) &&
-        !OPEN_JOB_STATUSES.has(existing.status);
-
-      const publishing =
-        nextStatus === "published" && existing.status !== "published";
-      if (publishing || becomingOpen) {
-        const profile = await assertCompanyProfileForPublish(
-          existing.organizationId,
-        );
-        if (!profile.ok) {
-          ctx.set.status = profile.status;
-          return profile.body;
-        }
-      }
-
-      const screeningQuestionsUpdate =
-        ctx.body.screeningQuestions !== undefined
-          ? parseScreeningQuestionsBody(ctx.body.screeningQuestions)
-          : null;
-      if (screeningQuestionsUpdate && !screeningQuestionsUpdate.ok) {
-        ctx.set.status = 400;
-        return { error: screeningQuestionsUpdate.error };
-      }
-
-      const jobUpdateData = {
-          ...(ctx.body.title !== undefined
-            ? { title: ctx.body.title.trim() }
-            : {}),
-          ...(ctx.body.description !== undefined
-            ? { description: ctx.body.description.trim() }
-            : {}),
-          ...(ctx.body.department !== undefined
-            ? { department: optionalTrim(ctx.body.department) }
-            : {}),
-          ...(ctx.body.employmentType !== undefined
-            ? { employmentType: optionalTrim(ctx.body.employmentType) }
-            : {}),
-          ...(ctx.body.location !== undefined
-            ? { location: optionalTrim(ctx.body.location) }
-            : {}),
-          ...(ctx.body.workplaceType !== undefined
-            ? { workplaceType: optionalTrim(ctx.body.workplaceType) }
-            : {}),
-          ...(ctx.body.experienceMin !== undefined
-            ? { experienceMin: toOptionalInt(ctx.body.experienceMin) }
-            : {}),
-          ...(ctx.body.experienceMax !== undefined
-            ? { experienceMax: toOptionalInt(ctx.body.experienceMax) }
-            : {}),
-          ...(ctx.body.salaryMin !== undefined
-            ? { salaryMin: toOptionalInt(ctx.body.salaryMin) }
-            : {}),
-          ...(ctx.body.salaryMax !== undefined
-            ? { salaryMax: toOptionalInt(ctx.body.salaryMax) }
-            : {}),
-          ...(ctx.body.salaryCurrency !== undefined
-            ? {
-                salaryCurrency:
-                  optionalTrim(ctx.body.salaryCurrency) ?? "USD",
-              }
-            : {}),
-          ...(ctx.body.responsibilities !== undefined
-            ? { responsibilities: optionalTrim(ctx.body.responsibilities) }
-            : {}),
-          ...(ctx.body.qualifications !== undefined
-            ? { qualifications: optionalTrim(ctx.body.qualifications) }
-            : {}),
-          ...(ctx.body.benefits !== undefined
-            ? { benefits: optionalTrim(ctx.body.benefits) }
-            : {}),
-          ...(ctx.body.customFields !== undefined
-            ? { customFields: ctx.body.customFields }
-            : {}),
-          ...(screeningQuestionsUpdate?.ok
-            ? { screeningQuestions: screeningQuestionsUpdate.questions }
-            : {}),
-          ...(ctx.body.applicationDeadline !== undefined
-            ? {
-                applicationDeadline: toOptionalDate(
-                  ctx.body.applicationDeadline,
-                ),
-              }
-            : {}),
-          ...(nextStatus !== undefined
-            ? { status: nextStatus, publishedAt }
-            : {}),
-      };
-
-      try {
-        if (becomingOpen) {
-          await withOrganizationLock(existing.organizationId, async (tx) => {
-            await assertCanOpenJob(existing.organizationId, existing.workspaceId, {
-              excludeJobId: existing.id,
-              client: tx,
-            });
-            await tx.job.update({
-              where: { id: existing.id },
-              data: jobUpdateData,
-            });
-          });
-        } else {
-          await prisma.job.update({
-            where: { id: existing.id },
-            data: jobUpdateData,
-          });
-        }
-      } catch (error) {
-        if (isOrgPlanLimitError(error)) {
-          ctx.set.status = error.status;
-          return error.toBody();
-        }
-        throw error;
-      }
-
-      await replaceRequirements(existing.id, ctx.body.requirements);
-
-      if (
-        ctx.body.title !== undefined ||
-        ctx.body.description !== undefined ||
-        ctx.body.responsibilities !== undefined ||
-        ctx.body.qualifications !== undefined ||
-        ctx.body.location !== undefined ||
-        ctx.body.experienceMin !== undefined ||
-        ctx.body.department !== undefined
-      ) {
-        await refreshJobSearchProfile(existing.id);
-      }
-
-      return prisma.job.findUniqueOrThrow({
-        where: { id: existing.id },
-        include: jobCompanyInclude,
-      });
+      return loadCompanyJob(ctx.params.id);
     },
     {
       body: t.Object({
@@ -747,7 +403,8 @@ export const jobs = new Elysia({ prefix: "/jobs" })
         customFields: t.Optional(t.Any()),
         screeningQuestions: t.Optional(t.Any()),
         applicationDeadline: t.Optional(t.Nullable(t.String())),
-        status: t.Optional(t.Union(JOB_STATUSES.map((v) => t.Literal(v)))),
+        ...placementBody,
+        afterId: t.Optional(t.Nullable(t.String({ maxLength: 64 }))),
         requirements: t.Optional(
           t.Array(
             t.Object({
@@ -775,42 +432,6 @@ export const jobs = new Elysia({ prefix: "/jobs" })
       return { error: "Unauthorized" };
     }
 
-    const existing = await prisma.job.findUnique({
-      where: { id: ctx.params.id },
-      select: {
-        id: true,
-        organizationId: true,
-        workspaceId: true,
-        status: true,
-      },
-    });
-    if (!existing) {
-      ctx.set.status = 404;
-      return { error: "Job not found" };
-    }
-
-    const membership = await requireWorkspaceJobManager(
-      existing.organizationId,
-      existing.workspaceId,
-      session.userId,
-    );
-    if (!membership) {
-      ctx.set.status = 403;
-      return { error: "Forbidden" };
-    }
-
-    if (existing.status !== "draft") {
-      ctx.set.status = 400;
-      return { error: "Only draft jobs can be deleted. Close published jobs instead." };
-    }
-
-    const files = isR2Configured()
-      ? await prisma.storedFile.findMany({
-          where: { jobId: existing.id },
-          select: { key: true },
-        })
-      : [];
-    await prisma.job.delete({ where: { id: existing.id } });
-    await Promise.all(files.map((file) => deleteObjectQuiet(file.key)));
+    await deleteJob({ jobId: ctx.params.id, actorId: session.userId });
     return { ok: true };
   });

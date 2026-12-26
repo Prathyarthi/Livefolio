@@ -18,6 +18,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   ASSIGNABLE_ORG_ROLES,
+  orgRoleLabel,
   canManageOrganization,
   type AssignableOrgRole,
 } from "@/features/organization/lib/permissions";
@@ -28,13 +29,6 @@ import {
   useWorkspaceMembers,
   type OrgMember,
 } from "@/features/organization/api/use-organization";
-
-const ROLE_LABELS: Record<string, string> = {
-  owner: "Owner",
-  admin: "Admin",
-  recruiter: "Recruiter",
-  hiring_manager: "Hiring manager",
-};
 
 function initials(name: string | null, email: string) {
   const source = name?.trim() || email;
@@ -197,14 +191,14 @@ export function WorkspaceTeamSection({
                     <SelectContent>
                       {ASSIGNABLE_ORG_ROLES.map((r) => (
                         <SelectItem key={r} value={r}>
-                          {ROLE_LABELS[r]}
+                          {orgRoleLabel(r)}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                 ) : (
                   <span className="text-body-sm text-text-secondary">
-                    {ROLE_LABELS[member.role] ?? member.role}
+                    {orgRoleLabel(member.role)}
                   </span>
                 )}
 
@@ -255,7 +249,7 @@ export function WorkspaceTeamSection({
                 <SelectContent>
                   {ASSIGNABLE_ORG_ROLES.map((r) => (
                     <SelectItem key={r} value={r}>
-                      {ROLE_LABELS[r]}
+                      {orgRoleLabel(r)}
                     </SelectItem>
                   ))}
                 </SelectContent>

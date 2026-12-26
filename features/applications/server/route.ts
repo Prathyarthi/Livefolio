@@ -1,6 +1,7 @@
 import Elysia, { t } from "elysia";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
+import { recordActivity } from "@/features/activity/server/record";
 import {
   buildApplicationSnapshot,
   snapshotAsJson,
@@ -158,6 +159,21 @@ async function loadJobForCompany(jobId: string) {
       requirements: { orderBy: { sortOrder: "asc" as const } },
     },
   });
+}
+
+function applicationScope(
+  job: { id: string; organizationId: string; workspaceId: string },
+  applicationId: string,
+  actorId: string,
+) {
+  return {
+    organizationId: job.organizationId,
+    workspaceId: job.workspaceId,
+    jobId: job.id,
+    entityType: "application" as const,
+    entityId: applicationId,
+    actorId,
+  };
 }
 
 function parseOptionalNumber(value: string | undefined): number | undefined {
@@ -357,6 +373,8 @@ export const applications = new Elysia({ prefix: "/applications" })
           status: true,
           applicationDeadline: true,
           screeningQuestions: true,
+          organizationId: true,
+          workspaceId: true,
           searchProfile: true,
           requirements: { orderBy: { sortOrder: "asc" as const } },
           organization: {
@@ -435,23 +453,31 @@ export const applications = new Elysia({ prefix: "/applications" })
         profileUpdatedAt: profileRow?.updatedAt ?? null,
       });
 
-      const application = await prisma.application.create({
-        data: {
-          jobId: job.id,
-          userId: session.userId,
-          portfolioId: snapshot.portfolioId,
-          coverNote,
-          screeningAnswers: screening.answers,
-          status: "applied",
-          stage: "new",
-          ...searchIndex,
-          snapshot: {
-            create: {
-              data: snapshotAsJson(snapshot.data),
+      const application = await prisma.$transaction(async (tx) => {
+        const created = await tx.application.create({
+          data: {
+            jobId: job.id,
+            userId: session.userId,
+            portfolioId: snapshot.portfolioId,
+            coverNote,
+            screeningAnswers: screening.answers,
+            status: "applied",
+            stage: "new",
+            ...searchIndex,
+            snapshot: {
+              create: {
+                data: snapshotAsJson(snapshot.data),
+              },
             },
           },
-        },
-        include: candidateApplicationInclude,
+          include: candidateApplicationInclude,
+        });
+        await recordActivity(
+          tx,
+          applicationScope(job, created.id, session.userId),
+          [{ type: "application.submitted", payload: {} }],
+        );
+        return created;
       });
 
       // Separate from the apply response path — never await.
@@ -719,22 +745,37 @@ export const applications = new Elysia({ prefix: "/applications" })
         return { error: "Application not found" };
       }
 
-      const updated = await prisma.application.update({
-        where: { id: existing.id },
-        data: {
-          stage,
-          status: statusForStage(stage),
-          shortlisted: stage === "shortlisted",
-          shortlistedAt: stage === "shortlisted" ? new Date() : null,
-        },
-        select: {
-          id: true,
-          stage: true,
-          status: true,
-          shortlisted: true,
-          shortlistedAt: true,
-          updatedAt: true,
-        },
+      const updated = await prisma.$transaction(async (tx) => {
+        const saved = await tx.application.update({
+          where: { id: existing.id },
+          data: {
+            stage,
+            status: statusForStage(stage),
+            shortlisted: stage === "shortlisted",
+            shortlistedAt: stage === "shortlisted" ? new Date() : null,
+          },
+          select: {
+            id: true,
+            stage: true,
+            status: true,
+            shortlisted: true,
+            shortlistedAt: true,
+            updatedAt: true,
+          },
+        });
+        if (existing.stage !== stage) {
+          await recordActivity(
+            tx,
+            applicationScope(job, existing.id, session.userId),
+            [
+              {
+                type: "application.stage_changed",
+                payload: { from: existing.stage, to: stage },
+              },
+            ],
+          );
+        }
+        return saved;
       });
 
       // Separate from the stage update response — never await.
@@ -800,22 +841,37 @@ export const applications = new Elysia({ prefix: "/applications" })
           ? "reviewing"
           : (existing.stage as PipelineStage);
 
-      const updated = await prisma.application.update({
-        where: { id: existing.id },
-        data: {
-          shortlisted,
-          shortlistedAt: shortlisted ? new Date() : null,
-          stage: nextStage,
-          status: statusForStage(nextStage),
-        },
-        select: {
-          id: true,
-          stage: true,
-          status: true,
-          shortlisted: true,
-          shortlistedAt: true,
-          updatedAt: true,
-        },
+      const updated = await prisma.$transaction(async (tx) => {
+        const saved = await tx.application.update({
+          where: { id: existing.id },
+          data: {
+            shortlisted,
+            shortlistedAt: shortlisted ? new Date() : null,
+            stage: nextStage,
+            status: statusForStage(nextStage),
+          },
+          select: {
+            id: true,
+            stage: true,
+            status: true,
+            shortlisted: true,
+            shortlistedAt: true,
+            updatedAt: true,
+          },
+        });
+        if (existing.stage !== nextStage) {
+          await recordActivity(
+            tx,
+            applicationScope(job, existing.id, session.userId),
+            [
+              {
+                type: "application.stage_changed",
+                payload: { from: existing.stage, to: nextStage },
+              },
+            ],
+          );
+        }
+        return saved;
       });
 
       // Separate from the shortlist response — never await.
@@ -880,17 +936,25 @@ export const applications = new Elysia({ prefix: "/applications" })
         return { error: "Application not found" };
       }
 
-      const note = await prisma.recruiterNote.create({
-        data: {
-          applicationId: existing.id,
-          authorId: session.userId,
-          body,
-        },
-        include: {
-          author: {
-            select: { id: true, name: true, avatar: true },
+      const note = await prisma.$transaction(async (tx) => {
+        const created = await tx.recruiterNote.create({
+          data: {
+            applicationId: existing.id,
+            authorId: session.userId,
+            body,
           },
-        },
+          include: {
+            author: {
+              select: { id: true, name: true, avatar: true },
+            },
+          },
+        });
+        await recordActivity(
+          tx,
+          applicationScope(job, existing.id, session.userId),
+          [{ type: "application.note_added", payload: {} }],
+        );
+        return created;
       });
 
       return note;

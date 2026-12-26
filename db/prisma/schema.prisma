@@ -686,7 +686,7 @@ model OrganizationMember {
   id             String   @id @default(uuid())
   organizationId String
   userId         String
-  /// owner | admin | recruiter | hiring_manager
+  /// owner | admin | recruitment_lead | recruiter | hiring_manager
   role           String   @default("recruiter")
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
