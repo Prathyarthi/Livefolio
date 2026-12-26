@@ -11,6 +11,7 @@ import { activity } from "@/features/activity/server/route";
 import { overview } from "@/features/overview/server/route";
 import { workflows } from "@/features/workflows/server/route";
 import { orgIntegrations } from "@/features/integrations/server/route";
+import { reports } from "@/features/reports/server/route";
 import { applications } from "@/features/applications/server/route";
 import { uploads } from "@/features/uploads/server/route";
 import { talent } from "@/features/talent/server/route";
@@ -36,6 +37,7 @@ const app = new Elysia({ prefix: "/api" })
   .use(overview)
   .use(workflows)
   .use(orgIntegrations)
+  .use(reports)
   .use(applications)
   .use(uploads)
   .use(talent)
