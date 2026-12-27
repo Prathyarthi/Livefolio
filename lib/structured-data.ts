@@ -74,6 +74,7 @@ export function getSoftwareApplicationSchema() {
       "LeetCode stats import",
       "Multiple portfolio templates",
       "Custom subdomain publishing",
+      "Bring your own portfolio site and make it the one recruiters open",
       "Live portfolio preview",
     ],
   };

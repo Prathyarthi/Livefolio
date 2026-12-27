@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 
 const CANDIDATE_LINKS = [
   { label: "How it works", href: "/#features" },
+  { label: "Your own site", href: "/#your-site" },
   { label: "Integrations", href: "/#integrations" },
   { label: "Templates", href: "/#showcase" },
   { label: "Pricing", href: "/#pricing" },
@@ -23,6 +24,7 @@ const CANDIDATE_LINKS = [
 /** Inline desktop links — kept short to fit max-w-3xl (~768px) without overlap. */
 const CANDIDATE_PILL_LINKS = [
   { label: "How it works", href: "/#features" },
+  { label: "Your own site", href: "/#your-site" },
   { label: "Templates", href: "/#showcase" },
   { label: "Pricing", href: "/#pricing" },
   { label: "Blog", href: "/blog" },
@@ -30,6 +32,7 @@ const CANDIDATE_PILL_LINKS = [
 
 const CANDIDATE_PILL_MENU_LINKS = [
   { label: "How it works", href: "/#features" },
+  { label: "Your own site", href: "/#your-site" },
   { label: "Integrations", href: "/#integrations" },
   { label: "Templates", href: "/#showcase" },
   { label: "Pricing", href: "/#pricing" },
