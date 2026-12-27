@@ -25,12 +25,12 @@ export function OwnSite() {
         eyebrow="Bring your own portfolio"
         title={
           <>
-            You already built your site.{" "}
+            Already have a portfolio?{" "}
             <br className="hidden sm:block" />
-            Keep it.
+            Use it on Livefolio.
           </>
         }
-        description="Connect the portfolio you spent all those weekends on, and let it be the first thing recruiters open."
+        description="Connect your website and make it the first thing recruiters open."
       />
       <figure className="mx-auto mt-10 w-full max-w-[1040px] md:mt-12">
         <OwnSiteStill />
