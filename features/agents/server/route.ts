@@ -33,7 +33,7 @@ export const agents = new Elysia({ prefix: "/agents" })
 
   .get("/org/:orgSlug", async ({ request, params }) => {
     const scope = await loadCompanyScope(request, params.orgSlug);
-    return { agents: await listAgents(scope) };
+    return listAgents(scope);
   })
 
   .post(

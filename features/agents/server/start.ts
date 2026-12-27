@@ -2,7 +2,9 @@ import { after } from "next/server";
 import type { Prisma } from "@/db/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ServiceError } from "@/lib/service-error";
-import { MAX_RUNS_PER_DAY, parseConfig } from "@/features/agents/lib/agent";
+import { ORG_BILLING_SELECT, orgPlanTier } from "@/lib/org-entitlements";
+import { parseConfig } from "@/features/agents/lib/agent";
+import { assertPlanHasRoom, assertPlanIncludes } from "@/features/organization/server/plan";
 
 const DAY_MS = 24 * 60 * 60_000;
 
@@ -28,7 +30,7 @@ export async function queueAgentRun(input: {
       enabled: true,
       OR: [{ workspaceId: null }, { workspaceId }],
     },
-    select: { name: true, config: true },
+    select: { name: true, config: true, organization: { select: ORG_BILLING_SELECT } },
   });
   const config = parseConfig(agent?.config);
   if (!agent || !config) throw new ServiceError(409, "This agent isn't available here anymore");
@@ -41,12 +43,12 @@ export async function queueAgentRun(input: {
   if (!process.env.OPENROUTER_API_KEY) {
     throw new ServiceError(409, "AI isn't set up on this server yet");
   }
+  const plan = { slug: agent.organization.slug, tier: orgPlanTier(agent.organization) };
+  assertPlanIncludes(plan, "agents");
   const today = await prisma.agentRun.count({
     where: { organizationId, createdAt: { gte: new Date(Date.now() - DAY_MS) } },
   });
-  if (today >= MAX_RUNS_PER_DAY) {
-    throw new ServiceError(409, `Agents can run ${MAX_RUNS_PER_DAY} times a day. Try again later.`);
-  }
+  assertPlanHasRoom(plan, "agent_runs", today);
   await prisma.agentRun.createMany({
     data: [
       {

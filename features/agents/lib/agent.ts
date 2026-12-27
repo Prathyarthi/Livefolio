@@ -7,10 +7,7 @@ import { extractJsonObject } from "@/features/agent-hiring/lib/brief";
  * suggestion only takes effect when a person accepts it.
  */
 
-export const MAX_AGENTS = 50;
 export const MAX_INSTRUCTIONS = 4000;
-/** Per company, over the last 24 hours. */
-export const MAX_RUNS_PER_DAY = 100;
 const MAX_FINDINGS = 20;
 const MAX_SUGGESTIONS = 15;
 

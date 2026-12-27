@@ -8,6 +8,7 @@ import { BrandButton, Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { useAgentAction, useAgents, type AgentSummary } from "@/features/agents/api/use-agents";
 import { AGENT_TEMPLATES } from "@/features/agents/lib/agent";
+import { planIncludes } from "@/lib/hiring-plans";
 import { formatRelativeTime } from "@/features/notifications/lib/time";
 import { useOrganization } from "@/features/organization/api/use-organization";
 import {
@@ -15,6 +16,7 @@ import {
   PageHeader,
   QueryError,
 } from "@/features/organization/components/workspace-ui";
+import { PlanLocked, PlanUsage, usePlanHasRoom } from "@/features/organization/components/plan-gate";
 import { agentPath, agentsPath } from "@/features/organization/lib/paths";
 
 const TEMPLATE_ICONS: Record<string, LucideIcon> = {
@@ -25,8 +27,11 @@ const TEMPLATE_ICONS: Record<string, LucideIcon> = {
 
 export function AgentsPage({ orgSlug }: { orgSlug: string }) {
   const { data: org } = useOrganization(orgSlug);
-  const { data, isLoading, error, refetch } = useAgents(orgSlug);
-  const canCreate = org?.permissions.manageWorkflows ?? false;
+  const locked = org?.planTier ? !planIncludes(org.planTier, "agents") : false;
+  const { data, isLoading, error, refetch } = useAgents(orgSlug, Boolean(org) && !locked);
+  const hasRoom = usePlanHasRoom(orgSlug, "agents", data?.used);
+  const canSetUp = org?.permissions.manageWorkflows ?? false;
+  const canCreate = canSetUp && hasRoom;
 
   return (
     <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-10 p-4 pb-12 md:p-8">
@@ -42,25 +47,34 @@ export function AgentsPage({ orgSlug }: { orgSlug: string }) {
         }
       />
 
-      <Section title="Your agents">
-        {isLoading ? (
-          <ListSkeleton rows={2} className="mt-4" />
-        ) : !data ? (
-          <QueryError className="mt-4" error={error} onRetry={() => void refetch()} />
-        ) : data.agents.length === 0 ? (
-          <p className="py-4 text-sm text-text-secondary">
-            {canCreate
-              ? "No agents yet. Set one up from the library below, or write your own."
-              : "No agents yet. An owner, admin or recruitment lead can set one up."}
-          </p>
-        ) : (
-          <ul className="divide-y divide-border-default border-b border-border-default">
-            {data.agents.map((agent) => (
-              <AgentRow key={agent.id} orgSlug={orgSlug} agent={agent} />
-            ))}
-          </ul>
-        )}
-      </Section>
+      {locked ? (
+        <PlanLocked orgSlug={orgSlug} feature="agents" />
+      ) : (
+        <Section title="Your agents">
+          {isLoading || !org ? (
+            <ListSkeleton rows={2} className="mt-4" />
+          ) : !data ? (
+            <QueryError className="mt-4" error={error} onRetry={() => void refetch()} />
+          ) : data.agents.length === 0 ? (
+            <p className="py-4 text-sm text-text-secondary">
+              {canSetUp
+                ? "No agents yet. Set one up from the library below, or write your own."
+                : "No agents yet. An owner, admin or recruitment lead can set one up."}
+            </p>
+          ) : (
+            <ul className="divide-y divide-border-default border-b border-border-default">
+              {data.agents.map((agent) => (
+                <AgentRow key={agent.id} orgSlug={orgSlug} agent={agent} />
+              ))}
+            </ul>
+          )}
+          {canSetUp && data ? (
+            <div className="pt-3">
+              <PlanUsage orgSlug={orgSlug} feature="agents" used={data.used} />
+            </div>
+          ) : null}
+        </Section>
+      )}
 
       <Section title="Library">
         <ul className="divide-y divide-border-default border-b border-border-default">

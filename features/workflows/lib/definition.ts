@@ -13,7 +13,6 @@ import { JOB_PRIORITIES } from "@/features/jobs/lib/stages";
 
 export const MAX_STEPS = 20;
 export const MAX_CONDITIONS = 10;
-export const MAX_WORKFLOWS = 50;
 
 const id = z.string().min(1).max(130);
 const days = z.number().int().min(1).max(90);

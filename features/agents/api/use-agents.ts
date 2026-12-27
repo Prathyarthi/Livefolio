@@ -72,11 +72,12 @@ const base = (orgSlug: string) => `/api/agents/org/${orgSlug}`;
 const isBusy = (runs: AgentRun[] | undefined) =>
   runs?.some((run) => run.status === "queued") ?? false;
 
-export function useAgents(orgSlug: string) {
+export function useAgents(orgSlug: string, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: hiringKey(orgSlug, "agents"),
     queryFn: () =>
-      apiRequest<{ agents: AgentSummary[] }>(base(orgSlug), {
+      apiRequest<{ agents: AgentSummary[]; used: number }>(base(orgSlug), {
         fallback: "Failed to load agents",
       }),
   });

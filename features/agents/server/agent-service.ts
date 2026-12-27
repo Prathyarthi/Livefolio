@@ -1,12 +1,7 @@
 import type { Prisma } from "@/db/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ServiceError } from "@/lib/service-error";
-import {
-  MAX_AGENTS,
-  checkConfig,
-  parseConfig,
-  type Suggestion,
-} from "@/features/agents/lib/agent";
+import { checkConfig, parseConfig, type Suggestion } from "@/features/agents/lib/agent";
 import { loadJobText } from "@/features/agents/server/records";
 import { queueAgentRun, runAgentsSoon } from "@/features/agents/server/start";
 import { updateJob } from "@/features/jobs/server/job-service";
@@ -16,6 +11,7 @@ import {
   canManageWorkflows,
   canViewReports,
 } from "@/features/organization/lib/permissions";
+import { assertPlanHasRoom, assertPlanIncludes } from "@/features/organization/server/plan";
 import { usersWithWorkspaceAccess } from "@/features/organization/server/people";
 import type { CompanyScope } from "@/features/organization/server/scope";
 import { createTask } from "@/features/tasks/server/task-service";
@@ -26,6 +22,7 @@ const DAY_MS = 24 * 60 * 60_000;
 /** Whoever can manage jobs can run agents. Setting them up takes the same role as workflows. */
 function assertCanUse(scope: CompanyScope) {
   if (!canManageJobs(scope.role)) throw new ServiceError(403, "Forbidden");
+  assertPlanIncludes(scope.plan, "agents");
 }
 
 /** Leads work inside their workspaces. Only owners and admins reach all of them. */
@@ -110,7 +107,7 @@ export async function listAgents(scope: CompanyScope) {
   ]);
   const runsOf = new Map(runs.map((row) => [row.agentId, row]));
   const pendingOf = new Map(pending.map((row) => [row.agentId, row._count._all]));
-  return agents.map(({ config, ...agent }) => ({
+  const list = agents.map(({ config, ...agent }) => ({
     ...agent,
     target: parseConfig(config)?.target ?? null,
     canEdit: canEdit(scope, agent.workspace?.id ?? null),
@@ -118,6 +115,9 @@ export async function listAgents(scope: CompanyScope) {
     lastRunAt: runsOf.get(agent.id)?._max.createdAt ?? null,
     pending: pendingOf.get(agent.id) ?? 0,
   }));
+  // Counts the ones this person can't see too, as the plan does.
+  const used = await prisma.agent.count({ where: { organizationId: scope.organizationId } });
+  return { agents: list, used };
 }
 
 const RUN_SELECT = {
@@ -208,6 +208,7 @@ export type AgentInput = {
 
 /** Creates an agent, or replaces one when `id` is given. */
 export async function saveAgent(scope: CompanyScope, input: AgentInput, id?: string) {
+  assertCanUse(scope);
   if (id) await loadEditable(scope, id);
   const name = input.name.trim();
   if (!name) throw new ServiceError(400, "Name this agent");
@@ -234,9 +235,8 @@ export async function saveAgent(scope: CompanyScope, input: AgentInput, id?: str
     await prisma.agent.update({ where: { id }, data });
     return id;
   }
-  if ((await prisma.agent.count({ where: { organizationId } })) >= MAX_AGENTS) {
-    throw new ServiceError(400, `You can have up to ${MAX_AGENTS} agents`);
-  }
+  const used = await prisma.agent.count({ where: { organizationId } });
+  assertPlanHasRoom(scope.plan, "agent_count", used);
   return (await prisma.agent.create({ data: { ...data, organizationId } })).id;
 }
 

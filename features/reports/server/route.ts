@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { ServiceError, toErrorResponse } from "@/lib/service-error";
 import { getJobStages, repairJobStages } from "@/features/jobs/server/job-stages";
 import { canManageOrganization, canViewReports } from "@/features/organization/lib/permissions";
+import { assertPlanIncludes } from "@/features/organization/server/plan";
 import { loadCompanyScope } from "@/features/organization/server/scope";
 import { parsePeriod } from "@/features/reports/lib/periods";
 import { stageTimes } from "@/features/reports/lib/stage-times";
@@ -26,6 +27,7 @@ export const reports = new Elysia({ prefix: "/reports" })
   .get("/org/:orgSlug", async ({ request, params, query }) => {
     const scope = await loadCompanyScope(request, params.orgSlug, query.workspace || null);
     if (!canViewReports(scope.role)) throw new ServiceError(403, "Forbidden");
+    assertPlanIncludes(scope.plan, "reports");
     const { organizationId, workspaceIds } = scope;
     const inScope = { organizationId, workspaceId: { in: workspaceIds } };
     const now = new Date();
