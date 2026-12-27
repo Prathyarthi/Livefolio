@@ -1,6 +1,7 @@
 import type { Prisma } from "@/db/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ServiceError } from "@/lib/service-error";
+import { parseConfig } from "@/features/agents/lib/agent";
 import { parseJobFieldDefs } from "@/features/jobs/lib/job-fields";
 import {
   canManageJobs,
@@ -132,7 +133,7 @@ export async function saveWorkflow(scope: CompanyScope, input: WorkflowInput, id
   }
 
   const { organizationId } = scope;
-  const [stages, members, assigned, workspace, integrations] = await Promise.all([
+  const [stages, members, assigned, workspace, integrations, agents] = await Promise.all([
     prisma.jobStage.findMany({ where: { organizationId }, select: { id: true } }),
     prisma.organizationMember.findMany({
       where: { organizationId },
@@ -155,6 +156,13 @@ export async function saveWorkflow(scope: CompanyScope, input: WorkflowInput, id
       },
       select: { id: true, kind: true },
     }),
+    prisma.agent.findMany({
+      where: {
+        organizationId,
+        OR: [{ workspaceId: null }, ...(workspaceId ? [{ workspaceId }] : [])],
+      },
+      select: { id: true, config: true },
+    }),
   ]);
   const inWorkspace = assigned && new Set(assigned.map((row) => row.userId));
   const checked = checkDefinition(input.definition, {
@@ -168,6 +176,11 @@ export async function saveWorkflow(scope: CompanyScope, input: WorkflowInput, id
     ),
     fields: parseJobFieldDefs(workspace?.customJobFields),
     integrations: new Map(integrations.map((item) => [item.id, item.kind])),
+    agentIds: new Set(
+      agents
+        .filter((agent) => parseConfig(agent.config)?.target === "job")
+        .map((agent) => agent.id),
+    ),
   });
   if (!checked.ok) throw new ServiceError(400, checked.error);
 

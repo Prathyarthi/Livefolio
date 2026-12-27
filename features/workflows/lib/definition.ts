@@ -68,6 +68,8 @@ const step = z.discriminatedUnion("type", [
     message: z.string().trim().min(1).max(1000),
   }),
   z.object({ ...base, type: z.literal("webhook"), integrationId: id }),
+  /** Starts the agent and moves on. What it suggests waits for a person. */
+  z.object({ ...base, type: z.literal("agent"), agentId: id }),
 ]);
 
 const trigger = z.discriminatedUnion("type", [
@@ -149,9 +151,17 @@ export function usesIntegration(raw: unknown, integrationId: string): boolean {
   );
 }
 
+export function usesAgent(raw: unknown, agentId: string): boolean {
+  return Boolean(
+    parseDefinition(raw)?.steps.some((item) => item.type === "agent" && item.agentId === agentId),
+  );
+}
+
 export type DefinitionContext = {
   /** Integrations its workspace can use, with their kind. */
   integrations: ReadonlyMap<string, string>;
+  /** Agents its workspace can use that look at one job. */
+  agentIds: ReadonlySet<string>;
   stageIds: ReadonlySet<string>;
   /** People who can open the workspaces it runs in. */
   personIds: ReadonlySet<string>;
@@ -202,6 +212,7 @@ export function checkDefinition(
     if (item.type === "task" && item.assignee && !knownPerson(item.assignee)) {
       return gone("person", at);
     }
+    if (item.type === "agent" && !context.agentIds.has(item.agentId)) return gone("agent", at);
     if (item.type === "notify" && !knownPerson(item.to)) return gone("person", at);
     if (item.type === "email") {
       const toCandidate = item.to === CANDIDATE && start.type === "application";

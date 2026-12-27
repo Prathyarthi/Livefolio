@@ -16,6 +16,7 @@ import { applications } from "@/features/applications/server/route";
 import { uploads } from "@/features/uploads/server/route";
 import { talent } from "@/features/talent/server/route";
 import { agentHiring } from "@/features/agent-hiring/server/route";
+import { agents } from "@/features/agents/server/route";
 import { vouches } from "@/features/vouches/server/route";
 import { organizationVerification } from "@/features/verification/server/route";
 import { notifications } from "@/features/notifications/server/route";
@@ -42,6 +43,7 @@ const app = new Elysia({ prefix: "/api" })
   .use(uploads)
   .use(talent)
   .use(agentHiring)
+  .use(agents)
   .use(vouches)
   .use(organizationVerification)
   .use(notifications)
