@@ -43,6 +43,7 @@ const CANDIDATE_PILL_MENU_LINKS = [
 const RECRUITER_PILL_LINKS = [
   { label: "How we rank", href: "#how-we-rank" },
   { label: "How it works", href: "#how-it-works" },
+  { label: "Agents", href: "#agents" },
   { label: "Pricing", href: "#pricing" },
 ];
 
@@ -50,6 +51,8 @@ const RECRUITER_PILL_MENU_LINKS = [
   { label: "How we rank", href: "#how-we-rank" },
   { label: "References", href: "#references" },
   { label: "How it works", href: "#how-it-works" },
+  { label: "Workflows", href: "#workflows" },
+  { label: "Agents", href: "#agents" },
   { label: "Pricing", href: "#pricing" },
   { label: "Integrations", href: "#integrations" },
   { label: "FAQ", href: "#faq" },
@@ -60,6 +63,8 @@ const RECRUITER_LINKS = [
   { label: "How we rank", href: "#how-we-rank" },
   { label: "References", href: "#references" },
   { label: "How it works", href: "#how-it-works" },
+  { label: "Workflows", href: "#workflows" },
+  { label: "Agents", href: "#agents" },
   { label: "Pricing", href: "#pricing" },
   { label: "Integrations", href: "#integrations" },
   { label: "FAQ", href: "#faq" },
