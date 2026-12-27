@@ -101,6 +101,7 @@ export function JobWorkspaceShell({
     { label: "Overview", href: base },
     { label: "Candidates", href: `${base}/applicants`, count: applications },
     { label: "Tasks", href: `${base}/tasks`, count: openTasks },
+    ...(canManage ? [{ label: "Agents", href: `${base}/agents` }] : []),
     { label: "Workflows", href: `${base}/workflows` },
     { label: "Activity", href: `${base}/activity` },
     ...(canManage ? [{ label: "Edit", href: `${base}/edit` }] : []),
