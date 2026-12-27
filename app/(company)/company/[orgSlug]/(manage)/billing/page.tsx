@@ -3,7 +3,7 @@
 import { ContactSalesDialog } from "@/features/landing/components/contact-sales-dialog";
 import { HiringPlanFeatures } from "@/features/landing/components/hiring-plan-features";
 import { useParams, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { CheckCircle2, Minus, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -25,6 +25,7 @@ import {
   ENTERPRISE_PLAN,
   HIRING_PLAN_NAMES,
   MAX_SEATS,
+  PLAN_LIMITS,
   minSeatsFor,
   periodTotal,
   type OrgPlanTier,
@@ -55,7 +56,12 @@ type OrgBillingState = {
     status: "ACTIVE" | "PENDING";
     cancelAtPeriodEnd: boolean;
     currentPeriodEnd: string | null;
+    daysLeft?: number | null;
+    billed?: boolean;
+    startedAt?: string | null;
+    lastPaymentAt?: string | null;
   } | null;
+  usage: { workflows: number; agents: number; agentRuns: number };
   access: {
     plan: "free" | "pro";
     maxOpenJobs: number | null;
@@ -81,9 +87,8 @@ function formatBillingDate(value: string | null | undefined) {
   );
 }
 
-/** Lowercase the first letter, but leave acronyms such as SSO alone. */
 function midSentence(label: string) {
-  return /^[A-Z]{2}/.test(label) ? label : label.charAt(0).toLowerCase() + label.slice(1);
+  return label.charAt(0).toLowerCase() + label.slice(1);
 }
 
 export default function CompanyBillingPage() {
@@ -286,7 +291,8 @@ export default function CompanyBillingPage() {
   const seatsInUse = billing.access.seatsUsed ?? 0;
   const minSeats = Math.max(minSeatsFor(selectedPlan), seatsInUse || 1);
   const checkoutSeats = Math.max(seatCount, minSeats);
-  const perSeatPlan = tier !== "free";
+  // A plan we set up by hand has no subscription to change or cancel.
+  const billed = billing.subscription?.billed ?? false;
   const paidSeats = billing.seats ?? seatLimit ?? 0;
   const seatTarget = Math.max(seatTarget0 ?? paidSeats, 1);
 
@@ -294,7 +300,7 @@ export default function CompanyBillingPage() {
     <div className="mx-auto w-full max-w-3xl space-y-6 p-4 md:p-8">
       <PageHeader
         title="Hiring plan"
-        description="Proof-based ranking, references, compare, the gap report and pipeline are on every plan. Talent search starts on Pro. Paid plans are priced per seat."
+        description="Proof-based ranking, references, compare, the gap report and pipeline are on every plan. Talent search, workflows, agents and reports start on Pro. Paid plans are priced per seat."
       />
 
       {returning && isPending ? (
@@ -322,16 +328,23 @@ export default function CompanyBillingPage() {
           <CardTitle>
             <h2>{HIRING_PLAN_NAMES[tier]} plan</h2>
           </CardTitle>
-          {currentPeriodEnd && isPaid ? (
-            <CardDescription>Current period ends {currentPeriodEnd}.</CardDescription>
-          ) : null}
           <CardAction>
             <Badge variant={isPaid ? "brand" : "neutral"}>
-              {cancelAtPeriodEnd ? "Cancels at period end" : isPaid ? "Active" : "Free"}
+              {!isPaid ? "Free" : cancelAtPeriodEnd ? "Cancels at period end" : "Active"}
             </Badge>
           </CardAction>
         </CardHeader>
         <CardContent className="flex flex-col gap-6">
+          {billing.subscription?.status === "ACTIVE" ? (
+            <SubscriptionDetails
+              subscription={billing.subscription}
+              tier={tier}
+              interval={billing.interval ?? null}
+              seats={paidSeats}
+              showPrice={canManage}
+            />
+          ) : null}
+
           <div className="space-y-2">
             <div className="flex items-baseline justify-between text-body-sm">
               <span className="text-text-secondary">Seats used</span>
@@ -355,28 +368,31 @@ export default function CompanyBillingPage() {
             </p>
           </div>
 
-          <div className="divide-y divide-border-default border-y border-border-default text-body-sm">
-            <div className="flex justify-between py-2">
-              <span className="text-text-secondary">Open jobs</span>
-              <span className="tabular-nums text-text-primary">
-                {billing.access.openJobCount}
-                {billing.access.maxOpenJobs != null
-                  ? ` / ${billing.access.maxOpenJobs}`
-                  : billing.access.maxOpenJobsPerWorkspace != null
-                    ? ` · up to ${billing.access.maxOpenJobsPerWorkspace} per workspace`
-                    : " · unlimited"}
-              </span>
-            </div>
-            <div className="flex justify-between py-2">
-              <span className="text-text-secondary">Workspaces</span>
-              <span className="tabular-nums text-text-primary">
-                {billing.access.workspaceCount}
-                {billing.access.maxWorkspaces != null ? ` / ${billing.access.maxWorkspaces}` : " · unlimited"}
-              </span>
-            </div>
-          </div>
+          <DetailList>
+            <Detail label="Open jobs">
+              {billing.access.openJobCount}
+              {billing.access.maxOpenJobs != null
+                ? ` / ${billing.access.maxOpenJobs}`
+                : billing.access.maxOpenJobsPerWorkspace != null
+                  ? ` · up to ${billing.access.maxOpenJobsPerWorkspace} per workspace`
+                  : " · unlimited"}
+            </Detail>
+            <Detail label="Workspaces">
+              {billing.access.workspaceCount}
+              {billing.access.maxWorkspaces != null ? ` / ${billing.access.maxWorkspaces}` : " · unlimited"}
+            </Detail>
+            <Detail label="Workflows">
+              {usageOf(billing.usage.workflows, PLAN_LIMITS[tier].maxWorkflows)}
+            </Detail>
+            <Detail label="Agents">
+              {usageOf(billing.usage.agents, PLAN_LIMITS[tier].maxAgents)}
+            </Detail>
+            <Detail label="Agent runs, last 24 hours">
+              {usageOf(billing.usage.agentRuns, PLAN_LIMITS[tier].maxAgentRunsPerDay)}
+            </Detail>
+          </DetailList>
 
-          {perSeatPlan && canManage && !cancelAtPeriodEnd ? (
+          {isPaid && billed && canManage && !cancelAtPeriodEnd ? (
             <div className="space-y-3">
               <h2 className="text-sm font-semibold text-text-primary">Change seats</h2>
               <div className="flex flex-wrap items-center gap-2">
@@ -407,7 +423,7 @@ export default function CompanyBillingPage() {
             </div>
           ) : null}
 
-          {isPaid && canManage && !cancelAtPeriodEnd ? (
+          {isPaid && billed && canManage && !cancelAtPeriodEnd ? (
             <Button
               variant="outline"
               className="self-start"
@@ -533,7 +549,7 @@ export default function CompanyBillingPage() {
             </CardTitle>
             <CardDescription>
               {ENTERPRISE_PLAN.note}. Everything in Business, plus{" "}
-              {ENTERPRISE_PLAN.features.map((f) => midSentence(f.label)).join(", ")}.
+              {new Intl.ListFormat("en-GB").format(ENTERPRISE_PLAN.features.map((f) => midSentence(f.label)))}.
             </CardDescription>
             <CardAction>
               <ContactSalesDialog size="sm" />
@@ -549,6 +565,97 @@ export default function CompanyBillingPage() {
         cancelling={cancelling}
       />
     </div>
+  );
+}
+
+function DetailList({ children }: { children: ReactNode }) {
+  return (
+    <dl className="divide-y divide-border-default border-y border-border-default text-body-sm">
+      {children}
+    </dl>
+  );
+}
+
+function Detail({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex justify-between gap-4 py-2">
+      <dt className="text-text-secondary">{label}</dt>
+      <dd className="text-right tabular-nums text-text-primary">{children}</dd>
+    </div>
+  );
+}
+
+function usageOf(used: number, max: number) {
+  return max === 0 ? "On Pro and above" : `${used} / ${max}`;
+}
+
+/** When the plan started, when it renews or expires, and what it costs. */
+function SubscriptionDetails({
+  subscription,
+  tier,
+  interval,
+  seats,
+  showPrice,
+}: {
+  subscription: NonNullable<OrgBillingState["subscription"]>;
+  tier: OrgPlanTier;
+  interval: BillingInterval | null;
+  seats: number;
+  showPrice: boolean;
+}) {
+  const end = formatBillingDate(subscription.currentPeriodEnd);
+  const started = formatBillingDate(subscription.startedAt);
+  const lastPayment = formatBillingDate(subscription.lastPaymentAt);
+  const daysLeft = subscription.daysLeft ?? null;
+  const past = daysLeft !== null && daysLeft <= 0;
+
+  // A cancelled plan that has run out: the company is on Free again.
+  if (tier === "free") {
+    return end ? (
+      <DetailList>
+        <Detail label="Paid plan expired">{end}</Detail>
+      </DetailList>
+    ) : null;
+  }
+
+  if (!subscription.billed && !end) {
+    return (
+      <DetailList>
+        <Detail label="Billing">Set up by Livefolio, no automatic payments</Detail>
+      </DetailList>
+    );
+  }
+
+  const endLabel = subscription.cancelAtPeriodEnd ? "Expires" : past ? "Renewal was due" : "Renews";
+  const knownInterval = interval && BILLING_INTERVALS.includes(interval) ? interval : null;
+  return (
+    <DetailList>
+      {started ? <Detail label="Started">{started}</Detail> : null}
+      {end ? (
+        <Detail label={endLabel}>
+          {end}
+          {daysLeft !== null && !past ? (
+            <span className="text-text-secondary">
+              {" "}
+              · {daysLeft} day{daysLeft === 1 ? "" : "s"} left
+            </span>
+          ) : null}
+        </Detail>
+      ) : null}
+      {knownInterval ? (
+        <Detail label="Billing period">{BILLING_INTERVAL_LABELS[knownInterval]}</Detail>
+      ) : null}
+      {showPrice && knownInterval && seats > 0 && !subscription.cancelAtPeriodEnd ? (
+        <Detail label="Next payment">
+          {formatPeriodTotal(tier, knownInterval, seats)}
+          <span className="text-text-secondary">
+            {" "}
+            · {seats} seat{seats === 1 ? "" : "s"}
+          </span>
+        </Detail>
+      ) : null}
+      {lastPayment ? <Detail label="Last payment">{lastPayment}</Detail> : null}
+    </DetailList>
   );
 }
 
