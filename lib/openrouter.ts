@@ -3,9 +3,10 @@ import { OpenRouter } from "@openrouter/sdk";
 export const DEFAULT_OPENROUTER_MODEL = "moonshotai/kimi-k2.5";
 
 export const FALLBACK_MODELS = [
+  "deepseek/deepseek-v4.1-flash-1214",
   "moonshotai/kimi-k2.5",
-  "google/gemini-flash-1.5",
-  "meta-llama/llama-3.1-8b-instruct:free",
+  "google/gemini-3.5-flash-lite",
+  "meta-llama/llama-3.1-8b-instruct",
 ];
 
 export function getOpenRouterApiKey() {
