@@ -106,6 +106,9 @@ function storedUrl(value: string | null, fieldName: string): string | null {
  * Resume formats stay flexible. Caps and the stored schema still apply.
  */
 export function normalizeParsedResume(raw: unknown): ParsedResume {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    throw new Error("Resume parser returned an unreadable result");
+  }
   const coerced = coerceParsedResume(raw);
   const parsed = parseResumeModel({
     ...coerced,

@@ -457,6 +457,94 @@ function coerceCustomValue(value: unknown, depth: number): unknown {
   );
 }
 
+const KNOWN_RESUME_KEYS = new Set([
+  "name",
+  "fullName",
+  "full_name",
+  "candidateName",
+  "headline",
+  "title",
+  "jobTitle",
+  "targetRole",
+  "currentRole",
+  "summary",
+  "profile",
+  "objective",
+  "about",
+  "contact",
+  "email",
+  "phone",
+  "mobile",
+  "website",
+  "websiteUrl",
+  "location",
+  "address",
+  "socialProfiles",
+  "social_profiles",
+  "socials",
+  "experiences",
+  "workExperience",
+  "work_experience",
+  "employment",
+  "jobs",
+  "jobHistory",
+  "education",
+  "educations",
+  "academic",
+  "academics",
+  "skills",
+  "projects",
+  "achievements",
+  "accomplishments",
+  "awards",
+  "certifications",
+  "certification",
+  "certs",
+  "customSections",
+  "custom_sections",
+  "sectionLabels",
+  "section_labels",
+]);
+
+function sectionTypeFrom(value: string): string {
+  const slug = value
+    .trim()
+    .replace(/([a-z])([A-Z])/g, "$1_$2")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, MAX_SHORT_LABEL_CHARS);
+  return slug || "custom";
+}
+
+function labelFromKey(key: string): string {
+  const spaced = key
+    .replace(/[_-]+/g, " ")
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .trim();
+  if (!spaced) return "Additional information";
+  return label(spaced.charAt(0).toUpperCase() + spaced.slice(1));
+}
+
+function leftoverCustomItems(value: unknown): Record<string, unknown>[] {
+  if (value == null) return [];
+  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+    const text = clip(String(value), MAX_LONG_TEXT_CHARS);
+    return text ? [{ title: text }] : [];
+  }
+  if (Array.isArray(value)) return coerceCustomItems(value);
+  const record = asRecord(value);
+  if (!record) return [];
+  if (Array.isArray(record.items) || Array.isArray(record.entries) || Array.isArray(record.values)) {
+    return coerceCustomItems(record.items ?? record.entries ?? record.values);
+  }
+  const coerced = coerceCustomValue(record, 1);
+  if (coerced && typeof coerced === "object" && !Array.isArray(coerced) && Object.keys(coerced).length > 0) {
+    return [coerced as Record<string, unknown>];
+  }
+  return [];
+}
+
 function coerceCustomItems(value: unknown): Record<string, unknown>[] {
   if (!Array.isArray(value)) {
     if (typeof value === "string" && value.trim()) return [{ title: clip(value, MAX_LONG_TEXT_CHARS) }];
@@ -522,7 +610,10 @@ function coercePlatform(value: unknown): CoercedResume["socialProfiles"][number]
  * Alternate keys, loose dates, and mixed field types are accepted here.
  */
 export function coerceParsedResume(raw: unknown): CoercedResume {
-  const source = asRecord(raw) ?? {};
+  const source = asRecord(raw);
+  if (!source) {
+    throw new Error("Resume parser returned an unreadable result");
+  }
   const headline = label(source.headline ?? source.title ?? source.jobTitle ?? source.targetRole ?? source.currentRole);
   const summary = longText(source.summary ?? source.profile ?? source.objective ?? source.about);
   const roleFallback = { headline, summary };
@@ -682,10 +773,20 @@ export function coerceParsedResume(raw: unknown): CoercedResume {
   for (const item of customRaw) {
     const section = asRecord(item);
     if (!section) continue;
-    const sectionType = label(section.sectionType ?? section.section_type ?? section.type);
-    const sectionLabel = label(section.label ?? section.title ?? section.name);
-    if (!sectionType || !sectionLabel) continue;
-    const items = coerceCustomItems(section.items ?? section.entries ?? section.values);
+    const sectionLabel = label(
+      section.label ?? section.title ?? section.name ?? section.sectionType ?? section.section_type ?? section.type,
+    );
+    const sectionType =
+      label(section.sectionType ?? section.section_type ?? section.type) || sectionTypeFrom(sectionLabel);
+    if (!sectionLabel) continue;
+    let items = coerceCustomItems(section.items ?? section.entries ?? section.values);
+    if (items.length === 0) {
+      const leftover = { ...section };
+      for (const key of ["sectionType", "section_type", "type", "label", "title", "name", "items", "entries", "values"]) {
+        delete leftover[key];
+      }
+      items = leftoverCustomItems(leftover);
+    }
     if (items.length === 0) continue;
     const meta = { sectionType, label: sectionLabel };
 
@@ -811,6 +912,21 @@ export function coerceParsedResume(raw: unknown): CoercedResume {
     if (customSections.length < MAX_CUSTOM_SECTIONS) {
       customSections.push({ sectionType, label: sectionLabel, items });
     }
+  }
+
+  const seenCustomLabels = new Set(customSections.map((section) => section.label.trim().toLowerCase()));
+  for (const [key, value] of Object.entries(source)) {
+    if (KNOWN_RESUME_KEYS.has(key) || customSections.length >= MAX_CUSTOM_SECTIONS) continue;
+    const sectionLabel = labelFromKey(key);
+    if (!sectionLabel || seenCustomLabels.has(sectionLabel.toLowerCase())) continue;
+    const items = leftoverCustomItems(value);
+    if (items.length === 0) continue;
+    customSections.push({
+      sectionType: sectionTypeFrom(key),
+      label: sectionLabel,
+      items,
+    });
+    seenCustomLabels.add(sectionLabel.toLowerCase());
   }
 
   const contactRaw = asRecord(source.contact) ?? {};
