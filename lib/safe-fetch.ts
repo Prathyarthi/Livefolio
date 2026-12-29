@@ -35,6 +35,7 @@ export type SafeFetchDeps = {
       method?: string;
       redirect?: "manual" | "follow" | "error";
       headers?: Record<string, string>;
+      body?: string;
       signal?: AbortSignal;
       dispatcher?: unknown;
     },
@@ -243,7 +244,15 @@ function copyHeaders(headers: { get(name: string): string | null }): Headers {
 function pinnedDispatcher(address: ResolvedAddress) {
   return new Agent({
     connect: {
-      lookup: (_hostname, _options, callback) => {
+      // Node's autoSelectFamily asks for `all: true` and expects an array.
+      lookup: (_hostname, options, callback) => {
+        if ((options as { all?: boolean } | undefined)?.all) {
+          (callback as unknown as (
+            err: null,
+            addresses: { address: string; family: number }[],
+          ) => void)(null, [{ address: address.address, family: address.family }]);
+          return;
+        }
         callback(null, address.address, address.family);
       },
     },
@@ -307,6 +316,8 @@ export type SafeFetchResult = {
 export async function safeFetch(
   rawUrl: string,
   options: {
+    /** Sends a POST with this body. Never follows a redirect with it. */
+    body?: string;
     headers?: Record<string, string>;
     timeoutMs?: number;
     maxBytes?: number;
@@ -316,7 +327,7 @@ export async function safeFetch(
 ): Promise<SafeFetchResult> {
   const timeoutMs = options.timeoutMs ?? SAFE_FETCH_DEFAULT_TIMEOUT_MS;
   const maxBytes = options.maxBytes ?? SAFE_FETCH_DEFAULT_MAX_BYTES;
-  const maxRedirects = options.maxRedirects ?? SAFE_FETCH_MAX_REDIRECTS;
+  const maxRedirects = options.body !== undefined ? 0 : (options.maxRedirects ?? SAFE_FETCH_MAX_REDIRECTS);
   const fetchImpl = deps.fetch ?? undiciFetch;
 
   let current = parseHttpsUrl(rawUrl);
@@ -328,9 +339,10 @@ export async function safeFetch(
     const dispatcher = pinnedDispatcher(pinned);
     try {
       const response = await fetchImpl(current, {
-        method: "GET",
+        method: options.body === undefined ? "GET" : "POST",
         redirect: "manual",
         headers: options.headers,
+        body: options.body,
         signal: abort.signal,
         dispatcher,
       });

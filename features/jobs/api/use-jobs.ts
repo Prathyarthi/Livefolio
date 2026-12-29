@@ -1,50 +1,13 @@
 "use client";
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { ApiRequestError, throwApiError } from "@/lib/api-request";
+import { invalidateHiring } from "@/features/organization/api/hiring-queries";
+import type { JobStage, Person } from "@/features/jobs/api/use-job-board";
+import type { JobPriority } from "@/features/jobs/lib/stages";
 import type { ScreeningQuestion } from "@/features/jobs/lib/screening-questions";
 
-export class ApiRequestError extends Error {
-  upgradeRequired?: boolean;
-  upgradeOrgSlug?: string | null;
-
-  constructor(
-    message: string,
-    extras?: { upgradeRequired?: boolean; upgradeOrgSlug?: string | null },
-  ) {
-    super(message);
-    this.name = "ApiRequestError";
-    this.upgradeRequired = extras?.upgradeRequired;
-    this.upgradeOrgSlug = extras?.upgradeOrgSlug;
-  }
-}
-
-async function throwApiError(
-  response: Response,
-  fallbackMessage: string,
-): Promise<never> {
-  const body = (await response
-    .clone()
-    .json()
-    .catch(() => null)) as {
-    error?: unknown;
-    message?: unknown;
-    upgradeRequired?: unknown;
-    upgradeOrgSlug?: unknown;
-  } | null;
-  const text = body ? "" : await response.text().catch(() => "");
-  const message = [body?.error, body?.message].find(
-    (value): value is string =>
-      typeof value === "string" && value.trim().length > 0,
-  );
-  throw new ApiRequestError(
-    message?.trim() || text.trim() || fallbackMessage,
-    {
-      upgradeRequired: body?.upgradeRequired === true,
-      upgradeOrgSlug:
-        typeof body?.upgradeOrgSlug === "string" ? body.upgradeOrgSlug : null,
-    },
-  );
-}
+export { ApiRequestError };
 
 export type JobRequirement = {
   id?: string;
@@ -95,7 +58,15 @@ export type Job = {
   createdAt: string;
   updatedAt: string;
   organization: JobOrganization;
-  workspace?: { id: string; name: string; slug: string };
+  workspace?: { id: string; name: string };
+  stageId: string | null;
+  priority: JobPriority;
+  stage?: Pick<JobStage, "id" | "name" | "category"> | null;
+  recruiter?: Person | null;
+  hiringManager?: Person | null;
+  lastActivityAt: string;
+  /** Only on the single job endpoint. */
+  applicantStages?: Array<{ stage: string; count: number }>;
   requirements: JobRequirement[];
   _count?: { applications: number };
   storedFiles?: Array<{
@@ -106,8 +77,25 @@ export type Job = {
   }>;
 };
 
+/** What the public job endpoint returns: no internal hiring fields. */
+export type PublicJob = Omit<
+  Job,
+  | "organizationId"
+  | "workspaceId"
+  | "workspace"
+  | "stageId"
+  | "priority"
+  | "stage"
+  | "recruiter"
+  | "hiringManager"
+  | "lastActivityAt"
+  | "applicantStages"
+  | "_count"
+  | "storedFiles"
+>;
+
 export type JobInput = {
-  workspaceSlug?: string;
+  workspaceId?: string;
   title: string;
   description: string;
   department?: string | null;
@@ -126,6 +114,10 @@ export type JobInput = {
   benefits?: string | null;
   applicationDeadline?: string | null;
   status?: "draft" | "published" | "paused" | "closed";
+  stageId?: string;
+  priority?: JobPriority;
+  recruiterId?: string | null;
+  hiringManagerId?: string | null;
   requirements?: JobRequirement[];
 };
 
@@ -137,24 +129,24 @@ export function usePublicJob(slug: string | undefined) {
       const res = await fetch(`/api/jobs/public/${slug}`, { cache: "no-store" });
       if (res.status === 404) return null;
       if (!res.ok) await throwApiError(res, "Failed to load job");
-      return res.json() as Promise<Job>;
+      return res.json() as Promise<PublicJob>;
     },
   });
 }
 
 export function useOrgJobs(
   orgSlug: string | undefined,
-  options?: { status?: string; workspaceSlug?: string },
+  options?: { status?: string; workspaceId?: string },
 ) {
   const status = options?.status;
-  const workspaceSlug = options?.workspaceSlug;
+  const workspaceId = options?.workspaceId;
   return useQuery({
-    queryKey: ["jobs", "org", orgSlug, workspaceSlug ?? "all", status ?? "all"],
+    queryKey: ["jobs", "org", orgSlug, workspaceId ?? "all", status ?? "all"],
     enabled: Boolean(orgSlug),
     queryFn: async () => {
       const params = new URLSearchParams();
       if (status) params.set("status", status);
-      if (workspaceSlug) params.set("workspace", workspaceSlug);
+      if (workspaceId) params.set("workspace", workspaceId);
       const qs = params.toString() ? `?${params.toString()}` : "";
       const res = await fetch(`/api/jobs/org/${orgSlug}${qs}`, {
         cache: "no-store",
@@ -190,6 +182,7 @@ export function useCreateJob(orgSlug: string) {
       return res.json() as Promise<Job>;
     },
     onSuccess: () => {
+      void invalidateHiring(qc, orgSlug);
       qc.invalidateQueries({ queryKey: ["jobs", "org", orgSlug] });
       qc.invalidateQueries({ queryKey: ["organizations", orgSlug] });
     },
@@ -215,6 +208,7 @@ export function useUpdateJob(orgSlug: string) {
       return res.json() as Promise<Job>;
     },
     onSuccess: (job) => {
+      void invalidateHiring(qc, orgSlug);
       qc.invalidateQueries({ queryKey: ["jobs", "org", orgSlug] });
       qc.invalidateQueries({ queryKey: ["jobs", "id", job.id] });
       qc.invalidateQueries({ queryKey: ["jobs", "public", job.slug] });
@@ -232,6 +226,7 @@ export function useDeleteJob(orgSlug: string) {
       return res.json();
     },
     onSuccess: () => {
+      void invalidateHiring(qc, orgSlug);
       qc.invalidateQueries({ queryKey: ["jobs", "org", orgSlug] });
       qc.invalidateQueries({ queryKey: ["organizations", orgSlug] });
     },

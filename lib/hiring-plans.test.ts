@@ -9,6 +9,7 @@ import {
   normalizeSeats,
   periodTotal,
   PLAN_LIMITS,
+  planIncludes,
   resolvePlanTier,
   savingsPercent,
   seatCap,
@@ -73,7 +74,7 @@ describe("prices", () => {
 
 describe("limits", () => {
   test("free: 1 job, 1 workspace; pro: 5 workspaces, per-workspace jobs; business unlimited", () => {
-    expect(PLAN_LIMITS.free).toEqual({ maxOpenJobs: 1, maxOpenJobsPerWorkspace: null, maxWorkspaces: 1, includedSeats: 1, talentSearch: false });
+    expect(PLAN_LIMITS.free).toEqual({ maxOpenJobs: 1, maxOpenJobsPerWorkspace: null, maxWorkspaces: 1, includedSeats: 1, talentSearch: false, reports: false, maxWorkflows: 0, maxAgents: 0, maxAgentRunsPerDay: 0 });
     expect(PRO_MAX_WORKSPACES).toBe(5);
     expect(PLAN_LIMITS.pro.maxWorkspaces).toBe(PRO_MAX_WORKSPACES);
     expect(PLAN_LIMITS.pro.maxOpenJobs).toBeNull();
@@ -153,5 +154,22 @@ describe("talent search", () => {
     const { HIRING_PLAN_DISPLAY, HIRING_CORE_FEATURES } = await import("@/lib/hiring-plans");
     expect(HIRING_CORE_FEATURES.some((f) => f.label.startsWith("Talent search"))).toBe(false);
     expect(HIRING_PLAN_DISPLAY.pro.features[0]?.label).toBe("Talent search (candidates who opted in)");
+  });
+});
+
+describe("workflows, agents and reports", () => {
+  const features = ["workflows", "agents", "reports"] as const;
+  test("not on Free, on every paid plan", () => {
+    for (const feature of features) {
+      expect(planIncludes("free", feature)).toBe(false);
+      expect(planIncludes("pro", feature)).toBe(true);
+      expect(planIncludes("business", feature)).toBe(true);
+    }
+  });
+  test("Business has more room than Pro", () => {
+    const { pro, business } = PLAN_LIMITS;
+    expect(business.maxWorkflows).toBeGreaterThan(pro.maxWorkflows);
+    expect(business.maxAgents).toBeGreaterThan(pro.maxAgents);
+    expect(business.maxAgentRunsPerDay).toBeGreaterThan(pro.maxAgentRunsPerDay);
   });
 });

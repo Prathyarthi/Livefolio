@@ -209,11 +209,13 @@ export async function structureResumeWithAi(
   options?: {
     quality?: PdfExtractionQuality;
     signal?: AbortSignal;
+    /** Trusted rules added to the system prompt. Never pass user content here. */
+    extraRules?: string;
   },
 ): Promise<ParsedResume> {
   const text = await generateOpenRouterResumeText(
     buildResumeUserMessage(rawText, options?.quality),
-    RESUME_PARSER_SYSTEM,
+    options?.extraRules ? `${RESUME_PARSER_SYSTEM}\n\n${options.extraRules}` : RESUME_PARSER_SYSTEM,
     { signal: options?.signal },
   );
 

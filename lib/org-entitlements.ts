@@ -10,11 +10,22 @@ import {
   seatCap,
   seatsUsed,
   type OrgPlanTier,
+  type PlanFeature,
 } from "@/lib/hiring-plans";
 
 type EntitlementDb = Prisma.TransactionClient | typeof prisma;
 
-export type OrgLimitKind = "organization" | "workspace" | "job" | "workspace_job" | "seat" | "talent";
+export type OrgLimitKind =
+  | "organization"
+  | "workspace"
+  | "job"
+  | "workspace_job"
+  | "seat"
+  | "talent"
+  | PlanFeature
+  | "workflow_count"
+  | "agent_count"
+  | "agent_runs";
 
 export function orgUpgradeMessage(kind: OrgLimitKind, tier?: OrgPlanTier): string {
   if (kind === "organization") {
@@ -27,6 +38,18 @@ export function orgUpgradeMessage(kind: OrgLimitKind, tier?: OrgPlanTier): strin
   }
   if (kind === "talent") {
     return "Talent search is on Pro and above. Upgrade in Billing to search candidates who opted in.";
+  }
+  if (kind === "workflows") return "Workflows are on Pro and above. Upgrade in Billing to use them.";
+  if (kind === "agents") return "Agents are on Pro and above. Upgrade in Billing to use them.";
+  if (kind === "reports") return "Reports are on Pro and above. Upgrade in Billing to see them.";
+  if (kind === "workflow_count") {
+    return `Pro includes ${PLAN_LIMITS.pro.maxWorkflows} workflows. Delete one, or upgrade to Business in Billing for up to ${PLAN_LIMITS.business.maxWorkflows}.`;
+  }
+  if (kind === "agent_count") {
+    return `Pro includes ${PLAN_LIMITS.pro.maxAgents} agents. Delete one, or upgrade to Business in Billing for up to ${PLAN_LIMITS.business.maxAgents}.`;
+  }
+  if (kind === "agent_runs") {
+    return `Pro includes ${PLAN_LIMITS.pro.maxAgentRunsPerDay} agent runs a day. Try again later, or upgrade to Business in Billing for ${PLAN_LIMITS.business.maxAgentRunsPerDay}.`;
   }
   if (kind === "workspace_job") {
     return `Pro allows up to ${PRO_OPEN_JOBS_PER_WORKSPACE} open jobs per workspace. Pause or close a job here, or upgrade to Business in Billing for unlimited open jobs.`;

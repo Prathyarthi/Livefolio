@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 import { LandingNav } from "@/features/landing/components/landing-nav";
 import { PeopleBrands } from "@/features/landing/components/people-brands";
+import { RecruiterAgents } from "@/features/landing/components/recruiter-agents";
+import { RecruiterBoard } from "@/features/landing/components/recruiter-board";
 import { RecruiterHero } from "@/features/landing/components/recruiter-hero";
 import { RecruiterHowWeRank } from "@/features/landing/components/recruiter-how-we-rank";
 import { RecruiterReferences } from "@/features/landing/components/recruiter-references";
 import { RecruiterHowItWorks } from "@/features/landing/components/recruiter-how-it-works";
 import { RecruiterDifferentiation } from "@/features/landing/components/recruiter-differentiation";
+import { RecruiterWorkflows } from "@/features/landing/components/recruiter-workflows";
 import { RecruiterPricing } from "@/features/landing/components/recruiter-pricing";
 import { Integrations } from "@/features/landing/components/integrations";
 import { RECRUITER_FAQS, RecruiterFAQ } from "@/features/landing/components/recruiter-faq";
@@ -21,9 +24,9 @@ import {
 } from "@/lib/structured-data";
 
 export const metadata: Metadata = createPageMetadata({
-  title: "Hire on Impact: Ranked Shortlists for Any Role",
+  title: "Hire People for What They Can Do: Ranked Shortlists for Any Role",
   description:
-    "Rank applicants for any role on proven impact, not resume keywords. Post a role free and get a ranked shortlist that explains itself.",
+    "Hire people for what they can do, not what they claim. Post a role free and get a ranked shortlist that explains itself.",
   path: "/recruiters",
 });
 
@@ -54,12 +57,15 @@ export default function RecruitersLandingPage() {
           <RecruiterHowWeRank />
           <RecruiterReferences />
           <RecruiterHowItWorks />
+          <RecruiterBoard />
+          <RecruiterWorkflows />
+          <RecruiterAgents />
           <RecruiterDifferentiation />
           <RecruiterPricing />
           <Integrations
             title="Proof from the platforms candidates already use"
-            description="LinkedIn, GitHub, writing, and coding stats show up on Livefolios — so you can rank on shipped work, not keyword stuffing."
-            footnote="More integrations on the roadmap. We ship what helps you hire with confidence."
+            description="LinkedIn, GitHub, writing and coding stats sit on the candidate’s Livefolio, so the evidence is one click from the claim."
+            footnote="Your own tools connect too. Workflows can post to Slack and send to any webhook."
           />
           <RecruiterFAQ />
           <RecruiterCTA />

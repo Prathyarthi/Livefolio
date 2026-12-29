@@ -1,0 +1,447 @@
+"use client";
+
+import { useParams } from "next/navigation";
+import { useEffect, useId, useMemo, useState } from "react";
+import { Search, SlidersHorizontal, X } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  ListSkeleton,
+  QueryError,
+} from "@/features/organization/components/workspace-ui";
+import { ApplicantRow } from "@/features/applications/components/applicant-row";
+import {
+  useApplicantPool,
+  useToggleShortlist,
+  useUpdateApplicationStage,
+  type ApplicantCard,
+} from "@/features/applications/api/use-applications";
+import {
+  FacetPanel,
+  ReferencesToggle,
+  SortToggle,
+  experienceBandRange,
+  type FacetKind,
+} from "@/features/search/components/search-refiners";
+import type { FacetBucket } from "@/features/search/lib/facets";
+import type { ProofKind } from "@/features/search/lib/proof";
+import type { InterpretedSearchQuery, SearchSort } from "@/features/search/lib/query";
+import {
+  CompareSelectionBar,
+  MAX_COMPARE_CANDIDATES,
+} from "@/features/applications/components/applicant-compare-view";
+import { useJobWorkspace } from "@/features/jobs/components/workspace/job-context";
+import { ApplicantPoolGapReport } from "@/features/applications/components/applicant-pool-gap-report";
+import {
+  PIPELINE_STAGE_LABELS,
+  PIPELINE_STAGES,
+  type PipelineStage,
+} from "@/features/jobs/constants/labels";
+import { ListPagination } from "@/components/list-pagination";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Badge } from "@/components/ui/badge";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { DEFAULT_PAGE_SIZE } from "@/lib/pagination";
+
+type PoolTab = "all" | PipelineStage;
+
+export default function JobApplicantsPage() {
+  const params = useParams<{ orgSlug: string; jobId: string }>();
+  const { canManage } = useJobWorkspace();
+  const orgSlug = params.orgSlug;
+  const jobId = params.jobId;
+  const [tab, setTab] = useState<PoolTab>("all");
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selectedById, setSelectedById] = useState<Record<string, ApplicantCard>>(
+    {},
+  );
+
+  const [searchInput, setSearchInput] = useState("");
+  const [q, setQ] = useState("");
+  const [location, setLocation] = useState("");
+  const [skill, setSkill] = useState("");
+  const [role, setRole] = useState("");
+  const [education, setEducation] = useState("");
+  const [minExperience, setMinExperience] = useState("");
+  const [experience, setExperience] = useState<string | undefined>();
+  const [proof, setProof] = useState<ProofKind | undefined>();
+  const [sort, setSort] = useState<SearchSort>("relevance");
+  const [includeReferences, setIncludeReferences] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
+  const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setQ(searchInput.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [tab, q, location, skill, role, education, minExperience, experience, proof, sort, includeReferences]);
+
+  const poolQuery = useApplicantPool(jobId, {
+    stage: tab !== "all" ? tab : undefined,
+    q: q || undefined,
+    location: location.trim() || undefined,
+    skill: skill.trim() || undefined,
+    role: role.trim() || undefined,
+    education: education.trim() || undefined,
+    minExperience: minExperience ? Number(minExperience) : undefined,
+    ...experienceBandRange(experience),
+    proof,
+    sort,
+    includeReferences,
+    page,
+    pageSize: DEFAULT_PAGE_SIZE,
+  });
+  const updateStage = useUpdateApplicationStage(jobId);
+  const toggleShortlist = useToggleShortlist(jobId);
+
+  const data = poolQuery.data;
+  const counts = data?.stageCounts;
+  const hasActiveFilters = Boolean(
+    q || location || skill || role || education || minExperience || experience || proof,
+  );
+
+  const selectedApplicants = useMemo(
+    () =>
+      selectedIds
+        .map((id) => selectedById[id])
+        .filter((a): a is ApplicantCard => Boolean(a)),
+    [selectedIds, selectedById],
+  );
+
+  const tabs: Array<{ id: PoolTab; label: string; count: number }> = [
+    { id: "all", label: "All", count: counts?.all ?? 0 },
+    ...PIPELINE_STAGES.map((stage) => ({
+      id: stage as PoolTab,
+      label: PIPELINE_STAGE_LABELS[stage],
+      count: counts?.[stage] ?? 0,
+    })),
+  ];
+
+  function clearFilters() {
+    setSearchInput("");
+    setQ("");
+    setLocation("");
+    setSkill("");
+    setRole("");
+    setEducation("");
+    setMinExperience("");
+    setExperience(undefined);
+    setProof(undefined);
+  }
+
+  function selectFacet(kind: FacetKind, bucket: FacetBucket | null) {
+    if (kind === "skill") setSkill(bucket?.label ?? "");
+    if (kind === "location") setLocation(bucket?.label ?? "");
+    if (kind === "experience") {
+      setExperience(bucket?.id);
+      setMinExperience("");
+    }
+    if (kind === "proof") setProof((bucket?.id as ProofKind | undefined) ?? undefined);
+  }
+
+  function toggleSelected(applicant: ApplicantCard) {
+    if (selectedIds.includes(applicant.id)) {
+      removeSelection(applicant.id);
+      return;
+    }
+    if (selectedIds.length >= MAX_COMPARE_CANDIDATES) {
+      toast.error(`Compare up to ${MAX_COMPARE_CANDIDATES} candidates`);
+      return;
+    }
+    setSelectedIds((prev) => [...prev, applicant.id]);
+    setSelectedById((map) => ({ ...map, [applicant.id]: applicant }));
+  }
+
+  function clearSelection() {
+    setSelectedIds([]);
+    setSelectedById({});
+  }
+
+  function removeSelection(id: string) {
+    setSelectedIds((prev) => prev.filter((value) => value !== id));
+    setSelectedById((map) => {
+      const next = { ...map };
+      delete next[id];
+      return next;
+    });
+  }
+
+  async function handleStage(applicationId: string, stage: string) {
+    try {
+      await updateStage.mutateAsync({ applicationId, stage });
+      toast.success(
+        `Moved to ${PIPELINE_STAGE_LABELS[stage as PipelineStage] ?? stage}`,
+      );
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Update failed");
+    }
+  }
+
+  async function handleShortlist(applicationId: string, shortlisted: boolean) {
+    try {
+      await toggleShortlist.mutateAsync({ applicationId, shortlisted });
+      toast.success(
+        shortlisted ? "Added to shortlist" : "Removed from shortlist",
+      );
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Update failed");
+    }
+  }
+
+  const detailHref = (id: string) =>
+    `/company/${orgSlug}/jobs/${jobId}/applicants/${id}`;
+
+  return (
+    <div className="mx-auto w-full max-w-[1200px] space-y-5 p-4 md:p-8">
+      <p className="text-sm text-text-secondary">
+        {hasActiveFilters
+          ? `${data?.matchedCount ?? 0}${data?.truncated ? "+" : ""} of ${counts?.all ?? 0} candidates match`
+          : `Ranked by proof. Select 2 to ${MAX_COMPARE_CANDIDATES} to compare them.`}
+      </p>
+
+      {/* Slim sticky toolbar */}
+      <div className="sticky top-16 z-20 -mx-4 border-b border-border-default bg-surface-base px-4 py-2 md:top-0 md:mx-0 md:border-b-0 md:px-0">
+        <div className="flex flex-wrap items-center gap-2">
+          <InputGroup className="min-w-[12rem] flex-1">
+            <InputGroupAddon>
+              <Search aria-hidden />
+            </InputGroupAddon>
+            <InputGroupInput
+              type="search"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Search skills, years, roles…"
+              aria-label="Search applicants"
+            />
+          </InputGroup>
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-expanded={showFilters}
+            className="aria-expanded:bg-surface-sunken aria-expanded:text-text-primary"
+            onClick={() => setShowFilters((v) => !v)}
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            Filters
+          </Button>
+          {hasActiveFilters ? (
+            <Button size="sm" variant="ghost" onClick={clearFilters}>
+              <X className="h-3.5 w-3.5" />
+              Clear
+            </Button>
+          ) : null}
+          <div className="flex items-center gap-2">
+            <ReferencesToggle checked={includeReferences} onChange={setIncludeReferences} />
+            <SortToggle value={sort} onChange={setSort} />
+          </div>
+        </div>
+        {showFilters ? (
+          <div className="mt-3 grid gap-3 border-t border-border-default pt-3 sm:grid-cols-2 lg:grid-cols-5">
+            <FilterField label="Location" value={location} onChange={setLocation} placeholder="Bangalore, Remote…" />
+            <FilterField label="Skill" value={skill} onChange={setSkill} placeholder="React…" />
+            <FilterField label="Role / company" value={role} onChange={setRole} placeholder="Backend engineer…" />
+            <FilterField label="Education" value={education} onChange={setEducation} placeholder="B.Tech, IIT…" />
+            <Field>
+              <FieldLabel htmlFor="min-exp">Min years</FieldLabel>
+              <Input
+                id="min-exp"
+                type="number"
+                min={0}
+                value={minExperience}
+                onChange={(e) => {
+                  setMinExperience(e.target.value);
+                  setExperience(undefined);
+                }}
+                placeholder="3"
+              />
+            </Field>
+          </div>
+        ) : null}
+      </div>
+
+      {(q && data?.interpreted) || (data && data.indexing.pending > 0) || data?.truncated ? (
+        <div className="space-y-1.5">
+          {q && data?.interpreted ? <InterpretedQueryChips interpreted={data.interpreted} /> : null}
+          {data && data.indexing.pending > 0 ? (
+            <p className="text-xs text-text-muted">
+              Updating match scores for {data.indexing.pending} applicant
+              {data.indexing.pending === 1 ? "" : "s"}… results refresh automatically.
+            </p>
+          ) : null}
+          {data?.truncated ? (
+            <p className="text-xs text-text-muted">
+              Ranked the 500 strongest matches for this search. Add a filter to narrow it further.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      <FacetPanel
+        facets={data?.facets}
+        active={{ skill, location, experience, proof }}
+        onSelect={selectFacet}
+      />
+
+      <Tabs value={tab} onValueChange={(value) => setTab(value as PoolTab)}>
+        <div className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
+          <TabsList variant="line" className="w-max justify-start">
+            {tabs.map((item) => (
+              <TabsTrigger key={item.id} value={item.id} className="flex-none gap-1.5 px-2.5">
+                {item.label}
+                <span className="text-[11px] tabular-nums text-text-muted">{item.count}</span>
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </div>
+      </Tabs>
+
+      {data?.gaps ? (
+        <ApplicantPoolGapReport
+          report={data.gaps}
+          orgSlug={orgSlug}
+          jobId={jobId}
+          canEditJob={canManage}
+          caption={
+            tab === "all"
+              ? `Evidence across ${data.gaps.poolSize} applicant${data.gaps.poolSize === 1 ? "" : "s"} for this role.`
+              : `Evidence across ${data.gaps.poolSize} applicant${data.gaps.poolSize === 1 ? "" : "s"} in ${PIPELINE_STAGE_LABELS[tab] ?? tab}.`
+          }
+        />
+      ) : null}
+
+      {poolQuery.isLoading ? (
+        <ListSkeleton rows={6} />
+      ) : poolQuery.error ? (
+        <QueryError
+          error={poolQuery.error}
+          fallback="Failed to load applicants"
+          onRetry={() => void poolQuery.refetch()}
+        />
+      ) : !data || data.applicants.length === 0 ? (
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle>
+              {hasActiveFilters ? "No matching candidates" : "No candidates here"}
+            </EmptyTitle>
+            <EmptyDescription>
+              {hasActiveFilters
+                ? "Try broadening your search or clearing filters."
+                : "Share the public job link to start collecting applications."}
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      ) : (
+        <div className="space-y-3">
+          <div className="border-b border-border-default">
+            <div className="hidden items-center gap-3 border-b border-border-default px-1 py-2 text-[13px] font-medium text-text-secondary md:flex">
+              <span className="w-4" />
+              <span className="flex-1">Candidate and why they rank here</span>
+              <span className="w-8" />
+              <span className="w-36">Stage</span>
+              <span className="w-16 text-right">Score</span>
+              <span className="w-8" />
+            </div>
+            <ul className="divide-y divide-border-default">
+              {data.applicants.map((applicant) => (
+                <ApplicantRow
+                  key={applicant.id}
+                  applicant={applicant}
+                  href={detailHref(applicant.id)}
+                  selected={selectedIds.includes(applicant.id)}
+                  onToggleSelected={() => toggleSelected(applicant)}
+                  onStage={(stage) => handleStage(applicant.id, stage)}
+                  onShortlist={(next) => handleShortlist(applicant.id, next)}
+                  includeReferences={includeReferences}
+                  busy={updateStage.isPending || toggleShortlist.isPending}
+                />
+              ))}
+            </ul>
+          </div>
+          <ListPagination
+            page={data.page ?? page}
+            pageSize={data.pageSize ?? DEFAULT_PAGE_SIZE}
+            total={data.matchedCount}
+            onPageChange={setPage}
+          />
+        </div>
+      )}
+
+      <CompareSelectionBar
+        orgSlug={orgSlug}
+        jobId={jobId}
+        selectedIds={selectedIds}
+        selectedApplicants={selectedApplicants}
+        onClear={clearSelection}
+        onRemove={removeSelection}
+      />
+    </div>
+  );
+}
+
+function InterpretedQueryChips({
+  interpreted,
+}: {
+  interpreted: InterpretedSearchQuery;
+}) {
+  const chips = [
+    interpreted.minExperience != null
+      ? `${interpreted.minExperience}+ years`
+      : null,
+    interpreted.location,
+    ...interpreted.keywords,
+    ...(interpreted.exclude ?? []).map((term) => `not ${term}`),
+  ].filter((value): value is string => Boolean(value));
+
+  if (chips.length === 0) {
+    return (
+      <p className="text-xs text-text-muted">
+        No specific skills or years detected — showing the full pool ranked by
+        evidence.
+      </p>
+    );
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <span className="text-xs text-text-muted">
+        {interpreted.matchAny ? "Any of" : "Understood as"}
+      </span>
+      {chips.map((chip) => (
+        <Badge key={chip} variant="neutral">
+          {chip}
+        </Badge>
+      ))}
+    </div>
+  );
+}
+
+function FilterField({
+  label,
+  value,
+  onChange,
+  placeholder,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+}) {
+  const id = useId();
+  return (
+    <Field>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <Input
+        id={id}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+      />
+    </Field>
+  );
+}
