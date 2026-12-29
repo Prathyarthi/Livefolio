@@ -9,16 +9,21 @@ const stages = DEFAULT_JOB_STAGES.map((stage, sortOrder) => ({
   sortOrder,
 }));
 
-test("every template can be saved as it is", () => {
+test("every template can be saved once a Slack channel is chosen", () => {
   const context = {
     stageIds: new Set(stages.map((stage) => stage.id)),
     personIds: new Set<string>(),
     fields: [],
+    integrations: new Map([["channel", "slack"]]),
+    agentIds: new Set<string>(),
   };
   const templates = workflowTemplates(stages);
-  expect(templates).toHaveLength(2);
+  expect(templates).toHaveLength(4);
   for (const { definition } of templates) {
-    expect(checkDefinition(definition, context).ok).toBe(true);
+    const steps = definition.steps.map((step) =>
+      step.type === "slack" ? { ...step, integrationId: "channel" } : step,
+    );
+    expect(checkDefinition({ ...definition, steps }, context).ok).toBe(true);
   }
 });
 

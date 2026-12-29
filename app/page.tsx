@@ -3,6 +3,7 @@ import { Hero } from "@/features/landing/components/hero";
 import { DomainClaim } from "@/features/landing/components/domain-claim";
 import { SupademoTour } from "@/features/landing/components/supademo-tour";
 import { Features } from "@/features/landing/components/features";
+import { OwnSite } from "@/features/landing/components/own-site";
 import { PeopleBrands } from "@/features/landing/components/people-brands";
 import { Integrations } from "@/features/landing/components/integrations";
 import { TemplateShowcase } from "@/features/landing/components/template-showcase";
@@ -42,6 +43,7 @@ export default function LandingPage() {
           <Hero />
           <DomainClaim />
           <Features />
+          <OwnSite />
           <PeopleBrands />
           <SupademoTour />
           <Integrations />

@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 import {
   checkDefinition,
   matchesCondition,
+  usesAgent,
+  usesIntegration,
   usesStage,
   type ConditionJob,
   type WorkflowDefinition,
@@ -21,6 +23,8 @@ const context = {
   stageIds: new Set(["pending", "active", "draft"]),
   personIds: new Set(["u-1"]),
   fields: [],
+  integrations: new Map([["i-slack", "slack"], ["i-hook", "webhook"]]),
+  agentIds: new Set(["a-1"]),
 };
 
 const example: WorkflowDefinition = {
@@ -74,8 +78,45 @@ describe("checkDefinition", () => {
   });
 });
 
+test("an agent step needs an agent the workflow can use", () => {
+  const withAgent = (agentId: string) => ({ ...example, steps: [{ type: "agent", agentId }] });
+  expect(checkDefinition(withAgent("a-1"), context).ok).toBe(true);
+  expect(checkDefinition(withAgent("a-2"), context).ok).toBe(false);
+  expect(usesAgent(withAgent("a-1"), "a-1")).toBe(true);
+  expect(usesAgent(example, "a-1")).toBe(false);
+});
+
 test("usesStage finds triggers and moves", () => {
   expect(["pending", "active"].every((id) => usesStage(example, id))).toBe(true);
   expect(usesStage(example, "closed")).toBe(false);
   expect(usesStage(null, "pending")).toBe(false);
+});
+
+describe("steps that send outside Livefolio", () => {
+  const check = (trigger: WorkflowDefinition["trigger"], step: WorkflowDefinition["steps"][number]) =>
+    checkDefinition({ trigger, conditions: [], steps: [step] }, context).ok;
+
+  test("an integration has to be available, and of the right kind", () => {
+    const slack = (integrationId: string) =>
+      check({ type: "created" }, { type: "slack", integrationId, message: "Hi" });
+    expect(slack("i-slack")).toBe(true);
+    expect(slack("i-hook")).toBe(false);
+    expect(slack("i-other-company")).toBe(false);
+  });
+
+  test("a candidate can only be emailed when someone applied", () => {
+    const email = { type: "email", to: "candidate", subject: "Hi", message: "Hello" } as const;
+    expect(check({ type: "application" }, email)).toBe(true);
+    expect(check({ type: "created" }, email)).toBe(false);
+  });
+
+  test("usesIntegration finds the steps that send to it", () => {
+    const raw = {
+      trigger: { type: "created" },
+      conditions: [],
+      steps: [{ type: "webhook", integrationId: "i-hook" }],
+    };
+    expect(usesIntegration(raw, "i-hook")).toBe(true);
+    expect(usesIntegration(raw, "i-slack")).toBe(false);
+  });
 });

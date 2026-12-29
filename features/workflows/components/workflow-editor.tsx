@@ -25,6 +25,11 @@ import {
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { useAgents, type AgentSummary } from "@/features/agents/api/use-agents";
+import {
+  useIntegrations,
+  type Integration,
+} from "@/features/integrations/api/use-integrations";
 import { useJobOptions, type JobStage } from "@/features/jobs/api/use-job-board";
 import { assignablePeople } from "@/features/jobs/components/job-menu";
 import { activeJobFields } from "@/features/jobs/lib/job-fields";
@@ -35,7 +40,7 @@ import {
   type OrganizationDetail,
 } from "@/features/organization/api/use-organization";
 import { PageSkeleton, QueryError } from "@/features/organization/components/workspace-ui";
-import { workflowPath } from "@/features/organization/lib/paths";
+import { settingsPath, workflowPath } from "@/features/organization/lib/paths";
 import {
   useWorkflow,
   useWorkflowAction,
@@ -106,13 +111,23 @@ export function WorkflowEditor({ orgSlug, id }: { orgSlug: string; id: string | 
   const org = useOrganization(orgSlug);
   const options = useJobOptions(orgSlug);
   const members = useOrgMembers(orgSlug);
+  const integrations = useIntegrations(orgSlug);
+  const agents = useAgents(orgSlug);
   const saved = useWorkflow(orgSlug, id);
+  const queries = [org, options, members, integrations, agents, saved];
 
-  if (org.isLoading || options.isLoading || members.isLoading || saved.isLoading) {
+  if (queries.some((query) => query.isLoading)) {
     return <PageSkeleton />;
   }
-  if (!org.data || !options.data || !members.data || (id && !saved.data)) {
-    const failed = [org, options, members, saved].filter((query) => query.error);
+  if (
+    !org.data ||
+    !options.data ||
+    !members.data ||
+    !integrations.data ||
+    !agents.data ||
+    (id && !saved.data)
+  ) {
+    const failed = queries.filter((query) => query.error);
     return (
       <div className="p-4 md:p-8">
         <QueryError
@@ -148,6 +163,8 @@ export function WorkflowEditor({ orgSlug, id }: { orgSlug: string; id: string | 
       members={members.data}
       stages={options.data.stages}
       departments={options.data.departments}
+      integrations={integrations.data.integrations}
+      agents={agents.data.agents}
     />
   );
 }
@@ -161,6 +178,8 @@ function EditorForm({
   members,
   stages,
   departments,
+  integrations,
+  agents,
 }: {
   orgSlug: string;
   id: string | null;
@@ -170,6 +189,8 @@ function EditorForm({
   members: OrgMember[];
   stages: JobStage[];
   departments: string[];
+  integrations: Integration[];
+  agents: AgentSummary[];
 }) {
   const router = useRouter();
   const action = useWorkflowAction(orgSlug);
@@ -379,6 +400,22 @@ function EditorForm({
                           step={step}
                           people={people}
                           stages={stageOptions}
+                          integrations={integrations.filter(
+                            (item) => !item.workspace || item.workspace.id === draft.workspaceId,
+                          )}
+                          agents={agents
+                            .filter(
+                              (item) =>
+                                item.target === "job" &&
+                                (!item.workspace || item.workspace.id === draft.workspaceId),
+                            )
+                            .map((item) => ({ value: item.id, label: item.name }))}
+                          settingsHref={
+                            org.permissions.manageOrganization
+                              ? settingsPath(orgSlug, "integrations")
+                              : null
+                          }
+                          hasCandidate={draft.trigger.type === "application"}
                           onChange={(change) => patchStep(step.key, change)}
                         />
                         {step.when ? (

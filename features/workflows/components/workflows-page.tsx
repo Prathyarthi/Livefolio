@@ -27,6 +27,7 @@ import {
   PageHeader,
   QueryError,
 } from "@/features/organization/components/workspace-ui";
+import { PlanUsage, usePlanHasRoom } from "@/features/organization/components/plan-gate";
 import { workflowPath } from "@/features/organization/lib/paths";
 import {
   useWorkflowAction,
@@ -37,6 +38,7 @@ import { describeTrigger, workflowTemplates } from "@/features/workflows/lib/des
 
 export function WorkflowsPage({ orgSlug }: { orgSlug: string }) {
   const { data, isLoading, error, refetch } = useWorkflows(orgSlug);
+  const hasRoom = usePlanHasRoom(orgSlug, "workflows", data?.used);
   const { data: options } = useJobOptions(orgSlug);
   const stages = options?.stages ?? [];
   const newWorkflow = <NewWorkflow orgSlug={orgSlug} templates={workflowTemplates(stages)} />;
@@ -46,7 +48,7 @@ export function WorkflowsPage({ orgSlug }: { orgSlug: string }) {
       <PageHeader
         title="Workflows"
         description="Steps that run by themselves when something happens to a job."
-        actions={data && data.workflows.length > 0 ? newWorkflow : null}
+        actions={hasRoom && data && data.workflows.length > 0 ? newWorkflow : null}
       />
       {isLoading ? (
         <ListSkeleton rows={3} />
@@ -64,7 +66,7 @@ export function WorkflowsPage({ orgSlug }: { orgSlug: string }) {
               change every step.
             </EmptyDescription>
           </EmptyHeader>
-          <EmptyContent>{newWorkflow}</EmptyContent>
+          {hasRoom ? <EmptyContent>{newWorkflow}</EmptyContent> : null}
         </Empty>
       ) : (
         <ul className="divide-y divide-border-default border-y border-border-default">
@@ -78,6 +80,7 @@ export function WorkflowsPage({ orgSlug }: { orgSlug: string }) {
           ))}
         </ul>
       )}
+      {data ? <PlanUsage orgSlug={orgSlug} feature="workflows" used={data.used} /> : null}
     </div>
   );
 }

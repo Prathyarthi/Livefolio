@@ -1,8 +1,14 @@
 import { prisma } from "@/lib/prisma";
+import { sendEmail } from "@/lib/email";
+import { workflowEmailHtml } from "@/lib/email-templates";
 import { notify } from "@/lib/notifications";
+import { absoluteUrl } from "@/lib/seo";
 import { toErrorResponse, ServiceError } from "@/lib/service-error";
 import { stripRichTextToPlain } from "@/lib/rich-text";
 import type { WorkflowSource } from "@/features/activity/server/record";
+import { queueAgentRun } from "@/features/agents/server/start";
+import { slackText } from "@/features/integrations/lib/integrations";
+import { sendFromWorkflow } from "@/features/integrations/server/integration-service";
 import { parseJobFieldDefs } from "@/features/jobs/lib/job-fields";
 import { updateJob } from "@/features/jobs/server/job-service";
 import { requireWorkspaceJobManager } from "@/features/organization/lib/org-access";
@@ -10,6 +16,7 @@ import { jobPath } from "@/features/organization/lib/paths";
 import { usersWithWorkspaceAccess } from "@/features/organization/server/people";
 import { createTask } from "@/features/tasks/server/task-service";
 import {
+  CANDIDATE,
   matchesCondition,
   parseDefinition,
   type RunLogEntry,
@@ -33,14 +40,21 @@ const RUN_SELECT = {
   depth: true,
   lockedUntil: true,
   workflow: { select: { name: true, ownerId: true } },
-  organization: { select: { id: true, slug: true } },
+  organization: { select: { id: true, slug: true, name: true } },
+  application: {
+    select: { id: true, user: { select: { id: true, name: true, email: true } } },
+  },
 } satisfies Prisma.WorkflowRunSelect;
 type Run = Prisma.WorkflowRunGetPayload<{ select: typeof RUN_SELECT }>;
 
 const RUN_JOB_SELECT = {
   ...CONDITION_SELECT,
   title: true,
+  status: true,
+  location: true,
   workspaceId: true,
+  stage: { select: { name: true } },
+  recruiter: { select: { email: true } },
 } satisfies Prisma.JobSelect;
 type RunJob = Prisma.JobGetPayload<{ select: typeof RUN_JOB_SELECT }>;
 
@@ -230,7 +244,125 @@ async function runStep(run: Run, step: WorkflowStep, index: number): Promise<str
       });
       return `Notified ${to.name}`;
     }
+    case "email":
+      return emailSomeone(run, job, step, index);
+    case "slack": {
+      const { candidate, ...about } = contextOf(run, job);
+      const name = await sendFromWorkflow({
+        ...target(run, job, index),
+        kind: "slack",
+        integrationId: step.integrationId,
+        payload: { text: slackText({ message: step.message, job: about.job, candidate }) },
+      });
+      return `Posted in ${name}`;
+    }
+    case "webhook": {
+      const { candidate, job: about, company } = contextOf(run, job);
+      const name = await sendFromWorkflow({
+        ...target(run, job, index),
+        kind: "webhook",
+        integrationId: step.integrationId,
+        payload: {
+          sentAt: new Date().toISOString(),
+          workflow: run.workflow.name,
+          company: { name: company, slug: run.organization.slug },
+          job: {
+            ...about,
+            id: job.id,
+            status: job.status,
+            stage: job.stage?.name ?? null,
+            department: job.department,
+            location: job.location,
+            priority: job.priority,
+          },
+          candidate,
+        },
+      });
+      return `Sent to ${name}`;
+    }
+    case "agent": {
+      const name = await queueAgentRun({
+        organizationId: run.organizationId,
+        agentId: step.agentId,
+        workspaceId: job.workspaceId,
+        jobId: job.id,
+        applicationId: run.application?.id,
+        startedById: ownerId,
+        workflowKey: `${run.id}-${index}`,
+      });
+      return `Started ${name}`;
+    }
   }
+}
+
+const target = (run: Run, job: RunJob, index: number) => ({
+  organizationId: run.organizationId,
+  workspaceId: job.workspaceId,
+  // Stays the same when a step is tried again, so a receiver can spot repeats.
+  deliveryId: `${run.id}-${index}`,
+});
+
+/** What messages outside Livefolio say about the job and whoever applied. */
+function contextOf(run: Run, job: RunJob) {
+  const { slug } = run.organization;
+  const { application } = run;
+  return {
+    company: stripRichTextToPlain(run.organization.name),
+    job: { title: stripRichTextToPlain(job.title), url: absoluteUrl(jobPath(slug, job.id)) },
+    candidate: application && {
+      name: application.user.name,
+      email: application.user.email,
+      url: absoluteUrl(jobPath(slug, job.id, "applicants", application.id)),
+    },
+  };
+}
+
+async function emailSomeone(
+  run: Run,
+  job: RunJob,
+  step: Extract<WorkflowStep, { type: "email" }>,
+  index: number,
+): Promise<string> {
+  const toCandidate = step.to === CANDIDATE;
+  const person = toCandidate ? run.application?.user : await resolvePerson(run, job, step.to);
+  if (!person) return "Nobody to email, because nobody is assigned";
+  const user = await prisma.user.findUnique({
+    where: { id: person.id },
+    select: { email: true },
+  });
+  if (!user?.email) return `${person.name} has no email address`;
+
+  const { company, job: about } = contextOf(run, job);
+  const { id, error } = await sendEmail({
+    to: user.email,
+    subject: step.subject,
+    html: workflowEmailHtml({
+      subject: step.subject,
+      message: step.message,
+      organizationName: company,
+      jobTitle: about.title,
+      jobUrl: toCandidate ? null : about.url,
+    }),
+    // A candidate's answer goes to the job's recruiter.
+    replyTo: (toCandidate && job.recruiter?.email) || undefined,
+    tags: [{ name: "type", value: "workflow" }],
+    idempotencyKey: `workflow-${run.id}-${index}`,
+  });
+  await prisma.emailSendLog.create({
+    data: {
+      userId: person.id,
+      toEmail: user.email,
+      type: "workflow",
+      resendId: id,
+      status: error ? "failed" : "sent",
+      error,
+    },
+  });
+  if (error) {
+    console.error("[workflows] email failed", { runId: run.id, step: index, error });
+    throw new ServiceError(409, `The email to ${person.name} couldn't be sent`);
+  }
+  return `Emailed ${person.name}`;
 }
 
 /** Null when nobody has that role on the job, or they can't open it. */

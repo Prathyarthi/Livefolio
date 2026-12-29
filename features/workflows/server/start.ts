@@ -1,6 +1,8 @@
 import { after } from "next/server";
 import type { Prisma } from "@/db/generated/prisma/client";
 import type { ActivityInput } from "@/features/activity/lib/types";
+import { planIncludes } from "@/lib/hiring-plans";
+import { ORG_BILLING_SELECT, orgPlanTier } from "@/lib/org-entitlements";
 import type { WorkflowSource } from "@/features/activity/server/record";
 import { parseJobFieldDefs } from "@/features/jobs/lib/job-fields";
 import {
@@ -77,6 +79,12 @@ export async function startWorkflows(
     return fires && passesConditions(job, definition);
   });
   if (starts.length === 0) return;
+  // Workflows made on a paid plan wait here until the company is on one again.
+  const company = await tx.organization.findUnique({
+    where: { id: scope.organizationId },
+    select: ORG_BILLING_SELECT,
+  });
+  if (!company || !planIncludes(orgPlanTier(company), "workflows")) return;
   await tx.workflowRun.createMany({
     data: starts.map((workflow) => ({
       organizationId: scope.organizationId,

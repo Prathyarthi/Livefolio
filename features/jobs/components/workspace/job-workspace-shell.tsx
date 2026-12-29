@@ -24,6 +24,7 @@ import { jobPath, orgJobsPath } from "@/features/organization/lib/paths";
 import { useTasks } from "@/features/tasks/api/use-tasks";
 import { useWorkflowRefresh } from "@/features/workflows/api/use-workflows";
 import { isFinalApiError } from "@/lib/api-request";
+import { planIncludes } from "@/lib/hiring-plans";
 import { stripRichTextToPlain } from "@/lib/rich-text";
 import { cn } from "@/lib/utils";
 
@@ -79,6 +80,7 @@ export function JobWorkspaceShell({
   }
 
   const canManage = org.data.permissions.manageJobs;
+  const tier = org.data.planTier ?? "free";
   const applications = job._count?.applications ?? 0;
   const openTasks = tasks?.filter((task) => task.status !== "done").length ?? 0;
   const stageName = job.stage?.name ?? JOB_STATUS_LABELS[job.status];
@@ -101,7 +103,12 @@ export function JobWorkspaceShell({
     { label: "Overview", href: base },
     { label: "Candidates", href: `${base}/applicants`, count: applications },
     { label: "Tasks", href: `${base}/tasks`, count: openTasks },
-    { label: "Workflows", href: `${base}/workflows` },
+    ...(canManage && planIncludes(tier, "agents")
+      ? [{ label: "Agents", href: `${base}/agents` }]
+      : []),
+    ...(planIncludes(tier, "workflows")
+      ? [{ label: "Workflows", href: `${base}/workflows` }]
+      : []),
     { label: "Activity", href: `${base}/activity` },
     ...(canManage ? [{ label: "Edit", href: `${base}/edit` }] : []),
   ];

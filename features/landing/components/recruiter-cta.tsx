@@ -9,8 +9,8 @@ export function RecruiterCTA() {
             Start hiring on proof
           </h2>
           <p className="studio-lead prose-measure mx-auto mt-4 text-text-secondary">
-            Post a role free. Ranked shortlists and reference-backed profiles,
-            no keyword theatre.
+            Post a role free. See who ranks first, and why, before you pay for
+            anything.
           </p>
           <AuthAwareCtas
             variant="recruiter"

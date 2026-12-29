@@ -13,7 +13,6 @@ import { JOB_PRIORITIES } from "@/features/jobs/lib/stages";
 
 export const MAX_STEPS = 20;
 export const MAX_CONDITIONS = 10;
-export const MAX_WORKFLOWS = 50;
 
 const id = z.string().min(1).max(130);
 const days = z.number().int().min(1).max(90);
@@ -28,6 +27,8 @@ const condition = z.object({
 
 /** `recruiter` and `hiring_manager` mean whoever has that role on the job. */
 const person = id;
+/** Only for emails, in a workflow that starts when someone applies. */
+export const CANDIDATE = "candidate";
 const base = { when: condition.nullish() };
 
 const step = z.discriminatedUnion("type", [
@@ -52,6 +53,22 @@ const step = z.discriminatedUnion("type", [
     to: person,
     message: z.string().trim().min(1).max(300),
   }),
+  z.object({
+    ...base,
+    type: z.literal("email"),
+    to: person,
+    subject: z.string().trim().min(1).max(150),
+    message: z.string().trim().min(1).max(3000),
+  }),
+  z.object({
+    ...base,
+    type: z.literal("slack"),
+    integrationId: id,
+    message: z.string().trim().min(1).max(1000),
+  }),
+  z.object({ ...base, type: z.literal("webhook"), integrationId: id }),
+  /** Starts the agent and moves on. What it suggests waits for a person. */
+  z.object({ ...base, type: z.literal("agent"), agentId: id }),
 ]);
 
 const trigger = z.discriminatedUnion("type", [
@@ -125,7 +142,25 @@ export function usesStage(raw: unknown, stageId: string): boolean {
   );
 }
 
+export function usesIntegration(raw: unknown, integrationId: string): boolean {
+  return Boolean(
+    parseDefinition(raw)?.steps.some(
+      (item) => "integrationId" in item && item.integrationId === integrationId,
+    ),
+  );
+}
+
+export function usesAgent(raw: unknown, agentId: string): boolean {
+  return Boolean(
+    parseDefinition(raw)?.steps.some((item) => item.type === "agent" && item.agentId === agentId),
+  );
+}
+
 export type DefinitionContext = {
+  /** Integrations its workspace can use, with their kind. */
+  integrations: ReadonlyMap<string, string>;
+  /** Agents its workspace can use that look at one job. */
+  agentIds: ReadonlySet<string>;
   stageIds: ReadonlySet<string>;
   /** People who can open the workspaces it runs in. */
   personIds: ReadonlySet<string>;
@@ -176,7 +211,15 @@ export function checkDefinition(
     if (item.type === "task" && item.assignee && !knownPerson(item.assignee)) {
       return gone("person", at);
     }
+    if (item.type === "agent" && !context.agentIds.has(item.agentId)) return gone("agent", at);
     if (item.type === "notify" && !knownPerson(item.to)) return gone("person", at);
+    if (item.type === "email") {
+      const toCandidate = item.to === CANDIDATE && start.type === "application";
+      if (!toCandidate && !knownPerson(item.to)) return gone("person", at);
+    }
+    if ("integrationId" in item && context.integrations.get(item.integrationId) !== item.type) {
+      return gone(item.type === "slack" ? "Slack channel" : "webhook", at);
+    }
   }
   return { ok: true, definition: result.data };
 }

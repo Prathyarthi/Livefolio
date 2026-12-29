@@ -1,0 +1,188 @@
+/* Someone's own site with the "primary portfolio" choice (own-site-still.tsx). */
+
+.oss .ss-stage {
+  --gutter: 32px;
+  overflow: hidden;
+}
+
+.oss .oss-window {
+  position: absolute;
+  top: var(--gutter);
+  left: 172px;
+  width: 836px;
+  height: 520px;
+  box-shadow: var(--ss-shadow-hero);
+}
+
+.oss .ss-stage[data-layout="compact"] .oss-window {
+  top: 16px;
+  left: 16px;
+  width: 326px;
+  height: 580px;
+}
+
+/* The site keeps its own colors in light and dark: it isn't ours. */
+.oss .oss-site {
+  height: 100%;
+  padding: 26px 40px 0 184px;
+  background: #1f3b33;
+  color: #f3ecd9;
+}
+
+.oss .ss-stage[data-layout="compact"] .oss-site {
+  padding: 18px 20px 0;
+}
+
+.oss .oss-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  color: #c9d2c0;
+}
+
+.oss .oss-nav__name {
+  font-weight: 600;
+  color: #f3ecd9;
+}
+
+.oss .oss-nav__links {
+  display: flex;
+  gap: 20px;
+}
+
+.oss .oss-headline {
+  max-width: 13em;
+  margin: 34px 0 30px;
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  font-size: 44px;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  color: #f3ecd9;
+}
+
+.oss .ss-stage[data-layout="compact"] .oss-headline {
+  margin: 22px 0 20px;
+  font-size: 29px;
+}
+
+.oss .oss-posters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.oss .ss-stage[data-layout="compact"] .oss-posters {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.oss .ss-stage[data-layout="compact"] .oss-poster:nth-child(3) {
+  display: none;
+}
+
+.oss .oss-poster {
+  display: block;
+  width: 100%;
+  border-radius: 4px;
+}
+
+.oss .oss-poster[data-tone="clay"] {
+  background: #d9694a;
+}
+
+.oss .oss-poster[data-tone="clay"] circle {
+  fill: none;
+  stroke: #f3ecd9;
+  stroke-width: 9;
+}
+
+.oss .oss-poster[data-tone="sky"] {
+  background: #a9c7c9;
+}
+
+.oss .oss-poster[data-tone="sky"] path {
+  fill: #1f3b33;
+}
+
+.oss .oss-poster[data-tone="sky"] circle {
+  fill: #d9694a;
+}
+
+.oss .oss-poster[data-tone="butter"] {
+  background: #e8c56a;
+}
+
+.oss .oss-poster[data-tone="butter"] rect {
+  fill: #1f3b33;
+}
+
+.oss .oss-choice {
+  position: absolute;
+  top: 136px;
+  left: var(--gutter);
+  width: 284px;
+  background: var(--ss-raised);
+  box-shadow: var(--ss-shadow-satellite);
+}
+
+.oss .ss-stage[data-layout="compact"] .oss-choice {
+  top: auto;
+  right: 32px;
+  bottom: 20px;
+  left: 32px;
+  width: auto;
+}
+
+.oss .oss-choice__label {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ss-text);
+}
+
+.oss .oss-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 1px var(--ss-line);
+}
+
+.oss .oss-option[data-selected] {
+  background: var(--ss-accent-soft);
+  box-shadow: inset 0 0 0 1.5px var(--ss-accent);
+}
+
+.oss .oss-radio {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--ss-text-faint);
+}
+
+.oss .oss-option[data-selected] .oss-radio {
+  box-shadow: inset 0 0 0 5px var(--ss-accent);
+}
+
+.oss .oss-option__text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.oss .oss-option__title {
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ss-text-strong);
+}
+
+.oss .oss-option__detail {
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--ss-text);
+}

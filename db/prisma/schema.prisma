@@ -55,6 +55,9 @@ model User {
   activityEvents          ActivityEvent[]
   jobViews                JobView[]
   workflows               Workflow[]
+  agents                  Agent[]
+  agentRuns               AgentRun[]
+  agentSuggestionsDecided AgentSuggestion[]
   applications        Application[]
   recruiterNotes      RecruiterNote[]
   emailSendLogs        EmailSendLog[]
@@ -654,6 +657,9 @@ model Organization {
   jobViews             JobView[]
   workflows            Workflow[]
   workflowRuns         WorkflowRun[]
+  integrations         OrgIntegration[]
+  agents               Agent[]
+  agentRuns            AgentRun[]
   tasks                Task[]
   activityEvents       ActivityEvent[]
   billingSubscriptions BillingSubscription[]
@@ -748,6 +754,9 @@ model Workspace {
   tasks          Task[]
   activityEvents ActivityEvent[]
   workflows      Workflow[]
+  integrations   OrgIntegration[]
+  agents         Agent[]
+  agentRuns      AgentRun[]
 
   @@unique([organizationId, slug])
   @@index([organizationId])
@@ -841,6 +850,7 @@ model Job {
   tasks          Task[]
   activityEvents ActivityEvent[]
   workflowRuns      WorkflowRun[]
+  agentRuns         AgentRun[]
 
   @@index([organizationId, status])
   @@index([workspaceId, status])
@@ -978,6 +988,27 @@ model Workflow {
   @@map("workflows")
 }
 
+/// Somewhere outside Livefolio that a company's workflows can send to.
+model OrgIntegration {
+  id             String   @id
+  organizationId String
+  /// Null lets workflows of every workspace use it.
+  workspaceId    String?
+  /// slack | webhook
+  kind           String
+  name           String
+  /// The address, encrypted. Whoever has a Slack address can post with it.
+  secret         String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  workspace    Workspace?   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@map("org_integrations")
+}
+
 /// One pass of a workflow over one job. This table is also the work queue.
 /// A partial unique index allows one unfinished run per workflow, job and application.
 model WorkflowRun {
@@ -1012,6 +1043,99 @@ model WorkflowRun {
   @@index([workflowId, createdAt(sort: Desc)])
   @@index([jobId, createdAt(sort: Desc)])
   @@map("workflow_runs")
+}
+
+/// An AI agent a company set up, from a template or from scratch.
+model Agent {
+  id             String   @id @default(uuid())
+  organizationId String
+  /// Null lets every workspace use it.
+  workspaceId    String?
+  name           String
+  description    String?
+  enabled        Boolean  @default(true)
+  /// { target, instructions, reads, suggests }. See features/agents/lib/agent.ts
+  config         Json
+  /// Whoever saved it last.
+  ownerId        String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  workspace    Workspace?        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  owner        User?             @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  runs         AgentRun[]
+  suggestions  AgentSuggestion[]
+
+  @@index([organizationId])
+  @@map("agents")
+}
+
+/// One run of an agent over a job, or over a workspace. This table is also the work queue.
+model AgentRun {
+  id             String    @id @default(uuid())
+  organizationId String
+  agentId        String
+  workspaceId    String
+  /// Null when it looks at the whole workspace.
+  jobId          String?
+  /// Set when a workflow started it because of this application.
+  applicationId  String?
+  /// Copy taken when the run started, so later edits don't change what it did.
+  config         Json
+  /// manual | workflow
+  trigger        String
+  /// Unique per workflow step, so a retried step can't start it twice.
+  triggerKey     String?   @unique
+  /// It reads with the rights of this person.
+  startedById    String?
+  /// queued | done | failed
+  status         String    @default("queued")
+  /// [{ source, ids }] of the records it read.
+  records        Json      @default("[]")
+  /// { summary, findings }
+  result         Json?
+  error          String?
+  attempts       Int       @default(0)
+  lockedUntil    DateTime?
+  createdAt      DateTime  @default(now())
+  finishedAt     DateTime?
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  agent        Agent             @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  workspace    Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  job          Job?              @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  application  Application?      @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  startedBy    User?             @relation(fields: [startedById], references: [id], onDelete: SetNull)
+  suggestions  AgentSuggestion[]
+
+  @@index([status, createdAt])
+  @@index([agentId, createdAt(sort: Desc)])
+  @@index([organizationId, createdAt])
+  @@map("agent_runs")
+}
+
+/// Something an agent proposes. Nothing happens until a person accepts it.
+model AgentSuggestion {
+  id          String    @id @default(uuid())
+  agentId     String
+  runId       String
+  /// See the suggestion types in features/agents/lib/agent.ts
+  payload     Json
+  /// pending | accepted | dismissed
+  status      String    @default("pending")
+  sortOrder   Int       @default(0)
+  decidedById String?
+  decidedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  agent     Agent    @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  run       AgentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  decidedBy User?    @relation(fields: [decidedById], references: [id], onDelete: SetNull)
+
+  @@index([runId, sortOrder])
+  @@index([agentId, status])
+  @@map("agent_suggestions")
 }
 
 model JobRequirement {
@@ -1080,6 +1204,7 @@ model Application {
   snapshot ApplicationSnapshot?
   notes    RecruiterNote[]
   workflowRuns WorkflowRun[]
+  agentRuns    AgentRun[]
 
   @@unique([jobId, userId])
   @@index([userId, submittedAt])
@@ -1188,7 +1313,7 @@ model EmailSendLog {
   id         String   @id @default(uuid())
   userId     String?
   toEmail    String
-  /// welcome | no_portfolio | unpublished | published | blast | vouch_request | vouch_received | company_verification | org_invite
+  /// welcome | no_portfolio | unpublished | published | blast | vouch_request | vouch_received | company_verification | org_invite | workflow
   type       String
   campaignId String?
   resendId   String?
