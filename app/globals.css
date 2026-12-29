@@ -1291,3 +1291,111 @@ html[data-theme="dark"] .marketing-footer--studio.studio-dot-divider {
   }
   .blog-prose th { color: var(--color-text-primary); background: var(--color-surface-sunken); }
 }
+
+
+/* ─── Hiring app ────────────────────────────────────────────────────── */
+/*
+ * One sans family and one control height for the company area. The class covers
+ * the page from the first paint; the body attribute covers dialogs and menus,
+ * which render outside it. Public pages and portfolios are not affected, and
+ * neither is the candidate preview, which has to match the public job page.
+ */
+.hiring-app,
+body[data-hiring] {
+  --hiring-sans: var(--font-source-sans), ui-sans-serif, system-ui, sans-serif;
+  /* Candidate stages, from needs-a-look to hired. */
+  --stage-new: #e86a5a;
+  --stage-reviewing: #cbc8d8;
+  --stage-shortlisted: #9d98b8;
+  --stage-interview: #6a6492;
+  --stage-offer: #2a2744;
+  --stage-hired: #5cbfa8;
+}
+
+html.dark :is(.hiring-app, body[data-hiring]),
+html.dark body[data-hiring] {
+  --stage-reviewing: #4b4740;
+  --stage-shortlisted: #7d766b;
+  --stage-interview: #b0a99f;
+  --stage-offer: #f4f1ea;
+  --stage-hired: #62c9ae;
+}
+
+:is(.hiring-app, body[data-hiring])
+  :is(h1, h2, .font-display, .text-h1, .text-h2, [data-slot="badge"], :is([data-slot="button"], [data-slot$="-trigger"][data-variant][data-size])):not(.candidate-preview *) {
+  font-family: var(--hiring-sans);
+}
+
+:is(.hiring-app, body[data-hiring]) :is([data-slot="button"], [data-slot$="-trigger"][data-variant][data-size]):not(.candidate-preview *) {
+  font-size: 14px;
+  font-weight: 500;
+}
+:is(.hiring-app, body[data-hiring])
+  :is([data-slot="button"], [data-slot$="-trigger"][data-variant][data-size])[data-size="default"]:not(.candidate-preview *) {
+  height: 36px;
+  padding: 0 14px;
+}
+:is(.hiring-app, body[data-hiring])
+  :is([data-slot="button"], [data-slot$="-trigger"][data-variant][data-size])[data-size="sm"]:not(.candidate-preview *) {
+  height: 32px;
+  padding-inline: 12px;
+}
+:is(.hiring-app, body[data-hiring])
+  :is([data-slot="button"], [data-slot$="-trigger"][data-variant][data-size])[data-size="xs"]:not(.candidate-preview *) {
+  font-size: 13px;
+}
+:is(.hiring-app, body[data-hiring])
+  :is([data-slot="button"], [data-slot$="-trigger"][data-variant][data-size])[data-variant="outline"]:not(.candidate-preview *) {
+  border: 1px solid var(--color-border-default);
+  color: var(--color-text-primary);
+}
+:is(.hiring-app, body[data-hiring])
+  :is([data-slot="button"], [data-slot$="-trigger"][data-variant][data-size])[data-variant="outline"]:not(.candidate-preview *):hover {
+  background: var(--color-surface-sunken);
+}
+:is(.hiring-app, body[data-hiring])
+  :is([data-slot="button"], [data-slot$="-trigger"][data-variant][data-size])[data-variant="ghost"]:not(.candidate-preview *):hover {
+  background: var(--color-surface-sunken);
+}
+
+:is(.hiring-app, body[data-hiring]) [data-slot="input"] {
+  height: 36px;
+  background: transparent;
+  font-size: 14px;
+}
+/* iOS zooms into any field with text under 16px. */
+@media (pointer: coarse) {
+  :is(.hiring-app, body[data-hiring]) :is([data-slot="input"], .ProseMirror) {
+    font-size: 16px !important;
+  }
+}
+:is(.hiring-app, body[data-hiring]) [data-single-line] > div {
+  min-height: 34px !important;
+}
+:is(.hiring-app, body[data-hiring]) [data-single-line] .ProseMirror {
+  min-height: 34px;
+  padding: 5px 12px;
+  line-height: 24px;
+}
+:is(.hiring-app, body[data-hiring]) .ProseMirror:not(.candidate-preview *) {
+  font-size: 14px;
+}
+
+/* Section headings inside a page, one step above body text. */
+.hiring-app .text-h3:not(.candidate-preview *) {
+  font-size: 16px;
+  line-height: 24px;
+}
+
+:is(.hiring-app, body[data-hiring]) [data-slot="field"][data-orientation="vertical"] {
+  gap: 6px;
+}
+.hiring-app [data-slot="card"]:not(.candidate-preview *) {
+  border-color: var(--color-border-default);
+  background: var(--color-surface-raised);
+  box-shadow: none;
+}
+
+.hiring-app .glass-sidebar {
+  box-shadow: none;
+}

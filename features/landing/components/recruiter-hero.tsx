@@ -7,12 +7,12 @@ export function RecruiterHero() {
       <div className="relative z-[1] mx-auto w-full max-w-[40rem] text-center">
         <p className="eyebrow uppercase">Hire with Livefolio</p>
 
-        <h1 className="studio-hero-title mt-4 text-text-primary">
-          <span className="block">
-            Hire on{" "}
-            <span className="studio-hero-highlight">proven impact</span>,
+        <h1 className="studio-hero-title mt-4 text-text-primary lg:-mx-28">
+          <span className="block lg:whitespace-nowrap">
+            Hire people for what they{" "}
+            <span className="studio-hero-highlight">can do,</span>
           </span>
-          <span className="block">not resume keywords</span>
+          <span className="block">not what they claim.</span>
         </h1>
 
         <p className="studio-lead mx-auto mt-5 max-w-[36rem] text-text-secondary">

@@ -3,24 +3,22 @@
 import { useEffect, useRef } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { ExternalLink, Pencil, FileText } from "lucide-react";
+import { FileText } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { usePortfolio, useUpdateSlug } from "@/features/portfolio/api/use-portfolio";
 import { CreatePortfolioPrompt } from "@/features/portfolio/components/create-portfolio-prompt";
+import { useBadges } from "@/features/badges/api/use-badges";
 import { BadgeShelf } from "@/features/badges/components/badge-shelf";
-import { FlowFooter } from "@/features/dashboard/components/flow-footer";
-import { getPortfolioPublicUrl } from "@/lib/domain";
+import {
+  useConnectedPortfolio,
+  usePortfolioViewers,
+} from "@/features/connected-portfolio/api/use-connected-portfolio";
+import {
+  OverviewReachTile,
+  OverviewSiteTile,
+} from "@/features/dashboard/components/overview-bento-tiles";
+import { OverviewHero } from "@/features/dashboard/components/overview-hero";
 import { clearClaimedSlug, readClaimedSlug } from "@/lib/claim-slug";
-
-const secondaryLinks = [
-  { href: "/dashboard/preview", label: "Preview" },
-  { href: "/dashboard/analytics", label: "Analytics" },
-  { href: "/dashboard/templates", label: "Templates" },
-  { href: "/dashboard/import", label: "Import" },
-  { href: "/dashboard/billing", label: "Billing" },
-] as const;
 
 function ClaimedSlugApplier({ slug }: { slug: string | null | undefined }) {
   const applied = useRef(false);
@@ -47,136 +45,105 @@ export default function DashboardPage() {
   const { data: session } = useSession();
   const router = useRouter();
   const { data: portfolio, isLoading } = usePortfolio();
+  const { data: site, isLoading: siteLoading } = useConnectedPortfolio(Boolean(portfolio));
+  const viewers = usePortfolioViewers(Boolean(portfolio));
+  const badgesQuery = useBadges();
 
-  const firstName = session?.user?.name?.split(" ")[0] ?? "there";
+  const fullName = session?.user?.name?.trim() || "";
+  const firstName = fullName.split(" ")[0] || "there";
+  const profileEmpty = portfolio
+    ? !portfolio.skills?.length && !portfolio.experiences?.length
+    : false;
+  const badgesCount = badgesQuery.data?.badges.length ?? 0;
+  const hasBadgesSlot = badgesQuery.isLoading || badgesCount > 0;
+  const wideBadges = badgesQuery.isLoading || badgesCount >= 4;
 
   return (
     <>
-    {portfolio ? <ClaimedSlugApplier slug={portfolio.slug} /> : null}
-    <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-[var(--space-6)] py-2">
-      <header className="space-y-1">
-        <p className="eyebrow uppercase">Overview</p>
-        <h1 className="text-h2 text-text-primary">Hi, {firstName}</h1>
-        <p className="text-body-sm text-text-secondary">
-          {portfolio
-            ? "Import a resume to fill most sections, then tweak anything by hand."
-            : "Create a portfolio to unlock the editor and preview."}
-        </p>
-      </header>
+      {portfolio ? <ClaimedSlugApplier slug={portfolio.slug} /> : null}
+      <div className="@container mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 py-2 md:py-4">
+        <header className="space-y-1">
+          <p className="eyebrow uppercase">Overview</p>
+          <h1 className="text-h2 text-text-primary">Hi, {firstName}</h1>
+          <p className="text-body-sm text-text-secondary">
+            {!portfolio && !isLoading
+              ? "Create a portfolio to unlock the editor and preview."
+              : profileEmpty
+                ? "Import a resume to fill most sections, then tweak anything by hand."
+                : "Here is what people see at your link right now."}
+          </p>
+        </header>
 
-      <div className="rounded-[var(--radius-lg)] border border-border-default bg-surface-raised p-6 shadow-[var(--shadow-card)] md:p-8">
-        {!portfolio && !isLoading ? (
-          <div className="flex flex-col items-center gap-4 py-6 text-center">
-            <span className="flex h-12 w-12 items-center justify-center rounded-[var(--radius-lg)] bg-brand-light">
-              <FileText className="h-6 w-6 text-brand-primary" aria-hidden />
-            </span>
-            <div className="space-y-1">
-              <h2 className="text-h3 text-text-primary">No portfolio yet</h2>
-              <p className="prose-measure mx-auto text-body-sm text-text-secondary">
-                Create your portfolio to unlock the editor, imports, and preview.
-              </p>
-            </div>
-            <CreatePortfolioPrompt
-              className="mx-auto w-full max-w-xs items-center"
-              buttonClassName="sm:min-w-[13rem] sm:w-auto"
-              onCreated={() => router.push("/dashboard/import")}
-            />
-          </div>
-        ) : isLoading ? (
-          <div className="py-10 text-center text-body-sm text-text-muted">
-            Loading…
+        {isLoading ? (
+          <div className="grid grid-cols-1 gap-4 @xl:grid-cols-2 @4xl:grid-cols-12">
+            <Skeleton className="h-72 w-full rounded-[var(--radius-xl)] @xl:col-span-2 @4xl:col-span-8" />
+            <Skeleton className="h-72 w-full rounded-[var(--radius-xl)] @xl:col-span-1 @4xl:col-span-4" />
+            <Skeleton className="h-44 w-full rounded-[var(--radius-xl)] @xl:col-span-1 @4xl:col-span-5" />
+            <Skeleton className="h-44 w-full rounded-[var(--radius-xl)] @xl:col-span-2 @4xl:col-span-7" />
           </div>
         ) : portfolio ? (
-          <div className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-default pb-5">
-              <div className="min-w-0 space-y-1">
-                {portfolio.isPublished && portfolio.slug ? (
-                  <>
-                    <p className="text-label uppercase text-text-secondary">
-                      Your link
-                    </p>
-                    <p className="truncate text-mono text-text-primary">
-                      {getPortfolioPublicUrl(portfolio.slug)}
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <p className="text-label uppercase text-text-secondary">
-                      Status
-                    </p>
-                    <p className="text-body-sm text-text-secondary">
-                      Choose your subdomain when you publish.
-                    </p>
-                  </>
-                )}
-              </div>
-              <Badge variant={portfolio.isPublished ? "success" : "neutral"}>
-                {portfolio.isPublished ? "Live" : "Draft"}
-              </Badge>
-            </div>
-
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <Button size="lg" className="w-full sm:w-auto" asChild>
-                <Link href="/dashboard/import">
-                  <FileText className="h-4 w-4" />
-                  Import resume
-                </Link>
-              </Button>
-              <Button size="lg" variant="outline" className="w-full sm:w-auto" asChild>
-                <Link href="/dashboard/edit">
-                  <Pencil className="h-4 w-4" />
-                  Edit manually
-                </Link>
-              </Button>
-              {portfolio.isPublished && portfolio.slug ? (
-                <Button size="lg" variant="outline" className="w-full sm:w-auto" asChild>
-                  <Link
-                    href={getPortfolioPublicUrl(portfolio.slug)}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    <ExternalLink className="h-4 w-4" />
-                    View live site
-                  </Link>
-                </Button>
-              ) : (
-                <Button size="lg" variant="outline" className="w-full sm:w-auto" asChild>
-                  <Link href="/dashboard/preview">
-                    <ExternalLink className="h-4 w-4" />
-                    Preview
-                  </Link>
-                </Button>
-              )}
-            </div>
-
-            <nav className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border-default pt-5 text-body-sm">
-              {secondaryLinks.map((item) => (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className="text-text-secondary underline-offset-4 transition-colors hover:text-brand-primary hover:underline"
-                >
-                  {item.label}
-                </Link>
-              ))}
-              <Link
-                href="/dashboard/settings"
-                className="text-text-secondary underline-offset-4 transition-colors hover:text-brand-primary hover:underline"
-              >
-                Settings
-              </Link>
-            </nav>
+          <div className="grid grid-cols-1 gap-4 @xl:grid-cols-2 @4xl:grid-cols-12">
+            <OverviewHero
+              portfolio={portfolio}
+              name={portfolio.title?.trim() || fullName || "Your name"}
+              site={site}
+              className="@xl:col-span-2 @4xl:col-span-8"
+            />
+            <OverviewReachTile
+              stats={viewers.data}
+              isLoading={viewers.isLoading}
+              hasSite={Boolean(site)}
+              isPublished={Boolean(portfolio.isPublished)}
+              className="@xl:col-span-1 @4xl:col-span-4"
+            />
+            <OverviewSiteTile
+              site={site}
+              isLoading={siteLoading}
+              className={
+                !hasBadgesSlot
+                  ? "@xl:col-span-2 @4xl:col-span-12"
+                  : wideBadges
+                    ? "@xl:col-span-1 @4xl:col-span-5"
+                    : "@xl:col-span-1 @4xl:col-span-7"
+              }
+            />
+            <BadgeShelf
+              showSkeleton
+              className={
+                wideBadges
+                  ? "@xl:col-span-2 @4xl:col-span-7"
+                  : "@xl:col-span-2 @4xl:col-span-5"
+              }
+            />
           </div>
-        ) : null}
+        ) : (
+          <div className="grid grid-cols-1 gap-4 @4xl:grid-cols-12">
+            <div
+              className={
+                hasBadgesSlot
+                  ? "flex flex-col items-center justify-center gap-4 rounded-[var(--radius-xl)] border border-border-default bg-surface-raised px-6 py-12 text-center shadow-[var(--shadow-card)] @4xl:col-span-8"
+                  : "flex flex-col items-center justify-center gap-4 rounded-[var(--radius-xl)] border border-border-default bg-surface-raised px-6 py-12 text-center shadow-[var(--shadow-card)] @4xl:col-span-12"
+              }
+            >
+              <span className="flex h-12 w-12 items-center justify-center rounded-[var(--radius-lg)] bg-brand-light">
+                <FileText className="h-6 w-6 text-brand-primary" aria-hidden />
+              </span>
+              <div className="space-y-1">
+                <h2 className="text-h3 text-text-primary">No portfolio yet</h2>
+                <p className="prose-measure mx-auto text-body-sm text-text-secondary">
+                  Create your portfolio to unlock the editor, imports, and preview.
+                </p>
+              </div>
+              <CreatePortfolioPrompt
+                className="mx-auto w-full max-w-xs items-center"
+                buttonClassName="sm:min-w-[13rem] sm:w-auto"
+                onCreated={() => router.push("/dashboard/import")}
+              />
+            </div>
+            <BadgeShelf showSkeleton className="@4xl:col-span-4" />
+          </div>
+        )}
       </div>
-
-      <BadgeShelf />
-
-      <FlowFooter
-        message="Import your resume first — then tweak sections and preview before you publish."
-        next={{ href: "/dashboard/import", label: "Import resume" }}
-      />
-    </div>
     </>
   );
 }

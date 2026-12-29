@@ -2,6 +2,7 @@ import Elysia, { t } from "elysia";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { resolveAccessForUser } from "@/lib/entitlements";
+import { resolveViewerAttribution } from "@/features/connected-portfolio/server/viewer";
 import {
   buildHourlyBuckets,
   buildHourlySeries,
@@ -230,10 +231,16 @@ export const analytics = new Elysia({ prefix: "/analytics" })
       const rateLimitResponse = await enforceAnalyticsViewRateLimit(ctx.request);
       if (rateLimitResponse) return rateLimitResponse;
 
-      const slug =
-        typeof ctx.body.slug === "string"
-          ? ctx.body.slug.trim().toLowerCase()
-          : "";
+      let slug: string | undefined;
+
+      try {
+        const body = (await ctx.request.json()) as { slug?: string };
+        slug = body.slug?.trim().toLowerCase();
+      } catch {
+        ctx.set.status = 400;
+        return { error: "Invalid request" };
+      }
+
       if (!slug) {
         ctx.set.status = 400;
         return { error: "Slug is required" };
@@ -241,7 +248,7 @@ export const analytics = new Elysia({ prefix: "/analytics" })
 
       const portfolio = await prisma.portfolio.findFirst({
         where: { slug, isPublished: true },
-        select: { id: true },
+        select: { id: true, userId: true },
       });
 
       if (!portfolio) {
@@ -249,17 +256,17 @@ export const analytics = new Elysia({ prefix: "/analytics" })
         return { error: "Not found" };
       }
 
+      const viewer = await resolveViewerAttribution(ctx.request, portfolio.userId);
+
       await prisma.portfolioView.create({
-        data: { portfolioId: portfolio.id },
+        data: { portfolioId: portfolio.id, ...viewer },
       });
 
       return { ok: true };
     },
-    {
-      body: t.Object({
-        slug: t.Optional(t.String()),
-      }),
-    },
+    // Profiles on subdomains send this as text/plain to avoid a CORS preflight,
+    // so the body is read as JSON whatever its content type.
+    { parse: "none" },
   )
   .post(
     "/click",

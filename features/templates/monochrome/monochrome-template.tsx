@@ -39,7 +39,7 @@ import {
   hasNonHeroSocialProfiles,
 } from "../shared";
 import type { PortfolioData } from "../types";
-import { formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
+import { formatDate, formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
 
 /**
  * Monochrome — ink study
@@ -203,7 +203,7 @@ export function MonochromeTemplate({ data }: { data: PortfolioData }) {
               className={cn("grid grid-cols-1 gap-3 border-t py-7 first:border-t-0 first:pt-0 @md:grid-cols-[10rem_minmax(0,1fr)] @md:gap-10", hairline)}
             >
               <p className={cn("pt-1 text-sm tabular-nums", pale)}>
-                {formatDateRange(exp.startDate, exp.endDate) || "—"}
+                {formatDateRange(exp.startDate, exp.endDate, exp.startDatePrecision, exp.endDatePrecision) || "—"}
               </p>
               <div className="min-w-0">
                 <h3 className="text-2xl font-black leading-none tracking-[-0.04em] text-black">
@@ -303,7 +303,7 @@ export function MonochromeTemplate({ data }: { data: PortfolioData }) {
               className={cn("grid grid-cols-1 gap-3 border-t py-6 first:border-t-0 first:pt-0 @md:grid-cols-[10rem_minmax(0,1fr)] @md:gap-10", hairline)}
             >
               <p className={cn("pt-1 text-sm tabular-nums", pale)}>
-                {formatDateRange(edu.startDate, edu.endDate) || "—"}
+                {formatDateRange(edu.startDate, edu.endDate, edu.startDatePrecision, edu.endDatePrecision) || "—"}
               </p>
               <div>
                 <h3 className="text-xl font-black leading-tight tracking-[-0.035em] text-black">
@@ -344,10 +344,7 @@ export function MonochromeTemplate({ data }: { data: PortfolioData }) {
               <p className={cn("mt-1 text-sm", mute)}>
                 {cert.issuer}
                 {cert.issueDate
-                  ? ` / ${new Date(cert.issueDate).toLocaleDateString("en-US", {
-                      month: "short",
-                      year: "numeric",
-                    })}`
+                  ? ` / ${formatDate(cert.issueDate, cert.issueDatePrecision)}`
                   : null}
               </p>
             </article>
@@ -367,10 +364,7 @@ export function MonochromeTemplate({ data }: { data: PortfolioData }) {
               </p>
               {ach.date && (
                 <p className={cn("mt-1 text-xs", pale)}>
-                  {new Date(ach.date).toLocaleDateString("en-US", {
-                    month: "short",
-                    year: "numeric",
-                  })}
+                  {formatDate(ach.date, ach.datePrecision)}
                 </p>
               )}
             </article>

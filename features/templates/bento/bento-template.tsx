@@ -32,7 +32,7 @@ import {
   getSectionLabels,
 } from "../shared";
 import { CollapsibleList } from "../collapsible-list";
-import { formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
+import { formatDate, formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
 import { TemplateProjectPreview } from "@/components/template-project-preview";
 import { LinkedInSection } from "@/features/templates/components/linkedin-section";
 
@@ -274,7 +274,7 @@ export function BentoTemplate({ data }: { data: PortfolioData }) {
                       </h3>
                       {(exp.startDate || exp.endDate) && (
                         <span className="text-xs tabular-nums text-[#667083]">
-                          {formatDateRange(exp.startDate, exp.endDate)}
+                          {formatDateRange(exp.startDate, exp.endDate, exp.startDatePrecision, exp.endDatePrecision)}
                         </span>
                       )}
                     </div>
@@ -354,7 +354,7 @@ export function BentoTemplate({ data }: { data: PortfolioData }) {
                     <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-[#667083]">
                       {(edu.startDate || edu.endDate) && (
                         <span className="tabular-nums">
-                          {formatDateRange(edu.startDate, edu.endDate)}
+                          {formatDateRange(edu.startDate, edu.endDate, edu.startDatePrecision, edu.endDatePrecision)}
                         </span>
                       )}
                       {edu.gpa && <span>{edu.gpa}</span>}
@@ -458,7 +458,7 @@ export function BentoTemplate({ data }: { data: PortfolioData }) {
                     </div>
                     {cert.issueDate && (
                       <span className="text-xs tabular-nums text-[#667083]">
-                        {new Date(cert.issueDate).getFullYear()}
+                        {formatDate(cert.issueDate, cert.issueDatePrecision)}
                       </span>
                     )}
                   </article>
@@ -487,10 +487,7 @@ export function BentoTemplate({ data }: { data: PortfolioData }) {
                       </p>
                       {ach.date && (
                         <p className="mt-0.5 text-xs text-[#667083]">
-                          {new Date(ach.date).toLocaleDateString("en-US", {
-                            month: "short",
-                            year: "numeric",
-                          })}
+                          {formatDate(ach.date, ach.datePrecision)}
                         </p>
                       )}
                     </div>

@@ -1,9 +1,11 @@
 import Elysia, { t } from "elysia";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
+import { recordActivity } from "@/features/activity/server/record";
 import {
   buildApplicationSnapshot,
   snapshotAsJson,
+  type ApplicationSnapshotResult,
 } from "@/features/applications/lib/snapshot";
 import {
   requireWorkspaceApplicantManager,
@@ -33,6 +35,25 @@ import { refreshJobSearchProfile } from "@/features/jobs/lib/extract-search-prof
 import { listNamedVouchesForUser } from "@/features/vouches/lib/public";
 import { parseJobSearchProfile } from "@/features/jobs/lib/search-profile";
 import { parsePageParams } from "@/lib/pagination";
+import { snapshotHasDetails } from "@/features/connected-portfolio/lib/site-profile";
+
+/** Why a snapshot with no details cannot be sent, or null when it has details. */
+function missingDetailsError(snapshot: ApplicationSnapshotResult) {
+  if (snapshotHasDetails(snapshot.data)) return null;
+  if (snapshot.siteDetailsReading) {
+    return {
+      error: "We're still reading your portfolio site. We'll notify you when it's done, then you can apply.",
+      code: "SITE_READING",
+    };
+  }
+  if (snapshot.sitePrimary) {
+    return {
+      error: "Your portfolio site is your primary portfolio. Read your site's details from the dashboard before applying.",
+      code: "SITE_NOT_READ",
+    };
+  }
+  return { error: "Add your details to Livefolio before applying.", code: "EMPTY_PROFILE" };
+}
 
 /** Stale rows re-scored per pool request; the client polls while `indexing.pending > 0`. */
 const INDEX_PER_REQUEST = 300;
@@ -133,11 +154,26 @@ async function loadJobForCompany(jobId: string) {
         select: { id: true, name: true, slug: true },
       },
       workspace: {
-        select: { id: true, name: true, slug: true },
+        select: { id: true, name: true },
       },
       requirements: { orderBy: { sortOrder: "asc" as const } },
     },
   });
+}
+
+function applicationScope(
+  job: { id: string; organizationId: string; workspaceId: string },
+  applicationId: string,
+  actorId: string,
+) {
+  return {
+    organizationId: job.organizationId,
+    workspaceId: job.workspaceId,
+    jobId: job.id,
+    entityType: "application" as const,
+    entityId: applicationId,
+    actorId,
+  };
 }
 
 function parseOptionalNumber(value: string | undefined): number | undefined {
@@ -303,12 +339,10 @@ export const applications = new Elysia({ prefix: "/applications" })
     }
 
     const snapshot = await buildApplicationSnapshot(session.userId);
-    if (!snapshot) {
+    const missing = missingDetailsError(snapshot);
+    if (missing) {
       ctx.set.status = 400;
-      return {
-        error: "Create your Livefolio before applying",
-        code: "NO_PORTFOLIO",
-      };
+      return missing;
     }
 
     return {
@@ -339,6 +373,8 @@ export const applications = new Elysia({ prefix: "/applications" })
           status: true,
           applicationDeadline: true,
           screeningQuestions: true,
+          organizationId: true,
+          workspaceId: true,
           searchProfile: true,
           requirements: { orderBy: { sortOrder: "asc" as const } },
           organization: {
@@ -378,15 +414,6 @@ export const applications = new Elysia({ prefix: "/applications" })
         return { error: "You have already applied to this job" };
       }
 
-      const snapshot = await buildApplicationSnapshot(session.userId);
-      if (!snapshot) {
-        ctx.set.status = 400;
-        return {
-          error: "Create your Livefolio before applying",
-          code: "NO_PORTFOLIO",
-        };
-      }
-
       const screeningQuestions = parseScreeningQuestions(job.screeningQuestions);
       const screening = validateScreeningAnswers(
         screeningQuestions,
@@ -395,6 +422,13 @@ export const applications = new Elysia({ prefix: "/applications" })
       if (!screening.ok) {
         ctx.set.status = 400;
         return { error: screening.error };
+      }
+
+      const snapshot = await buildApplicationSnapshot(session.userId);
+      const missing = missingDetailsError(snapshot);
+      if (missing) {
+        ctx.set.status = 400;
+        return missing;
       }
 
       const coverNote = optionalTrim(ctx.body.coverNote);
@@ -419,23 +453,31 @@ export const applications = new Elysia({ prefix: "/applications" })
         profileUpdatedAt: profileRow?.updatedAt ?? null,
       });
 
-      const application = await prisma.application.create({
-        data: {
-          jobId: job.id,
-          userId: session.userId,
-          portfolioId: snapshot.portfolioId,
-          coverNote,
-          screeningAnswers: screening.answers,
-          status: "applied",
-          stage: "new",
-          ...searchIndex,
-          snapshot: {
-            create: {
-              data: snapshotAsJson(snapshot.data),
+      const application = await prisma.$transaction(async (tx) => {
+        const created = await tx.application.create({
+          data: {
+            jobId: job.id,
+            userId: session.userId,
+            portfolioId: snapshot.portfolioId,
+            coverNote,
+            screeningAnswers: screening.answers,
+            status: "applied",
+            stage: "new",
+            ...searchIndex,
+            snapshot: {
+              create: {
+                data: snapshotAsJson(snapshot.data),
+              },
             },
           },
-        },
-        include: candidateApplicationInclude,
+          include: candidateApplicationInclude,
+        });
+        await recordActivity(
+          tx,
+          applicationScope(job, created.id, session.userId),
+          [{ type: "application.submitted", payload: {} }],
+        );
+        return created;
       });
 
       // Separate from the apply response path — never await.
@@ -703,22 +745,37 @@ export const applications = new Elysia({ prefix: "/applications" })
         return { error: "Application not found" };
       }
 
-      const updated = await prisma.application.update({
-        where: { id: existing.id },
-        data: {
-          stage,
-          status: statusForStage(stage),
-          shortlisted: stage === "shortlisted",
-          shortlistedAt: stage === "shortlisted" ? new Date() : null,
-        },
-        select: {
-          id: true,
-          stage: true,
-          status: true,
-          shortlisted: true,
-          shortlistedAt: true,
-          updatedAt: true,
-        },
+      const updated = await prisma.$transaction(async (tx) => {
+        const saved = await tx.application.update({
+          where: { id: existing.id },
+          data: {
+            stage,
+            status: statusForStage(stage),
+            shortlisted: stage === "shortlisted",
+            shortlistedAt: stage === "shortlisted" ? new Date() : null,
+          },
+          select: {
+            id: true,
+            stage: true,
+            status: true,
+            shortlisted: true,
+            shortlistedAt: true,
+            updatedAt: true,
+          },
+        });
+        if (existing.stage !== stage) {
+          await recordActivity(
+            tx,
+            applicationScope(job, existing.id, session.userId),
+            [
+              {
+                type: "application.stage_changed",
+                payload: { from: existing.stage, to: stage },
+              },
+            ],
+          );
+        }
+        return saved;
       });
 
       // Separate from the stage update response — never await.
@@ -784,22 +841,37 @@ export const applications = new Elysia({ prefix: "/applications" })
           ? "reviewing"
           : (existing.stage as PipelineStage);
 
-      const updated = await prisma.application.update({
-        where: { id: existing.id },
-        data: {
-          shortlisted,
-          shortlistedAt: shortlisted ? new Date() : null,
-          stage: nextStage,
-          status: statusForStage(nextStage),
-        },
-        select: {
-          id: true,
-          stage: true,
-          status: true,
-          shortlisted: true,
-          shortlistedAt: true,
-          updatedAt: true,
-        },
+      const updated = await prisma.$transaction(async (tx) => {
+        const saved = await tx.application.update({
+          where: { id: existing.id },
+          data: {
+            shortlisted,
+            shortlistedAt: shortlisted ? new Date() : null,
+            stage: nextStage,
+            status: statusForStage(nextStage),
+          },
+          select: {
+            id: true,
+            stage: true,
+            status: true,
+            shortlisted: true,
+            shortlistedAt: true,
+            updatedAt: true,
+          },
+        });
+        if (existing.stage !== nextStage) {
+          await recordActivity(
+            tx,
+            applicationScope(job, existing.id, session.userId),
+            [
+              {
+                type: "application.stage_changed",
+                payload: { from: existing.stage, to: nextStage },
+              },
+            ],
+          );
+        }
+        return saved;
       });
 
       // Separate from the shortlist response — never await.
@@ -864,17 +936,25 @@ export const applications = new Elysia({ prefix: "/applications" })
         return { error: "Application not found" };
       }
 
-      const note = await prisma.recruiterNote.create({
-        data: {
-          applicationId: existing.id,
-          authorId: session.userId,
-          body,
-        },
-        include: {
-          author: {
-            select: { id: true, name: true, avatar: true },
+      const note = await prisma.$transaction(async (tx) => {
+        const created = await tx.recruiterNote.create({
+          data: {
+            applicationId: existing.id,
+            authorId: session.userId,
+            body,
           },
-        },
+          include: {
+            author: {
+              select: { id: true, name: true, avatar: true },
+            },
+          },
+        });
+        await recordActivity(
+          tx,
+          applicationScope(job, existing.id, session.userId),
+          [{ type: "application.note_added", payload: {} }],
+        );
+        return created;
       });
 
       return note;

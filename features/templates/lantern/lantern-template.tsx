@@ -42,7 +42,7 @@ import {
   visibleSocialProfiles,
 } from "../shared";
 import type { PortfolioData } from "../types";
-import { formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
+import { formatDate, formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
 
 /**
  * Lantern — soft dark personal homepage
@@ -158,8 +158,8 @@ export function LanternTemplate({ data }: { data: PortfolioData }) {
                     <RichText text={exp.location} />
                   </>
                 ) : null}
-                {formatDateRange(exp.startDate, exp.endDate)
-                  ? ` · ${formatDateRange(exp.startDate, exp.endDate)}`
+                {formatDateRange(exp.startDate, exp.endDate, exp.startDatePrecision, exp.endDatePrecision)
+                  ? ` · ${formatDateRange(exp.startDate, exp.endDate, exp.startDatePrecision, exp.endDatePrecision)}`
                   : ""}
               </p>
               {exp.description && (
@@ -307,8 +307,8 @@ export function LanternTemplate({ data }: { data: PortfolioData }) {
               </h3>
               <p className={cn("mt-1 text-sm", mute)}>
                 <RichText text={edu.institution} />
-                {formatDateRange(edu.startDate, edu.endDate)
-                  ? ` · ${formatDateRange(edu.startDate, edu.endDate)}`
+                {formatDateRange(edu.startDate, edu.endDate, edu.startDatePrecision, edu.endDatePrecision)
+                  ? ` · ${formatDateRange(edu.startDate, edu.endDate, edu.startDatePrecision, edu.endDatePrecision)}`
                   : ""}
               </p>
               {edu.gpa ? <p className={cn("mt-2 text-xs", mute)}>{edu.gpa}</p> : null}
@@ -336,10 +336,7 @@ export function LanternTemplate({ data }: { data: PortfolioData }) {
               <p className={cn("mt-1 text-sm", mute)}>
                 {cert.issuer}
                 {cert.issueDate
-                  ? ` · ${new Date(cert.issueDate).toLocaleDateString("en-US", {
-                      month: "short",
-                      year: "numeric",
-                    })}`
+                  ? ` · ${formatDate(cert.issueDate, cert.issueDatePrecision)}`
                   : ""}
               </p>
             </article>
@@ -361,10 +358,7 @@ export function LanternTemplate({ data }: { data: PortfolioData }) {
                 </h3>
                 {ach.date ? (
                   <p className={cn("mt-1 text-xs", mute)}>
-                    {new Date(ach.date).toLocaleDateString("en-US", {
-                      month: "short",
-                      year: "numeric",
-                    })}
+                    {formatDate(ach.date, ach.datePrecision)}
                   </p>
                 ) : null}
               </div>

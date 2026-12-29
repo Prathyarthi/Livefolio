@@ -12,7 +12,7 @@ import { GitHubContributionHeatmap, parseContributionCalendar } from "../github-
 import { CollapsibleList } from "../collapsible-list";
 import { getTemplateSectionLayout } from "../section-layouts";
 import { renderSections, resolveSectionLayout, type ReorderableSectionKey } from "../section-order";
-import { formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
+import { formatDate, formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
 import {
   ArticleSourceLabel,
   RichText,
@@ -150,7 +150,7 @@ export function TerracottaTemplate({ data }: { data: PortfolioData }) {
         <CollapsibleList initial={4} wrapperClassName="flex flex-col" buttonClassName={moreBtn}>
           {experiences.map((exp) => (
             <article key={exp.id} className={cn("grid grid-cols-1 gap-3 border-t py-7 first:border-t-0 first:pt-0 @md:grid-cols-[10rem_minmax(0,1fr)] @md:gap-10", hairline)}>
-              <p className={cn("pt-1 text-sm tabular-nums", mute)}>{formatDateRange(exp.startDate, exp.endDate) || ""}</p>
+              <p className={cn("pt-1 text-sm tabular-nums", mute)}>{formatDateRange(exp.startDate, exp.endDate, exp.startDatePrecision, exp.endDatePrecision) || ""}</p>
               <div className="min-w-0">
                 <h3 className="text-xl font-semibold tracking-[-0.03em]"><RichText text={exp.role} /></h3>
                 <p className="mt-1 text-sm text-[var(--lf-accent)]"><RichText text={exp.company} />{exp.location ? <span className={mute}> / <RichText text={exp.location} /></span> : null}</p>
@@ -199,7 +199,7 @@ export function TerracottaTemplate({ data }: { data: PortfolioData }) {
           {educations.map((edu) => (
             <article key={edu.id} className={cn("border-t py-5 first:border-t-0 first:pt-0", hairline)}>
               <h3 className="text-xl font-semibold tracking-[-0.03em]"><RichText text={edu.degree} />{edu.field ? <> in <RichText text={edu.field} /></> : null}</h3>
-              <p className={cn("mt-1 text-sm", mute)}><RichText text={edu.institution} />{formatDateRange(edu.startDate, edu.endDate) ? ` / ${formatDateRange(edu.startDate, edu.endDate)}` : ""}</p>
+              <p className={cn("mt-1 text-sm", mute)}><RichText text={edu.institution} />{formatDateRange(edu.startDate, edu.endDate, edu.startDatePrecision, edu.endDatePrecision) ? ` / ${formatDateRange(edu.startDate, edu.endDate, edu.startDatePrecision, edu.endDatePrecision)}` : ""}</p>
               {edu.gpa ? <p className={cn("mt-1 text-xs", mute)}>{edu.gpa}</p> : null}
             </article>
           ))}
@@ -214,7 +214,7 @@ export function TerracottaTemplate({ data }: { data: PortfolioData }) {
           {certifications.map((cert) => (
             <article key={cert.id} className={cn("border-t py-5 first:border-t-0 first:pt-0", hairline)}>
               <h3 className="text-base font-medium">{cert.url ? <a href={cert.url} target="_blank" rel="noopener noreferrer" className="underline-offset-4 hover:underline">{cert.name}</a> : cert.name}</h3>
-              <p className={cn("mt-1 text-sm", mute)}>{cert.issuer}{cert.issueDate ? ` / ${new Date(cert.issueDate).toLocaleDateString("en-US", { month: "short", year: "numeric" })}` : ""}</p>
+              <p className={cn("mt-1 text-sm", mute)}>{cert.issuer}{cert.issueDate ? ` / ${formatDate(cert.issueDate, cert.issueDatePrecision)}` : ""}</p>
             </article>
           ))}
         </CollapsibleList>
@@ -228,7 +228,7 @@ export function TerracottaTemplate({ data }: { data: PortfolioData }) {
           {achievements.map((ach) => (
             <article key={ach.id} className={cn("flex items-start gap-3 border-t py-5 first:border-t-0 first:pt-0", hairline)}>
               <Trophy className="mt-0.5 size-4 shrink-0 text-[var(--lf-accent)]" aria-hidden />
-              <div><h3 className="text-base font-medium"><RichText text={ach.title} /></h3>{ach.date ? <p className={cn("mt-1 text-xs", mute)}>{new Date(ach.date).toLocaleDateString("en-US", { month: "short", year: "numeric" })}</p> : null}</div>
+              <div><h3 className="text-base font-medium"><RichText text={ach.title} /></h3>{ach.date ? <p className={cn("mt-1 text-xs", mute)}>{formatDate(ach.date, ach.datePrecision)}</p> : null}</div>
             </article>
           ))}
         </CollapsibleList>

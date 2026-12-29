@@ -31,7 +31,7 @@ import {
   getSectionLabels,
 } from "../shared";
 import { CollapsibleList } from "../collapsible-list";
-import { formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
+import { formatDate, formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
 import { TemplateProjectPreview } from "@/components/template-project-preview";
 import { getTemplateSectionLayout } from "../section-layouts";
 import {
@@ -211,7 +211,7 @@ export function CorporateTemplate({ data }: { data: PortfolioData }) {
               className={cn("grid grid-cols-1 gap-3 border-t py-7 first:border-t-0 first:pt-0 @md:grid-cols-[10rem_minmax(0,1fr)] @md:gap-10", hairline)}
             >
               <p className={cn("pt-1 text-sm tabular-nums", mute)}>
-                {formatDateRange(exp.startDate, exp.endDate) || "Present"}
+                {formatDateRange(exp.startDate, exp.endDate, exp.startDatePrecision, exp.endDatePrecision) || "—"}
               </p>
               <div className="min-w-0">
                 <h3 className={cn("font-[family-name:var(--font-corporate-serif)] text-xl font-medium tracking-tight", ink)}>
@@ -307,7 +307,7 @@ export function CorporateTemplate({ data }: { data: PortfolioData }) {
               className={cn("grid grid-cols-1 gap-3 border-t py-6 first:border-t-0 first:pt-0 @md:grid-cols-[10rem_minmax(0,1fr)] @md:gap-10", hairline)}
             >
               <p className={cn("pt-1 text-sm tabular-nums", mute)}>
-                {formatDateRange(edu.startDate, edu.endDate) || "Completed"}
+                {formatDateRange(edu.startDate, edu.endDate, edu.startDatePrecision, edu.endDatePrecision) || "—"}
               </p>
               <div className="min-w-0">
                 <h3 className={cn("font-[family-name:var(--font-corporate-serif)] text-lg font-medium", ink)}>
@@ -357,7 +357,7 @@ export function CorporateTemplate({ data }: { data: PortfolioData }) {
                 <p className={cn("mt-1 text-sm", mute)}>{cert.issuer}</p>
               </div>
               {cert.issueDate && (
-                <p className={cn("shrink-0 text-sm tabular-nums", mute)}>{formatArticleDate(cert.issueDate)}</p>
+                <p className={cn("shrink-0 text-sm tabular-nums", mute)}>{formatDate(cert.issueDate, cert.issueDatePrecision)}</p>
               )}
             </article>
           ))}
@@ -376,7 +376,7 @@ export function CorporateTemplate({ data }: { data: PortfolioData }) {
                 <p className={cn("text-sm leading-relaxed", ink)}>
                   <RichText text={ach.title} />
                 </p>
-                {ach.date && <p className={cn("mt-1 text-xs", mute)}>{formatArticleDate(ach.date)}</p>}
+                {ach.date && <p className={cn("mt-1 text-xs", mute)}>{formatDate(ach.date, ach.datePrecision)}</p>}
               </div>
             </article>
           ))}

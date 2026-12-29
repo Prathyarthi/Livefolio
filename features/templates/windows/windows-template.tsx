@@ -39,7 +39,7 @@ import {
   getSectionLabels,
 } from "../shared";
 import { CollapsibleList } from "../collapsible-list";
-import { formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
+import { formatDate, formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
 import { TemplateProjectPreview } from "@/components/template-project-preview";
 import { getTemplateSectionLayout } from "../section-layouts";
 import {
@@ -259,7 +259,7 @@ export function WindowsTemplate({ data }: { data: PortfolioData }) {
                       className="mr-1.5 inline-block size-2 bg-[var(--lf-accent)] align-middle"
                     />
                   )}
-                  {formatDateRange(exp.startDate, exp.endDate) || "—"}
+                  {formatDateRange(exp.startDate, exp.endDate, exp.startDatePrecision, exp.endDatePrecision) || "—"}
                 </p>
                 <div className="min-w-0">
                   <h3 className="text-base font-bold text-black">
@@ -326,7 +326,7 @@ export function WindowsTemplate({ data }: { data: PortfolioData }) {
                 )}
               >
                 <p className="pt-0.5 text-xs tabular-nums text-black/70">
-                  {formatDateRange(edu.startDate, edu.endDate) || "—"}
+                  {formatDateRange(edu.startDate, edu.endDate, edu.startDatePrecision, edu.endDatePrecision) || "—"}
                 </p>
                 <div className="min-w-0">
                   <h3 className="text-sm font-bold text-black">
@@ -381,7 +381,7 @@ export function WindowsTemplate({ data }: { data: PortfolioData }) {
                 </div>
                 {cert.issueDate && (
                   <p className="shrink-0 text-xs tabular-nums text-black/60">
-                    {formatMonthYear(cert.issueDate)}
+                    {formatDate(cert.issueDate, cert.issueDatePrecision)}
                   </p>
                 )}
               </article>
@@ -409,7 +409,7 @@ export function WindowsTemplate({ data }: { data: PortfolioData }) {
                     <RichText text={ach.title} />
                   </p>
                   {ach.date && (
-                    <p className="mt-0.5 text-xs text-black/60">{formatMonthYear(ach.date)}</p>
+                    <p className="mt-0.5 text-xs text-black/60">{formatDate(ach.date, ach.datePrecision)}</p>
                   )}
                 </div>
               </article>

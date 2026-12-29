@@ -4,38 +4,13 @@ import { getSession } from "@/lib/session";
 import { generateOpenRouterText } from "@/lib/openrouter";
 import { canUseTalentSearch } from "@/lib/hiring-plans";
 import { ORG_BILLING_SELECT, orgPlanTier } from "@/lib/org-entitlements";
-import { getPortfolioPublicUrl } from "@/lib/domain";
 import { sendEmail } from "@/lib/email";
 import {
   requireWorkspaceAccess,
   requireWorkspaceJobManager,
 } from "@/features/organization/lib/org-access";
-import {
-  applicationSnapshotInclude,
-  portfolioToSnapshot,
-} from "@/features/applications/lib/snapshot";
-import { proofKindsOf } from "@/features/search/lib/proof";
-import { RANKING_VERSION, rankCandidate } from "@/features/search/lib/rank";
-import { compareRankKeys } from "@/features/search/lib/rank-order";
-import {
-  buildCandidateSkillsText,
-  buildJobEmbeddingText,
-  computeSemanticTermScoresBatch,
-} from "@/features/search/lib/embeddings";
-import {
-  ensureJobEmbedding,
-  ensureOpenToWorkPortfolioEmbeddings,
-  querySimilarOpenToWorkPortfolios,
-} from "@/features/search/server/vector-store";
-import { talentKeywordWhere } from "@/features/talent/lib/search";
-import { refreshJobSearchProfile } from "@/features/jobs/lib/extract-search-profile";
 import { BRIEF_MAX, draftJobFromBrief } from "@/features/agent-hiring/lib/brief";
-import {
-  SHORTLIST_SIZE,
-  type PoolCandidate,
-} from "@/features/agent-hiring/lib/shortlist";
-
-const TALENT_CAP = 300;
+import { buildAgentShortlist } from "@/features/agent-hiring/server/rank-shortlist";
 
 function escapeHtml(value: string): string {
   return value
@@ -53,7 +28,7 @@ export function agentLlmConfigured(): boolean {
 async function loadOrgWorkspace(
   request: Request,
   orgSlug: string,
-  workspaceSlug: string,
+  workspaceId: string,
   mode: "view" | "manage",
 ) {
   const session = await getSession(request);
@@ -65,8 +40,8 @@ async function loadOrgWorkspace(
   if (!org) return { error: { status: 404, body: { error: "Organization not found" } } } as const;
   const access =
     mode === "manage"
-      ? await requireWorkspaceJobManager(org.id, workspaceSlug, session.userId)
-      : await requireWorkspaceAccess(org.id, workspaceSlug, session.userId);
+      ? await requireWorkspaceJobManager(org.id, workspaceId, session.userId)
+      : await requireWorkspaceAccess(org.id, workspaceId, session.userId);
   if (!access) return { error: { status: 403, body: { error: "Forbidden" } } } as const;
   return { session, org, workspace: access.workspace } as const;
 }
@@ -76,12 +51,12 @@ export const agentHiring = new Elysia({ prefix: "/agent-hiring" })
 
   // 1. Brief → draft job (nothing is saved; approval goes through POST /api/jobs/org/:orgSlug).
   .post(
-    "/org/:orgSlug/workspace/:workspaceSlug/draft",
+    "/org/:orgSlug/workspace/:workspaceId/draft",
     async (ctx) => {
       const ctxData = await loadOrgWorkspace(
         ctx.request,
         ctx.params.orgSlug,
-        ctx.params.workspaceSlug,
+        ctx.params.workspaceId,
         "manage",
       );
       if ("error" in ctxData && ctxData.error) {
@@ -112,12 +87,12 @@ export const agentHiring = new Elysia({ prefix: "/agent-hiring" })
 
   // 2. Rank people who opted in to be found against this job. Other jobs' applicants are not a pool.
   .post(
-    "/org/:orgSlug/workspace/:workspaceSlug/shortlist",
+    "/org/:orgSlug/workspace/:workspaceId/shortlist",
     async (ctx) => {
       const ctxData = await loadOrgWorkspace(
         ctx.request,
         ctx.params.orgSlug,
-        ctx.params.workspaceSlug,
+        ctx.params.workspaceId,
         "view",
       );
       if ("error" in ctxData && ctxData.error) {
@@ -133,138 +108,33 @@ export const agentHiring = new Elysia({ prefix: "/agent-hiring" })
         ctx.set.status = 404;
         return { error: "Job not found in this workspace" };
       }
-      const jobProfile = await refreshJobSearchProfile(job.id);
-
-      const talentAllowed = canUseTalentSearch(orgPlanTier(org));
-      let sourced: PoolCandidate[] = [];
-      const terms = jobProfile
-        ? Array.from(
-            new Set([
-              ...jobProfile.mustHaves,
-              ...jobProfile.niceToHaves,
-              ...jobProfile.domains,
-            ]),
-          )
-        : [];
-      if (talentAllowed && (terms.length > 0 || job.description.trim().length > 0)) {
-        const [keywordWhere, jobVector] = await Promise.all([
-          terms.length > 0 ? talentKeywordWhere(terms, true) : Promise.resolve(null),
-          ensureJobEmbedding(
-            job.id,
-            buildJobEmbeddingText({
-              title: job.title,
-              description: job.description,
-              searchProfile: jobProfile,
-            }),
-          ),
-          ensureOpenToWorkPortfolioEmbeddings(48),
-        ]);
-
-        const vectorSims = jobVector
-          ? await querySimilarOpenToWorkPortfolios(jobVector, 60, 0.3)
-          : new Map<string, number>();
-        const vectorIds = [...vectorSims.keys()];
-
-        const recallClauses = [
-          ...(keywordWhere ? [keywordWhere] : []),
-          ...(vectorIds.length > 0 ? [{ id: { in: vectorIds } }] : []),
-        ];
-
-        const rows =
-          recallClauses.length > 0
-            ? await prisma.portfolio.findMany({
-                where: {
-                  AND: [
-                    { openToWork: true, isPublished: true, slug: { not: null } },
-                    recallClauses.length === 1
-                      ? recallClauses[0]!
-                      : { OR: recallClauses },
-                  ],
-                },
-                include: { ...applicationSnapshotInclude, user: { select: { name: true } } },
-                orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
-                take: TALENT_CAP,
-              })
-            : [];
-        const skillTerms = jobProfile
-          ? [
-              ...jobProfile.mustHaves,
-              ...jobProfile.niceToHaves,
-              ...jobProfile.domains,
-              ...(jobProfile.education ? [jobProfile.education] : []),
-            ]
-          : [];
-        const termScores =
-          skillTerms.length > 0
-            ? await computeSemanticTermScoresBatch(
-                skillTerms,
-                rows.map((row) => ({
-                  id: row.id,
-                  skillsText: buildCandidateSkillsText(portfolioToSnapshot(row)),
-                })),
-              )
-            : new Map<string, Record<string, number>>();
-
-        sourced = rows
-          .map((row) => {
-            const snapshot = portfolioToSnapshot(row);
-            const rank = rankCandidate(snapshot, {
-              jobProfile,
-              extras: {
-                name: row.user.name,
-                freshnessAt: row.updatedAt,
-                semanticSimilarity: vectorSims.get(row.id) ?? null,
-                semanticTermScores: termScores?.get(row.id) ?? null,
-              },
-            });
-            const candidate: PoolCandidate = {
-              userId: row.userId,
-              name: row.user.name,
-              headline: row.headline || row.title,
-              avatarUrl: row.avatarUrl,
-              livefolioUrl: getPortfolioPublicUrl(row.slug!),
-              score: rank.score,
-              reasons: rank.reasons,
-              proof: proofKindsOf(snapshot),
-              ref: row.slug!,
-            };
-            // Sourced people have no applied time; profile created time stands in for it.
-            const order = {
-              scoreFine: rank.scoreFine,
-              proof: rank.proven,
-              skill: rank.overlap,
-              at: row.createdAt,
-              id: row.id,
-            };
-            return { candidate, order };
-          })
-          .filter(({ candidate }) =>
-            candidate.reasons.some((reason) => /^(Must-have|Matches|Domain):/.test(reason)),
-          )
-          .sort((a, b) => compareRankKeys(a.order, b.order))
-          .slice(0, SHORTLIST_SIZE)
-          .map(({ candidate }) => candidate);
+      try {
+        return await buildAgentShortlist({
+          job,
+          org,
+          includeReferences: ctx.body.includeReferences === true,
+        });
+      } catch {
+        ctx.set.status = 502;
+        return { error: "The agent could not rank people for this job. Try again." };
       }
-
-      return {
-        job: { id: job.id, title: job.title },
-        rankingVersion: RANKING_VERSION,
-        talentSearch: talentAllowed,
-        pools: { applicants: 0, sourced: sourced.length },
-        candidates: sourced.map((c) => ({ ...c, source: "sourced" as const, label: "Sourced" as const })),
-      };
     },
-    { body: t.Object({ jobId: t.String({ minLength: 1, maxLength: 64 }) }) },
+    {
+      body: t.Object({
+        jobId: t.String({ minLength: 1, maxLength: 64 }),
+        includeReferences: t.Optional(t.Boolean()),
+      }),
+    },
   )
 
   // 3. Manager-approved send. One candidate per call; nothing is sent automatically.
   .post(
-    "/org/:orgSlug/workspace/:workspaceSlug/send",
+    "/org/:orgSlug/workspace/:workspaceId/send",
     async (ctx) => {
       const ctxData = await loadOrgWorkspace(
         ctx.request,
         ctx.params.orgSlug,
-        ctx.params.workspaceSlug,
+        ctx.params.workspaceId,
         "manage",
       );
       if ("error" in ctxData && ctxData.error) {
@@ -302,7 +172,12 @@ export const agentHiring = new Elysia({ prefix: "/agent-hiring" })
           return { error: "Sourcing is on Pro and above." };
         }
         const portfolio = await prisma.portfolio.findFirst({
-          where: { slug: ctx.body.ref, openToWork: true, isPublished: true },
+          where: {
+            slug: ctx.body.ref,
+            openToWork: true,
+            isPublished: true,
+            resumeReviewStatus: { not: "pending" },
+          },
           select: { contactEmail: true, user: { select: { email: true } } },
         });
         to = portfolio ? portfolio.contactEmail || portfolio.user.email : null;
@@ -340,4 +215,3 @@ export const agentHiring = new Elysia({ prefix: "/agent-hiring" })
       }),
     },
   );
-

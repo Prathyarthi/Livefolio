@@ -17,6 +17,8 @@ export type ApplicationSnapshotData = {
     description: string;
     startDate: string | null;
     endDate: string | null;
+    startDatePrecision?: string | null;
+    endDatePrecision?: string | null;
     location: string | null;
   }>;
   educations: Array<{
@@ -26,6 +28,8 @@ export type ApplicationSnapshotData = {
     description: string | null;
     startDate: string | null;
     endDate: string | null;
+    startDatePrecision?: string | null;
+    endDatePrecision?: string | null;
   }>;
   skills: Array<{
     name: string;
@@ -51,11 +55,13 @@ export type ApplicationSnapshotData = {
     name: string;
     issuer: string;
     issueDate: string | null;
+    issueDatePrecision?: string | null;
     url: string | null;
   }>;
   achievements: Array<{
     title: string;
     date: string | null;
+    datePrecision?: string | null;
   }>;
   socialProfiles: Array<{
     platform: string;
@@ -67,11 +73,31 @@ export type ApplicationSnapshotData = {
   }>;
   /** Compact summary of the user's LinkedIn import, when they connected LinkedIn. */
   linkedin?: LinkedInSnapshot | null;
+  /** Portfolio site the candidate built elsewhere. On applications, only when they chose to attach it. */
+  connectedPortfolio?: ConnectedPortfolioSnapshot | null;
   customSections: Array<{
     sectionType: string;
     label: string;
     items: unknown;
   }>;
+};
+
+export type ConnectedPortfolioSnapshot = {
+  url: string;
+  platform: string;
+  platformLabel: string;
+  hostname: string;
+  title: string | null;
+  description: string | null;
+  previewImageUrl: string | null;
+  faviconUrl: string | null;
+  verified: boolean;
+  /** Primary at apply time. Absent on snapshots taken before primary existed. */
+  isPrimary?: boolean;
+  /** The experience, skills and other sections in this snapshot were read from the site. */
+  detailsFromSite?: boolean;
+  /** When the site's details were last read. */
+  detailsReadAt?: string | null;
 };
 
 export type LinkedInSnapshot = {

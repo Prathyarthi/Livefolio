@@ -38,6 +38,8 @@ function parsedResumeToPortfolioData(r: ParsedResume): PortfolioData {
       description: e.description,
       startDate: e.startDate,
       endDate: e.endDate,
+      startDatePrecision: e.startDatePrecision ?? null,
+      endDatePrecision: e.endDatePrecision ?? null,
       location: e.location ?? null,
     })),
     educations: r.education.map((e, i) => ({
@@ -47,6 +49,8 @@ function parsedResumeToPortfolioData(r: ParsedResume): PortfolioData {
       field: e.field ?? null,
       startDate: e.startDate,
       endDate: e.endDate,
+      startDatePrecision: e.startDatePrecision ?? null,
+      endDatePrecision: e.endDatePrecision ?? null,
       gpa: e.gpa ?? null,
     })),
     skills: r.skills.map((s, i) => ({
@@ -82,6 +86,7 @@ function parsedResumeToPortfolioData(r: ParsedResume): PortfolioData {
       name: c.name,
       issuer: c.issuer,
       issueDate: c.issueDate ?? null,
+      issueDatePrecision: c.issueDatePrecision ?? null,
       url: c.url ?? null,
     })),
     achievements: r.achievements.map((a, i) => ({

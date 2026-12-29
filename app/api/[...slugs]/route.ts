@@ -6,14 +6,22 @@ import { resume } from "@/features/resume/server/route";
 import { publicPortfolio } from "@/features/public/server/route";
 import { organization } from "@/features/organization/server/route";
 import { jobs } from "@/features/jobs/server/route";
+import { tasks } from "@/features/tasks/server/route";
+import { activity } from "@/features/activity/server/route";
+import { overview } from "@/features/overview/server/route";
+import { workflows } from "@/features/workflows/server/route";
+import { orgIntegrations } from "@/features/integrations/server/route";
+import { reports } from "@/features/reports/server/route";
 import { applications } from "@/features/applications/server/route";
 import { uploads } from "@/features/uploads/server/route";
 import { talent } from "@/features/talent/server/route";
 import { agentHiring } from "@/features/agent-hiring/server/route";
+import { agents } from "@/features/agents/server/route";
 import { vouches } from "@/features/vouches/server/route";
 import { organizationVerification } from "@/features/verification/server/route";
 import { notifications } from "@/features/notifications/server/route";
 import { badges } from "@/features/badges/server/route";
+import { connectedPortfolio } from "@/features/connected-portfolio/server/route";
 import { analytics } from "@/features/analytics/server/route";
 import { billing } from "@/features/billing/server/route";
 import { orgBilling } from "@/features/billing/server/org-route";
@@ -35,14 +43,22 @@ const app = new Elysia({ prefix: "/api" })
   .use(publicPortfolio)
   .use(organization)
   .use(jobs)
+  .use(tasks)
+  .use(activity)
+  .use(overview)
+  .use(workflows)
+  .use(orgIntegrations)
+  .use(reports)
   .use(applications)
   .use(uploads)
   .use(talent)
   .use(agentHiring)
+  .use(agents)
   .use(vouches)
   .use(organizationVerification)
   .use(notifications)
   .use(badges)
+  .use(connectedPortfolio)
   .use(analytics)
   .use(billing)
   .use(orgBilling)

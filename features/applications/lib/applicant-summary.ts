@@ -1,7 +1,13 @@
 import type { ApplicationSnapshotData } from "@/features/applications/lib/types";
 import { withLinkedIn } from "@/features/applications/lib/linkedin-snapshot";
+import { siteLeadsSnapshot } from "@/features/connected-portfolio/lib/primary";
+import { estimateRangeMs } from "@/lib/portfolio-date";
 
-/** Sum of dated experience ranges in whole years (concurrent roles can overlap). */
+/**
+ * Sum of dated experience ranges in whole years (concurrent roles can overlap).
+ * Year-only and month-only dates count as the middle of that year or month. A
+ * role with no end date counts only when it is marked ongoing.
+ */
 export function yearsFromRanges(
   experiences: ApplicationSnapshotData["experiences"],
 ): number | null {
@@ -10,12 +16,15 @@ export function yearsFromRanges(
   const now = Date.now();
 
   for (const exp of experiences) {
-    if (!exp.startDate) continue;
-    const start = Date.parse(exp.startDate);
-    if (Number.isNaN(start)) continue;
-    const end = exp.endDate ? Date.parse(exp.endDate) : now;
-    if (Number.isNaN(end) || end < start) continue;
-    totalMs += end - start;
+    const rangeMs = estimateRangeMs(
+      exp.startDate,
+      exp.endDate,
+      exp.startDatePrecision,
+      exp.endDatePrecision,
+      now,
+    );
+    if (rangeMs == null) continue;
+    totalMs += rangeMs;
     counted = true;
   }
 
@@ -33,6 +42,8 @@ export function summarizeSnapshot(raw: ApplicationSnapshotData | null | undefine
       avatarUrl: null as string | null,
       location: null as string | null,
       slug: null as string | null,
+      /** The candidate's connected site led their profile when they applied. */
+      sitePrimary: false,
       yearsExperience: null as number | null,
       recentRoles: [] as string[],
       skills: [] as string[],
@@ -51,6 +62,7 @@ export function summarizeSnapshot(raw: ApplicationSnapshotData | null | undefine
     avatarUrl: data.profile.avatarUrl,
     location: data.profile.location,
     slug: data.profile.slug?.trim() || null,
+    sitePrimary: siteLeadsSnapshot(data.connectedPortfolio),
     yearsExperience: yearsFromRanges(data.experiences),
     recentRoles,
     skills: data.skills.slice(0, 8).map((s) => s.name),

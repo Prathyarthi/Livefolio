@@ -16,6 +16,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { FlowFooter } from "@/features/dashboard/components/flow-footer";
+import { useConnectedPortfolio } from "@/features/connected-portfolio/api/use-connected-portfolio";
+import { PrimarySitePreviewNotice } from "@/features/connected-portfolio/components/primary-site-preview-notice";
+import { getPortfolioPublicUrl } from "@/lib/domain";
 import {
   usePortfolio,
   usePublishPortfolio,
@@ -97,6 +100,7 @@ function portfolioHasDetails(portfolio: {
 
 export default function PreviewPage() {
   const { data: portfolio, isLoading } = usePortfolio();
+  const { data: connectedSite } = useConnectedPortfolio();
   const updateTemplate = useUpdateTemplate();
   const updatePortfolio = useUpdatePortfolio();
   const publishPortfolio = usePublishPortfolio();
@@ -385,6 +389,7 @@ export default function PreviewPage() {
 
   const isPublished = portfolio.isPublished ?? false;
   const slug = portfolio.slug ?? "";
+  const sitePrimary = Boolean(connectedSite?.isPrimary);
   const savedSectionLayout = getStoredSectionLayout(portfolio.customization);
 
   const panelProps = {
@@ -436,12 +441,22 @@ export default function PreviewPage() {
                     ? `Previewing ${template.name}`
                     : hasUnsavedAccent
                       ? "Accent preview"
-                      : isPublished
-                        ? `${liveTemplate.name} is live`
-                        : "Portfolio builder"}
+                      : sitePrimary
+                        ? "Your site is primary"
+                        : isPublished
+                          ? `${liveTemplate.name} is live`
+                          : "Portfolio builder"}
                 </span>
               </div>
-              {hasUnsavedTemplate && isPublished ? (
+              {sitePrimary && hasUnsavedTemplate ? (
+                <p className="mt-1 pl-4 text-xs text-text-muted">
+                  Apply to save this template for when your Livefolio profile is primary.
+                </p>
+              ) : sitePrimary && !hasUnsavedAccent ? (
+                <p className="mt-1 pl-4 text-xs text-text-muted">
+                  {liveTemplate.name} template saved for later.
+                </p>
+              ) : hasUnsavedTemplate && isPublished ? (
                 <p className="mt-1 pl-4 text-xs text-text-muted">
                   Your live site still uses {liveTemplate.name}. Apply this template to switch.
                 </p>
@@ -481,6 +496,15 @@ export default function PreviewPage() {
               </div>
             ) : null}
         </div>
+
+        {sitePrimary && connectedSite ? (
+          <div className="shrink-0 max-md:px-[var(--space-5)] max-md:pt-4">
+            <PrimarySitePreviewNotice
+              hostname={connectedSite.hostname}
+              publicUrl={isPublished && slug ? getPortfolioPublicUrl(slug) : null}
+            />
+          </div>
+        ) : null}
 
         <div className="flex flex-1 flex-col bg-surface-sunken max-md:mt-4 md:-mx-0 md:min-h-0 md:overflow-hidden md:rounded-[var(--radius-lg)] md:border md:border-border-default md:p-3 md:shadow-[var(--shadow-modal)] lg:min-h-0">
           <div

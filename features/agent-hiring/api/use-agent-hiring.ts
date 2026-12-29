@@ -22,6 +22,7 @@ async function throwApiError(res: Response, fallback: string): Promise<never> {
 export function useAgentConfig() {
   return useQuery({
     queryKey: ["agent-hiring", "config"],
+    staleTime: 60_000,
     queryFn: async () => {
       const res = await fetch("/api/agent-hiring/config", { cache: "no-store" });
       if (!res.ok) await throwApiError(res, "Failed to load agent status");
@@ -30,8 +31,8 @@ export function useAgentConfig() {
   });
 }
 
-function base(orgSlug: string, workspaceSlug: string) {
-  return `/api/agent-hiring/org/${orgSlug}/workspace/${workspaceSlug}`;
+function base(orgSlug: string, workspaceId: string) {
+  return `/api/agent-hiring/org/${orgSlug}/workspace/${workspaceId}`;
 }
 
 async function post<T>(url: string, body: unknown, fallback: string): Promise<T> {
@@ -44,11 +45,11 @@ async function post<T>(url: string, body: unknown, fallback: string): Promise<T>
   return res.json() as Promise<T>;
 }
 
-export function useDraftJob(orgSlug: string, workspaceSlug: string) {
+export function useDraftJob(orgSlug: string, workspaceId: string) {
   return useMutation({
     mutationFn: (brief: string) =>
       post<{ draft: DraftJob }>(
-        `${base(orgSlug, workspaceSlug)}/draft`,
+        `${base(orgSlug, workspaceId)}/draft`,
         { brief },
         "Failed to draft the job",
       ),
@@ -59,22 +60,23 @@ export type ShortlistResponse = {
   job: { id: string; title: string };
   rankingVersion: string;
   talentSearch: boolean;
+  includeReferences?: boolean;
   pools: { applicants: number; sourced: number };
   candidates: ShortlistCandidate[];
 };
 
-export function useShortlist(orgSlug: string, workspaceSlug: string) {
+export function useShortlist(orgSlug: string, workspaceId: string) {
   return useMutation({
-    mutationFn: (jobId: string) =>
+    mutationFn: (input: { jobId: string; includeReferences?: boolean }) =>
       post<ShortlistResponse>(
-        `${base(orgSlug, workspaceSlug)}/shortlist`,
-        { jobId },
+        `${base(orgSlug, workspaceId)}/shortlist`,
+        input,
         "Failed to find candidates",
       ),
   });
 }
 
-export function useSendInvite(orgSlug: string, workspaceSlug: string) {
+export function useSendInvite(orgSlug: string, workspaceId: string) {
   return useMutation({
     mutationFn: (input: {
       jobId: string;
@@ -82,6 +84,6 @@ export function useSendInvite(orgSlug: string, workspaceSlug: string) {
       ref: string;
       subject: string;
       body: string;
-    }) => post<{ ok: true }>(`${base(orgSlug, workspaceSlug)}/send`, input, "Failed to send"),
+    }) => post<{ ok: true }>(`${base(orgSlug, workspaceId)}/send`, input, "Failed to send"),
   });
 }

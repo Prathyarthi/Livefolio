@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { orgDashboardPath } from "@/features/organization/lib/paths";
+import { settingsPath } from "@/features/organization/lib/paths";
 
 export default async function OrganizationWorkspacesRedirect({
   params,
@@ -7,5 +7,5 @@ export default async function OrganizationWorkspacesRedirect({
   params: Promise<{ orgSlug: string }>;
 }) {
   const { orgSlug } = await params;
-  redirect(orgDashboardPath(orgSlug));
+  redirect(settingsPath(orgSlug, "workspaces"));
 }

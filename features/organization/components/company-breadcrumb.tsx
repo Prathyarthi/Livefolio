@@ -2,7 +2,7 @@
 
 import { Fragment, useMemo, type ReactNode } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { useParams, usePathname } from "next/navigation";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -11,11 +11,15 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
+import { useJob } from "@/features/jobs/api/use-jobs";
 import { useOrganization } from "@/features/organization/api/use-organization";
 import {
-  ORG_ROUTE_SEGMENTS,
+  agentsPath,
   orgDashboardPath,
+  orgJobsPath,
   orgPath,
+  settingsPath,
+  workflowPath,
 } from "@/features/organization/lib/paths";
 import { stripRichTextToPlain } from "@/lib/rich-text";
 import { cn } from "@/lib/utils";
@@ -66,22 +70,43 @@ export function HiringBreadcrumb({
   );
 }
 
+/** Company and section. */
+const TOP_LEVEL_CRUMBS = 2;
+
+const SECTION_LABELS: Record<string, string> = {
+  settings: "Settings",
+  billing: "Billing",
+  talent: "Talent",
+  agent: "Hiring agent",
+  agents: "Agents",
+  workflows: "Workflows",
+  reports: "Reports",
+};
+
+const JOB_SECTION_LABELS: Record<string, string> = {
+  tasks: "Tasks",
+  activity: "Activity",
+  agents: "Agents",
+  workflows: "Workflows",
+  edit: "Edit",
+};
+
 export function buildHiringCrumbs({
   pathname,
   orgSlug,
   orgName,
   workspaceName,
+  jobTitle,
 }: {
   pathname: string;
   orgSlug: string;
   orgName: string;
   workspaceName?: string | null;
+  jobTitle?: string | null;
 }): HiringCrumb[] {
   const base = orgPath(orgSlug);
   const dashboardHref = orgDashboardPath(orgSlug);
-  const items: HiringCrumb[] = [
-    { label: "Organizations", href: "/company" },
-  ];
+  const items: HiringCrumb[] = [];
 
   if (!pathname.startsWith(base)) {
     items.push({ label: orgName });
@@ -96,93 +121,64 @@ export function buildHiringCrumbs({
     (parts.length === 1 && parts[0] === "dashboard")
   ) {
     items.push({ label: orgName, href: dashboardHref });
-    items.push({ label: "Dashboard" });
+    items.push({ label: "Overview" });
     return items;
   }
 
   const first = parts[0]!;
 
-  if (first === "settings" || first === "billing") {
-    items.push({ label: orgName, href: dashboardHref });
-    items.push({
-      label: first === "settings" ? "Settings" : "Billing",
-    });
-    return items;
-  }
-
-  if (ORG_ROUTE_SEGMENTS.has(first)) {
-    items.push({ label: orgName, href: dashboardHref });
-    items.push({ label: first });
-    return items;
-  }
-
-  const wsBase = `${base}/${first}`;
-  const wsLabel = workspaceName?.trim() || first;
   items.push({ label: orgName, href: dashboardHref });
 
-  if (parts.length === 1) {
-    items.push({ label: wsLabel });
-    return items;
-  }
-
-  items.push({ label: wsLabel, href: wsBase });
-  const section = parts[1]!;
-
-  if (section === "jobs") {
-    const jobsHref = `${wsBase}/jobs`;
-    if (parts.length === 2) {
-      items.push({ label: "Jobs" });
-      return items;
-    }
-    if (parts[2] === "new") {
-      items.push({ label: "Jobs", href: jobsHref });
-      items.push({ label: "New" });
-      return items;
-    }
-
-    const jobId = parts[2]!;
-    const jobHref = `${jobsHref}/${jobId}`;
+  if (first === "jobs") {
+    const jobsHref = orgJobsPath(orgSlug);
+    const [, jobId, section, applicant] = parts;
+    if (!jobId) return [...items, { label: "Jobs" }];
     items.push({ label: "Jobs", href: jobsHref });
-
-    if (parts.length === 3) {
-      items.push({ label: "Job" });
-      return items;
+    if (jobId === "new") return [...items, { label: "New" }];
+    const job = jobTitle?.trim() || "Job";
+    if (!section) return [...items, { label: job }];
+    items.push({ label: job, href: `${jobsHref}/${jobId}` });
+    if (section !== "applicants") {
+      return [...items, { label: JOB_SECTION_LABELS[section] ?? section }];
     }
-
-    if (parts[3] === "applicants") {
-      items.push({ label: "Job", href: jobHref });
-      const applicantsHref = `${jobHref}/applicants`;
-      if (parts.length === 4) {
-        items.push({ label: "Applicants" });
-        return items;
-      }
-      if (parts[4] === "compare") {
-        items.push({ label: "Applicants", href: applicantsHref });
-        items.push({ label: "Compare" });
-        return items;
-      }
-      items.push({ label: "Applicants", href: applicantsHref });
-      items.push({ label: "Applicant" });
-      return items;
-    }
-
-    items.push({ label: "Job" });
-    return items;
+    if (!applicant) return [...items, { label: "Candidates" }];
+    return [
+      ...items,
+      { label: "Candidates", href: `${jobsHref}/${jobId}/applicants` },
+      { label: applicant === "compare" ? "Compare" : "Candidate" },
+    ];
   }
 
-  if (section === "talent") {
-    items.push({ label: "Talent" });
-    return items;
-  }
-  if (section === "settings") {
-    items.push({ label: "Settings" });
-    return items;
-  }
-  if (section === "agent") {
-    items.push({ label: "Hiring agent" });
-    return items;
+  if (first === "settings" && parts[1] === "workspaces" && parts[2]) {
+    return [
+      ...items,
+      { label: "Settings", href: settingsPath(orgSlug) },
+      { label: "Workspaces", href: settingsPath(orgSlug, "workspaces") },
+      { label: workspaceName?.trim() || "Workspace" },
+    ];
   }
 
+  if (first === "workflows" && parts[1]) {
+    return [
+      ...items,
+      { label: "Workflows", href: workflowPath(orgSlug) },
+      { label: parts[1] === "new" ? "New" : "Edit" },
+    ];
+  }
+
+  if (first === "agents" && parts[1]) {
+    const agents = { label: "Agents", href: agentsPath(orgSlug) };
+    if (parts[1] === "new") return [...items, agents, { label: "New" }];
+    if (!parts[2]) return [...items, agents, { label: "Agent" }];
+    return [
+      ...items,
+      agents,
+      { label: "Agent", href: agentsPath(orgSlug, parts[1]) },
+      { label: "Edit" },
+    ];
+  }
+
+  items.push({ label: SECTION_LABELS[first] ?? first });
   return items;
 }
 
@@ -197,17 +193,13 @@ export function CompanyBreadcrumbs({
   const { data: org } = useOrganization(orgSlug);
 
   const orgName = stripRichTextToPlain(org?.name ?? "") || orgSlug;
-  const pathAfterOrg = pathname.startsWith(`${orgPath(orgSlug)}/`)
-    ? pathname.slice(`${orgPath(orgSlug)}/`.length)
-    : "";
-  const firstSegment = pathAfterOrg.split("/")[0] || "";
-  const workspaceSlug =
-    firstSegment && !ORG_ROUTE_SEGMENTS.has(firstSegment)
-      ? firstSegment
-      : undefined;
-  const workspaceName =
-    org?.workspaces?.find((workspace) => workspace.slug === workspaceSlug)
-      ?.name ?? workspaceSlug;
+  const { workspaceId, jobId } = useParams<{ workspaceId?: string; jobId?: string }>();
+  const { data: job } = useJob(jobId);
+  const jobTitle =
+    job?.organization.slug === orgSlug ? stripRichTextToPlain(job.title) : null;
+  const workspaceName = org?.workspaces?.find(
+    (workspace) => workspace.id === workspaceId,
+  )?.name;
 
   const items = useMemo(
     () =>
@@ -216,14 +208,18 @@ export function CompanyBreadcrumbs({
         orgSlug,
         orgName,
         workspaceName,
+        jobTitle,
       }),
-    [pathname, orgSlug, orgName, workspaceName],
+    [pathname, orgSlug, orgName, workspaceName, jobTitle],
   );
+
+  // On a top-level page the title already says where you are.
+  if (items.length <= TOP_LEVEL_CRUMBS) return null;
 
   return (
     <div
       className={cn(
-        "flex h-16 items-center border-b border-border-default px-4 md:px-8",
+        "flex h-11 shrink-0 items-center px-4 pt-3 md:px-8",
         className,
       )}
     >

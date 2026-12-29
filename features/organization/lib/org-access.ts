@@ -128,26 +128,18 @@ export async function listAccessibleWorkspaces(
   });
 }
 
-export async function getWorkspaceBySlug(
-  organizationId: string,
-  workspaceSlug: string,
-) {
-  return prisma.workspace.findUnique({
-    where: {
-      organizationId_slug: { organizationId, slug: workspaceSlug },
-    },
-  });
-}
-
+/** The workspace must belong to the organization, whoever is asking. */
 export async function requireWorkspaceAccess(
   organizationId: string,
-  workspaceSlug: string,
+  workspaceId: string,
   userId: string,
 ) {
   const membership = await getMembership(organizationId, userId);
   if (!membership) return null;
 
-  const workspace = await getWorkspaceBySlug(organizationId, workspaceSlug);
+  const workspace = await prisma.workspace.findFirst({
+    where: { id: workspaceId, organizationId },
+  });
   if (!workspace) return null;
 
   if (canManageOrganization(membership.role)) {
@@ -155,12 +147,7 @@ export async function requireWorkspaceAccess(
   }
 
   const assigned = await prisma.workspaceMember.findUnique({
-    where: {
-      workspaceId_userId: {
-        workspaceId: workspace.id,
-        userId,
-      },
-    },
+    where: { workspaceId_userId: { workspaceId: workspace.id, userId } },
     select: { id: true },
   });
   if (!assigned) return null;
@@ -170,12 +157,12 @@ export async function requireWorkspaceAccess(
 
 export async function requireWorkspaceJobManager(
   organizationId: string,
-  workspaceSlug: string,
+  workspaceId: string,
   userId: string,
 ) {
   const access = await requireWorkspaceAccess(
     organizationId,
-    workspaceSlug,
+    workspaceId,
     userId,
   );
   if (!access || !canManageJobs(access.role)) return null;
@@ -191,13 +178,13 @@ export async function requireWorkspaceJobManagerForJob(
     select: {
       id: true,
       organizationId: true,
-      workspace: { select: { slug: true } },
+      workspaceId: true,
     },
   });
   if (!job) return null;
   const access = await requireWorkspaceJobManager(
     job.organizationId,
-    job.workspace.slug,
+    job.workspaceId,
     userId,
   );
   if (!access) return null;

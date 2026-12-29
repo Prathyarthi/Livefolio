@@ -41,6 +41,12 @@ export const publicPortfolio = new Elysia({ prefix: "/public" })
       resumeUrl: _resumeUrl,
       livePreviewProjectIds,
       openToWork: _openToWork,
+      resumeHiddenTextFound: _resumeHiddenTextFound,
+      resumeHiddenTextChars: _resumeHiddenTextChars,
+      resumeInjectionFlagged: _resumeInjectionFlagged,
+      resumeReviewStatus: _resumeReviewStatus,
+      resumeReviewReason: _resumeReviewReason,
+      resumeReviewedAt: _resumeReviewedAt,
       linkedinImport,
       ...publicData
     } = portfolio;
