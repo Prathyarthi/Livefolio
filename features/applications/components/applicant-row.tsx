@@ -24,7 +24,7 @@ import {
   type PipelineStage,
 } from "@/features/jobs/constants/labels";
 import { StageBadge } from "@/features/organization/components/workspace-ui";
-import { getPortfolioPublicUrl } from "@/lib/domain";
+import { primaryPortfolioLink } from "@/features/connected-portfolio/lib/primary";
 import { cn } from "@/lib/utils";
 
 export function ApplicantRow({
@@ -47,6 +47,7 @@ export function ApplicantRow({
   busy?: boolean;
 }) {
   const { summary, evidence } = applicant;
+  const portfolioLink = primaryPortfolioLink(summary);
   const score = evidence.rankScore;
   const reasons = evidence.rankReasons ?? [];
   const tiedCount = applicant.tiedCount ?? 0;
@@ -62,7 +63,7 @@ export function ApplicantRow({
   return (
     <li
       className={cn(
-        "group relative flex items-start gap-3 px-3 py-3 transition-colors hover:bg-surface-sunken/60 md:items-center md:px-4",
+        "group relative flex items-start gap-3 px-1 py-3 transition-colors hover:bg-surface-sunken/60 md:items-center",
         selected && "bg-brand-light/40",
       )}
     >
@@ -75,14 +76,14 @@ export function ApplicantRow({
 
       <Avatar className="hidden h-8 w-8 shrink-0 sm:flex">
         <AvatarImage src={summary.avatarUrl ?? undefined} alt="" />
-        <AvatarFallback>{summary.name.slice(0, 1).toUpperCase()}</AvatarFallback>
+        <AvatarFallback className="bg-surface-sunken text-xs text-text-secondary dark:bg-white/12">{summary.name.slice(0, 1).toUpperCase()}</AvatarFallback>
       </Avatar>
 
       <div className="min-w-0 flex-1 space-y-0.5">
         <div className="flex items-center gap-2">
           <Link
             href={href}
-            className="truncate font-medium text-text-primary hover:underline"
+            className="truncate text-sm font-medium text-text-primary hover:underline"
           >
             {summary.name}
           </Link>
@@ -98,7 +99,7 @@ export function ApplicantRow({
           <StageBadge stage={applicant.stage} label={stageLabel} className="shrink-0 md:hidden" />
           {/* Mobile: score on the top line */}
           {score != null ? (
-            <span className="ml-auto shrink-0 font-mono text-lg font-semibold tabular-nums text-text-primary md:hidden">
+            <span className="ml-auto shrink-0 text-lg font-semibold tabular-nums text-text-primary md:hidden">
               {score}
             </span>
           ) : null}
@@ -114,9 +115,9 @@ export function ApplicantRow({
       </div>
 
       <div className="hidden shrink-0 items-center gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 md:flex">
-        {summary.slug ? (
+        {portfolioLink ? (
           <Button size="icon" variant="ghost" className="h-8 w-8" asChild>
-            <a href={getPortfolioPublicUrl(summary.slug)} target="_blank" rel="noreferrer" aria-label="Open Livefolio">
+            <a href={portfolioLink.href} target="_blank" rel="noreferrer" aria-label={`Open ${portfolioLink.label}`}>
               <ExternalLink className="h-3.5 w-3.5" />
             </a>
           </Button>
@@ -159,7 +160,7 @@ export function ApplicantRow({
       <div className="hidden w-16 shrink-0 text-right md:block">
         {score != null ? (
           <>
-            <p className="font-mono text-2xl font-semibold leading-none tabular-nums text-text-primary">
+            <p className="text-lg font-semibold leading-none tabular-nums text-text-primary">
               {score}
             </p>
             {tiedCount > 1 ? (
@@ -171,13 +172,13 @@ export function ApplicantRow({
               </p>
             ) : null}
             {refBonus > 0 ? (
-              <p className="mt-1 font-mono text-[11px] tabular-nums text-brand-primary">
+              <p className="mt-1 text-[11px] tabular-nums text-brand-primary">
                 +{refBonus} refs
               </p>
             ) : null}
           </>
         ) : (
-          <p className="font-mono text-sm text-text-muted">—</p>
+          <p className="text-sm text-text-muted">None</p>
         )}
       </div>
 
@@ -191,10 +192,10 @@ export function ApplicantRow({
           <DropdownMenuItem asChild>
             <Link href={href}>Open applicant</Link>
           </DropdownMenuItem>
-          {summary.slug ? (
+          {portfolioLink ? (
             <DropdownMenuItem asChild>
-              <a href={getPortfolioPublicUrl(summary.slug)} target="_blank" rel="noreferrer">
-                Open Livefolio
+              <a href={portfolioLink.href} target="_blank" rel="noreferrer">
+                Open {portfolioLink.kind === "site" ? "portfolio" : "Livefolio"}
               </a>
             </DropdownMenuItem>
           ) : null}
@@ -212,7 +213,7 @@ export function ApplicantRow({
             {selected ? "Remove from compare" : "Add to compare"}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuLabel className="font-mono text-[11px] uppercase tracking-wider text-text-muted">
+          <DropdownMenuLabel className="text-[13px] font-medium text-text-secondary">
             Move to stage
           </DropdownMenuLabel>
           <DropdownMenuRadioGroup

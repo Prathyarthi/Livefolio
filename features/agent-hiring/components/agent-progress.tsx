@@ -1,6 +1,6 @@
 "use client";
 
-import { Panel } from "@/features/organization/components/workspace-ui";
+import { Card, CardContent } from "@/components/ui/card";
 
 export function AgentProgress({
   title,
@@ -12,7 +12,8 @@ export function AgentProgress({
   activeIndex: number;
 }) {
   return (
-    <Panel className="space-y-3 p-4 md:p-6" as="section">
+    <Card>
+      <CardContent className="flex flex-col gap-3">
       <p className="font-medium text-text-primary" aria-live="polite">
         {title}
       </p>
@@ -37,6 +38,7 @@ export function AgentProgress({
           );
         })}
       </ol>
-    </Panel>
+    </CardContent>
+    </Card>
   );
 }

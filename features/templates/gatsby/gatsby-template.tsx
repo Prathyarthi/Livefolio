@@ -30,7 +30,7 @@ import { ArticleSourceLabel, RichText,
   TemplateNavbar,
 } from "../shared";
 import { CollapsibleList } from "../collapsible-list";
-import { formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
+import { formatDate, formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
 import { TemplateProjectPreview } from "@/components/template-project-preview";
 import { getTemplateSectionLayout } from "../section-layouts";
 import {
@@ -207,7 +207,7 @@ export function GatsbyTemplate({ data }: { data: PortfolioData }) {
                       <p className="text-white font-light tracking-widest uppercase text-sm"><RichText text={exp.company} /></p>
                       {(exp.startDate || exp.endDate) && (
                         <p className="text-[#888] text-[10px] font-bold uppercase tracking-[0.2em]">
-                          {formatDateRange(exp.startDate, exp.endDate)}
+                          {formatDateRange(exp.startDate, exp.endDate, exp.startDatePrecision, exp.endDatePrecision)}
                         </p>
                       )}
                     </div>
@@ -268,7 +268,7 @@ export function GatsbyTemplate({ data }: { data: PortfolioData }) {
                       <p className="text-white text-sm font-light tracking-widest uppercase mb-4"><RichText text={edu.institution} /></p>
                       <div className="flex justify-between items-center pt-4 border-t border-[color-mix(in_srgb,var(--lf-accent)_10%,transparent)] text-[10px] font-bold text-[#888] uppercase tracking-[0.2em]">
                         {(edu.startDate || edu.endDate) && (
-                          <span>{formatDateRange(edu.startDate, edu.endDate)}</span>
+                          <span>{formatDateRange(edu.startDate, edu.endDate, edu.startDatePrecision, edu.endDatePrecision)}</span>
                         )}
                         {edu.gpa && <span className="text-[var(--lf-accent)]">{edu.gpa}</span>}
                       </div>
@@ -303,7 +303,7 @@ export function GatsbyTemplate({ data }: { data: PortfolioData }) {
                       </div>
                       {cert.issueDate && (
                         <span className="text-[10px] font-bold text-[#888] uppercase tracking-[0.2em]">
-                          {new Date(cert.issueDate).getFullYear()}
+                          {formatDate(cert.issueDate, cert.issueDatePrecision)}
                         </span>
                       )}
                     </article>
@@ -328,7 +328,7 @@ export function GatsbyTemplate({ data }: { data: PortfolioData }) {
                         <h3 className="text-sm font-serif text-[var(--lf-accent)] uppercase tracking-wider leading-snug"><RichText text={ach.title} /></h3>
                         {ach.date && (
                           <p className="text-[10px] font-bold text-[#888] mt-2 uppercase tracking-[0.2em]">
-                            {new Date(ach.date).toLocaleDateString("en-US", { month: "short", year: "numeric" })}
+                            {formatDate(ach.date, ach.datePrecision)}
                           </p>
                         )}
                       </div>

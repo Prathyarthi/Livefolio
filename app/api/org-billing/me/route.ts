@@ -7,6 +7,8 @@ import { requireOrgMember } from "@/features/organization/lib/org-access";
 import { canManageOrganization } from "@/features/organization/lib/permissions";
 import { resolveOrgAccess } from "@/lib/org-entitlements";
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 export async function GET(req: Request) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
@@ -46,9 +48,27 @@ export async function GET(req: Request) {
   const currentSub = org.razorpaySubscriptionId
     ? await prisma.billingSubscription.findUnique({
         where: { providerSubscriptionId: org.razorpaySubscriptionId },
-        select: { interval: true },
+        select: {
+          interval: true,
+          createdAt: true,
+          payments: {
+            where: { status: "captured" },
+            orderBy: { createdAt: "desc" },
+            take: 1,
+            select: { createdAt: true },
+          },
+        },
       })
     : null;
+  const now = Date.now();
+  const [workflows, agents, agentRuns] = await Promise.all([
+    prisma.workflow.count({ where: { organizationId: org.id } }),
+    prisma.agent.count({ where: { organizationId: org.id } }),
+    prisma.agentRun.count({
+      where: { organizationId: org.id, createdAt: { gte: new Date(now - DAY_MS) } },
+    }),
+  ]);
+  const periodEnd = org.subscriptionCurrentPeriodEnd;
   const businessIntervals = getAvailableOrgSeatIntervals("business");
   const sub = (org.subscriptionStatus ?? "").toLowerCase();
   const subscription =
@@ -58,6 +78,12 @@ export async function GET(req: Request) {
           cancelAtPeriodEnd: org.subscriptionCancelAtPeriodEnd,
           currentPeriodEnd:
             org.subscriptionCurrentPeriodEnd?.toISOString() ?? null,
+          /** Zero or less once the date has passed. */
+          daysLeft: periodEnd ? Math.ceil((periodEnd.getTime() - now) / DAY_MS) : null,
+          /** False when we set the plan up by hand, so nothing is charged. */
+          billed: org.razorpaySubscriptionId !== null,
+          startedAt: currentSub?.createdAt.toISOString() ?? null,
+          lastPaymentAt: currentSub?.payments[0]?.createdAt.toISOString() ?? null,
         }
       : sub === "pending"
         ? {
@@ -78,5 +104,6 @@ export async function GET(req: Request) {
     organization: { id: org.id, slug: org.slug, name: org.name },
     subscription,
     access,
+    usage: { workflows, agents, agentRuns },
   });
 }

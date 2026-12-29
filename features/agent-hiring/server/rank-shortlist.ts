@@ -3,6 +3,10 @@ import { canUseTalentSearch } from "@/lib/hiring-plans";
 import { orgPlanTier, type OrgBillingProfile } from "@/lib/org-entitlements";
 import { getPortfolioPublicUrl } from "@/lib/domain";
 import {
+  portfolioSiteTrackingUrl,
+  siteLeadsSnapshot,
+} from "@/features/connected-portfolio/lib/primary";
+import {
   applicationSnapshotInclude,
   portfolioToSnapshot,
 } from "@/features/applications/lib/snapshot";
@@ -70,8 +74,13 @@ function enrichFromSnapshot(
 ): PoolCandidate {
   const summary = summarizeSnapshot(snapshot);
   const recent = snapshot.experiences[0];
+  const slug = snapshot.profile.slug?.trim();
   return {
     ...extras,
+    portfolioSiteUrl:
+      slug && siteLeadsSnapshot(snapshot.connectedPortfolio)
+        ? portfolioSiteTrackingUrl(slug)
+        : null,
     location: summary.location,
     yearsExperience: summary.yearsExperience,
     skills: summary.skills,
@@ -207,7 +216,12 @@ async function rankSourced(
       ? await prisma.portfolio.findMany({
           where: {
             AND: [
-              { openToWork: true, isPublished: true, slug: { not: null } },
+              {
+                openToWork: true,
+                isPublished: true,
+                slug: { not: null },
+                resumeReviewStatus: { not: "pending" },
+              },
               recallClauses.length === 1 ? recallClauses[0]! : { OR: recallClauses },
             ],
           },
@@ -256,7 +270,7 @@ async function rankSourced(
       const candidate = enrichFromSnapshot(snapshot, {
         userId: row.userId,
         name: row.user.name,
-        headline: row.headline || row.title,
+        headline: snapshot.profile.headline || snapshot.profile.title,
         avatarUrl: row.avatarUrl,
         livefolioUrl: getPortfolioPublicUrl(row.slug!),
         score: rank.score,

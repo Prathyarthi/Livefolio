@@ -9,6 +9,7 @@ import {
 } from "@/features/portfolio/api/use-portfolio";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { FieldLabel } from "@/features/portfolio/components/field-label";
 import { RichTextEditor } from "@/components/rich-text-editor";
 import { RichText } from "@/components/rich-text";
@@ -48,6 +49,11 @@ import {
   validationMessage,
 } from "@/features/portfolio/lib/client-validation";
 import { EDUCATION_SCORE_LABEL } from "@/features/templates/section-labels";
+import {
+  formatDateRange,
+  precisionForManualDate,
+  PRESENT,
+} from "@/lib/portfolio-date";
 
 interface EducationEntry {
   id?: string;
@@ -110,14 +116,16 @@ function FieldError({ error }: { error?: string }) {
   ) : null;
 }
 
-function toEducationPayload(form: EducationEntry) {
+function toEducationPayload(form: EducationEntry, isCurrent: boolean) {
   return {
     institution: form.institution.trim(),
     degree: form.degree.trim(),
     field: form.field || null,
     description: form.description || null,
     startDate: form.startDate || null,
-    endDate: form.endDate || null,
+    endDate: isCurrent ? null : form.endDate || null,
+    startDatePrecision: form.startDate ? "day" : null,
+    endDatePrecision: isCurrent ? PRESENT : form.endDate ? "day" : null,
     gpa: form.gpa || null,
   };
 }
@@ -151,9 +159,13 @@ function EducationFields({
   onChange,
   onRichChange,
   onBlur,
+  isCurrent,
+  onCurrentChange,
 }: {
   idPrefix: string;
   form: EducationEntry;
+  isCurrent: boolean;
+  onCurrentChange: (checked: boolean) => void;
   fieldErrors: FieldErrors<EducationField>;
   currentErrors: FieldErrors<EducationField>;
   isFieldUnsaved: (key: EducationField) => boolean;
@@ -272,7 +284,15 @@ function EducationFields({
             type="date"
             value={form.endDate}
             onChange={onChange}
+            disabled={isCurrent}
           />
+          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Checkbox
+              checked={isCurrent}
+              onCheckedChange={(checked) => onCurrentChange(checked === true)}
+            />
+            I&apos;m currently studying here
+          </label>
         </div>
       </div>
 
@@ -307,6 +327,7 @@ export function EducationForm() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isAdding, setIsAdding] = useState(false);
   const [form, setForm] = useState<EducationEntry>(emptyEntry);
+  const [isCurrent, setIsCurrent] = useState(false);
   const [fieldErrors, setFieldErrors] =
     useState<FieldErrors<EducationField>>({});
   const editingCardRef = useScrollIntoView<HTMLDivElement>(Boolean(editingId));
@@ -332,12 +353,19 @@ export function EducationForm() {
     setIsAdding(false);
     setFieldErrors({});
     setForm({ id: edu.id, ...fromSavedEducation(edu) });
+    setIsCurrent(!edu.endDate && edu.endDatePrecision === PRESENT);
+  }
+
+  function handleCurrentChange(checked: boolean) {
+    setIsCurrent(checked);
+    if (checked) setForm((prev) => ({ ...prev, endDate: "" }));
   }
 
   function cancelEditing() {
     setEditingId(null);
     setIsAdding(false);
     setForm(emptyEntry);
+    setIsCurrent(false);
     setFieldErrors({});
   }
 
@@ -347,7 +375,7 @@ export function EducationForm() {
     if (Object.keys(errors).length > 0) return;
 
     try {
-      await addEducation.mutateAsync(toEducationPayload(form));
+      await addEducation.mutateAsync(toEducationPayload(form, isCurrent));
       toast.success("Education added");
       cancelEditing();
     } catch (error) {
@@ -361,10 +389,26 @@ export function EducationForm() {
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) return;
 
+    const original = educations.find(
+      (edu: { id: string }) => edu.id === editingId,
+    );
+
     try {
       await updateEducation.mutateAsync({
         id: editingId,
-        ...toEducationPayload(form),
+        ...toEducationPayload(form, isCurrent),
+        startDatePrecision: precisionForManualDate(
+          form.startDate || null,
+          original?.startDate,
+          original?.startDatePrecision,
+        ),
+        endDatePrecision: isCurrent
+          ? PRESENT
+          : precisionForManualDate(
+              form.endDate || null,
+              original?.endDate,
+              original?.endDatePrecision,
+            ),
       });
       toast.success("Education updated");
       cancelEditing();
@@ -387,13 +431,15 @@ export function EducationForm() {
 
   const isDirty = useMemo(() => {
     if (!isAdding && !editingId) return false;
-    if (isAdding) return hasNonEmptyStringValues(form);
+    if (isAdding) return isCurrent || hasNonEmptyStringValues(form);
     const original = educations.find(
       (edu: { id: string }) => edu.id === editingId
     );
     if (!original) return true;
+    const savedCurrent = !original.endDate && original.endDatePrecision === PRESENT;
+    if (isCurrent !== savedCurrent) return true;
     return fieldsDiffer(form, fromSavedEducation(original), EDUCATION_KEYS);
-  }, [isAdding, editingId, form, educations]);
+  }, [isAdding, editingId, form, isCurrent, educations]);
 
   useEditStepDirty("education", isDirty);
 
@@ -436,6 +482,8 @@ export function EducationForm() {
       onChange={handleChange}
       onRichChange={handleRichChange}
       onBlur={handleBlur}
+      isCurrent={isCurrent}
+      onCurrentChange={handleCurrentChange}
     />
   );
 
@@ -456,6 +504,7 @@ export function EducationForm() {
             onClick={() => {
               setIsAdding(true);
               setForm(emptyEntry);
+              setIsCurrent(false);
               setFieldErrors({});
             }}
           >
@@ -562,9 +611,7 @@ export function EducationForm() {
                         </p>
                         <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1.5">
                           <Calendar className="h-3 w-3" />
-                          {edu.startDate?.substring(0, 10)}
-                          {" -- "}
-                          {edu.endDate ? edu.endDate.substring(0, 10) : "Present"}
+                          {formatDateRange(edu.startDate, edu.endDate, edu.startDatePrecision, edu.endDatePrecision)}
                         </p>
                         {edu.description && (
                           <>

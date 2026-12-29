@@ -4,9 +4,16 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { canUseTalentSearch } from "@/lib/hiring-plans";
 import { ORG_BILLING_SELECT, OrgPlanLimitError, orgPlanTier } from "@/lib/org-entitlements";
-import { requireWorkspaceAccess } from "@/features/organization/lib/org-access";
+import {
+  listAccessibleWorkspaces,
+  requireOrgMember,
+} from "@/features/organization/lib/org-access";
 import { getPortfolioPublicUrl } from "@/lib/domain";
-import { talentKeywordWhere } from "@/features/talent/lib/search";
+import {
+  portfolioSiteTrackingUrl,
+  siteLeadsSnapshot,
+} from "@/features/connected-portfolio/lib/primary";
+import { talentKeywordWhere, talentLocationWhere } from "@/features/talent/lib/search";
 import { parsePageParams, paginateSlice } from "@/lib/pagination";
 import {
   applicationSnapshotInclude,
@@ -57,10 +64,6 @@ function optionalNumber(value?: string | null): number | undefined {
   return Number.isFinite(n) ? n : undefined;
 }
 
-function contains(value: string) {
-  return { contains: value, mode: "insensitive" as const };
-}
-
 function clauseOrUsers(
   clause: Prisma.PortfolioWhereInput | null,
   userIds: string[],
@@ -71,7 +74,7 @@ function clauseOrUsers(
 }
 
 export const talent = new Elysia({ prefix: "/talent" }).get(
-  "/org/:orgSlug/workspace/:workspaceSlug",
+  "/org/:orgSlug",
   async (ctx) => {
     const session = await getSession(ctx.request);
     if (!session) {
@@ -88,12 +91,11 @@ export const talent = new Elysia({ prefix: "/talent" }).get(
       return { error: "Organization not found" };
     }
 
-    const workspaceAccess = await requireWorkspaceAccess(
-      org.id,
-      ctx.params.workspaceSlug,
-      session.userId,
-    );
-    if (!workspaceAccess) {
+    const membership = await requireOrgMember(org.id, session.userId);
+    const workspaces = membership
+      ? await listAccessibleWorkspaces(org.id, session.userId, membership.role)
+      : [];
+    if (workspaces.length === 0) {
       ctx.set.status = 403;
       return { error: "Forbidden" };
     }
@@ -122,13 +124,13 @@ export const talent = new Elysia({ prefix: "/talent" }).get(
         where: {
           id: jobId,
           organizationId: org.id,
-          workspaceId: workspaceAccess.workspace.id,
+          workspaceId: { in: workspaces.map((ws) => ws.id) },
         },
         select: { id: true, title: true },
       });
       if (!job) {
         ctx.set.status = 404;
-        return { error: "Job not found in this workspace" };
+        return { error: "Job not found" };
       }
     }
     const jobProfile = job ? await refreshJobSearchProfile(job.id) : null;
@@ -167,9 +169,14 @@ export const talent = new Elysia({ prefix: "/talent" }).get(
     const resolvedLocation = location ?? interpreted.location ?? null;
 
     const filters: Prisma.PortfolioWhereInput[] = [
-      { openToWork: true, isPublished: true, slug: { not: null } },
+      {
+        openToWork: true,
+        isPublished: true,
+        slug: { not: null },
+        resumeReviewStatus: { not: "pending" },
+      },
     ];
-    if (resolvedLocation) filters.push({ location: contains(resolvedLocation) });
+    if (resolvedLocation) filters.push(talentLocationWhere(resolvedLocation));
     const keywordClause = clauseOrUsers(keywordWhere, keywordReferenceIds);
     const skillClause = clauseOrUsers(skillWhere, skillReferenceIds);
     if (skillClause) filters.push(skillClause);
@@ -311,14 +318,15 @@ export const talent = new Elysia({ prefix: "/talent" }).get(
       facets: buildSearchFacets(matched.map((item) => item.snapshot)),
       people: paged.items.map(({ row, snapshot, rank }) => {
         const slug = row.slug!;
-        const recent = row.experiences[0];
+        // The snapshot holds the site's details when they lead, so read from it.
+        const recent = snapshot.experiences[0];
         return {
           slug,
-          title: row.title,
-          headline: row.headline,
-          location: row.location,
+          title: snapshot.profile.title,
+          headline: snapshot.profile.headline,
+          location: snapshot.profile.location,
           avatarUrl: row.avatarUrl,
-          skills: row.skills.slice(0, 8).map((s) => s.name),
+          skills: snapshot.skills.slice(0, 8).map((s) => s.name),
           recentRole: recent
             ? { role: recent.role, company: recent.company }
             : null,
@@ -327,6 +335,9 @@ export const talent = new Elysia({ prefix: "/talent" }).get(
           score: rank.score,
           reasons: rank.reasons,
           livefolioUrl: getPortfolioPublicUrl(slug),
+          portfolioSiteUrl: siteLeadsSnapshot(snapshot.connectedPortfolio)
+            ? portfolioSiteTrackingUrl(slug)
+            : null,
           vouches: vouchesByUser.get(row.userId) ?? [],
         };
       }),

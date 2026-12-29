@@ -21,7 +21,7 @@ export function HiringPlanFeatures({
   const text = compact ? "text-xs" : "text-body-sm";
   return (
     <div className={cn("space-y-4", className)}>
-      <ul className={cn("space-y-1 font-mono tabular-nums text-text-primary", compact ? "text-[11px]" : "text-xs")}>
+      <ul className={cn("space-y-1 text-xs tabular-nums text-text-primary", !compact && "font-mono")}>
         {planLimitLines(plan).map((line) => (
           <li key={line}>{line}</li>
         ))}

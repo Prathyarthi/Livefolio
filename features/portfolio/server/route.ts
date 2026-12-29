@@ -56,6 +56,10 @@ import {
   validateCustomSectionItems,
 } from "@/lib/content-policy";
 import { deleteObjectQuiet, isR2Configured, publicObjectUrl } from "@/lib/r2";
+import {
+  normalizeDatePrecision,
+  normalizeEndDatePrecision,
+} from "@/lib/portfolio-date";
 import { deleteStoredFileRows } from "@/features/uploads/server/stored-files";
 
 function toDateOrThrow(value: string) {
@@ -849,6 +853,14 @@ export const portfolio = new Elysia({ prefix: "/portfolio" })
                 ? resumeDateOrThrow(ctx.body.startDate)
                 : null,
               endDate: toOptionalResumeEndDate(ctx.body.endDate),
+              startDatePrecision: normalizeDatePrecision(
+                ctx.body.startDatePrecision,
+                ctx.body.startDate,
+              ),
+              endDatePrecision: normalizeEndDatePrecision(
+                ctx.body.endDatePrecision,
+                ctx.body.endDate,
+              ),
             },
           });
         });
@@ -871,6 +883,8 @@ export const portfolio = new Elysia({ prefix: "/portfolio" })
         ),
         startDate: t.Optional(t.Union([t.String(), t.Null()])),
         endDate: t.Optional(t.Union([t.String(), t.Null()])),
+        startDatePrecision: t.Optional(t.Union([t.String(), t.Null()])),
+        endDatePrecision: t.Optional(t.Union([t.String(), t.Null()])),
         location: t.Optional(
           t.Union([
             t.String({ maxLength: MAX_SHORT_LABEL_CHARS }),
@@ -889,7 +903,13 @@ export const portfolio = new Elysia({ prefix: "/portfolio" })
         return { error: "Unauthorized" };
       }
       try {
-        const { startDate, endDate, ...rest } = ctx.body;
+        const {
+          startDate,
+          endDate,
+          startDatePrecision: _startDatePrecision,
+          endDatePrecision: _endDatePrecision,
+          ...rest
+        } = ctx.body;
         const data: Prisma.ExperienceUpdateManyMutationInput = { ...rest };
         if (ctx.body.company !== undefined) {
           data.company = normalizeRequiredLabel(ctx.body.company, "Company");
@@ -913,11 +933,19 @@ export const portfolio = new Elysia({ prefix: "/portfolio" })
           data.startDate = startDate
             ? toDateOrThrow(startDate)
             : null;
+          data.startDatePrecision = normalizeDatePrecision(
+            ctx.body.startDatePrecision,
+            startDate,
+          );
         }
         if (endDate !== undefined) {
           data.endDate = endDate
             ? toOptionalDate(endDate)
             : null;
+          data.endDatePrecision = normalizeEndDatePrecision(
+            ctx.body.endDatePrecision,
+            endDate,
+          );
         }
 
         const { count } = await prisma.experience.updateMany({
@@ -953,6 +981,8 @@ export const portfolio = new Elysia({ prefix: "/portfolio" })
           description: t.String({ maxLength: MAX_LONG_TEXT_RAW_CHARS }),
           startDate: t.String(),
           endDate: t.Union([t.String(), t.Null()]),
+          startDatePrecision: t.Union([t.String(), t.Null()]),
+          endDatePrecision: t.Union([t.String(), t.Null()]),
           location: t.Union([
             t.String({ maxLength: MAX_SHORT_LABEL_CHARS }),
             t.Null(),
@@ -1031,6 +1061,14 @@ export const portfolio = new Elysia({ prefix: "/portfolio" })
                 ? resumeDateOrThrow(ctx.body.startDate)
                 : null,
               endDate: toOptionalResumeEndDate(ctx.body.endDate),
+              startDatePrecision: normalizeDatePrecision(
+                ctx.body.startDatePrecision,
+                ctx.body.startDate,
+              ),
+              endDatePrecision: normalizeEndDatePrecision(
+                ctx.body.endDatePrecision,
+                ctx.body.endDate,
+              ),
             },
           });
         });
@@ -1062,6 +1100,8 @@ export const portfolio = new Elysia({ prefix: "/portfolio" })
         ),
         startDate: t.Optional(t.Union([t.String(), t.Null()])),
         endDate: t.Optional(t.Union([t.String(), t.Null()])),
+        startDatePrecision: t.Optional(t.Union([t.String(), t.Null()])),
+        endDatePrecision: t.Optional(t.Union([t.String(), t.Null()])),
         gpa: t.Optional(
           t.Union([
             t.String({ maxLength: MAX_SHORT_LABEL_CHARS }),
@@ -1080,7 +1120,13 @@ export const portfolio = new Elysia({ prefix: "/portfolio" })
         return { error: "Unauthorized" };
       }
       try {
-        const { startDate, endDate, ...rest } = ctx.body;
+        const {
+          startDate,
+          endDate,
+          startDatePrecision: _startDatePrecision,
+          endDatePrecision: _endDatePrecision,
+          ...rest
+        } = ctx.body;
         const data: Prisma.EducationUpdateManyMutationInput = { ...rest };
         if (ctx.body.institution !== undefined) {
           data.institution = normalizeRequiredLabel(
@@ -1113,11 +1159,19 @@ export const portfolio = new Elysia({ prefix: "/portfolio" })
           data.startDate = startDate
             ? toDateOrThrow(startDate)
             : null;
+          data.startDatePrecision = normalizeDatePrecision(
+            ctx.body.startDatePrecision,
+            startDate,
+          );
         }
         if (endDate !== undefined) {
           data.endDate = endDate
             ? toOptionalDate(endDate)
             : null;
+          data.endDatePrecision = normalizeEndDatePrecision(
+            ctx.body.endDatePrecision,
+            endDate,
+          );
         }
 
         const { count } = await prisma.education.updateMany({
@@ -1166,6 +1220,8 @@ export const portfolio = new Elysia({ prefix: "/portfolio" })
           ]),
           startDate: t.String(),
           endDate: t.Union([t.String(), t.Null()]),
+          startDatePrecision: t.Union([t.String(), t.Null()]),
+          endDatePrecision: t.Union([t.String(), t.Null()]),
           gpa: t.Union([
             t.String({ maxLength: MAX_SHORT_LABEL_CHARS }),
             t.Null(),
@@ -1666,6 +1722,10 @@ export const portfolio = new Elysia({ prefix: "/portfolio" })
               issuer: normalizeRequiredLabel(ctx.body.issuer, "Issuer"),
               portfolioId: p.id,
               issueDate: toOptionalDate(ctx.body.issueDate),
+              issueDatePrecision: normalizeDatePrecision(
+                ctx.body.issueDatePrecision,
+                ctx.body.issueDate,
+              ),
               expiryDate: toOptionalDate(ctx.body.expiryDate),
               url: normalizeOptionalStoredUrl(
                 ctx.body.url,
@@ -1689,6 +1749,7 @@ export const portfolio = new Elysia({ prefix: "/portfolio" })
         name: t.String({ minLength: 1, maxLength: MAX_SHORT_LABEL_CHARS }),
         issuer: t.String({ minLength: 1, maxLength: MAX_SHORT_LABEL_CHARS }),
         issueDate: t.Optional(t.Union([t.String(), t.Null()])),
+        issueDatePrecision: t.Optional(t.Union([t.String(), t.Null()])),
         expiryDate: t.Optional(t.Union([t.String(), t.Null()])),
         url: t.Optional(
           t.Union([
@@ -1725,6 +1786,13 @@ export const portfolio = new Elysia({ prefix: "/portfolio" })
             ctx.body.issueDate === undefined
               ? undefined
               : toOptionalDate(ctx.body.issueDate),
+          issueDatePrecision:
+            ctx.body.issueDate === undefined && ctx.body.issueDatePrecision === undefined
+              ? undefined
+              : normalizeDatePrecision(
+                  ctx.body.issueDatePrecision,
+                  ctx.body.issueDate ?? null,
+                ),
           expiryDate:
             ctx.body.expiryDate === undefined
               ? undefined
@@ -1775,6 +1843,7 @@ export const portfolio = new Elysia({ prefix: "/portfolio" })
             maxLength: MAX_SHORT_LABEL_CHARS,
           }),
           issueDate: t.Union([t.String(), t.Null()]),
+          issueDatePrecision: t.Union([t.String(), t.Null()]),
           expiryDate: t.Union([t.String(), t.Null()]),
           url: t.Union([
             t.String({ maxLength: MAX_STORED_URL_CHARS }),
@@ -1934,6 +2003,7 @@ export const portfolio = new Elysia({ prefix: "/portfolio" })
               portfolioId: p.id,
               sortOrder: count,
               date: ctx.body.date ? resumeDateOrThrow(ctx.body.date) : null,
+              datePrecision: normalizeDatePrecision(ctx.body.datePrecision, ctx.body.date),
             },
           });
         });
@@ -1948,6 +2018,7 @@ export const portfolio = new Elysia({ prefix: "/portfolio" })
       body: t.Object({
         title: t.String({ minLength: 1, maxLength: MAX_ACHIEVEMENT_TITLE_CHARS }),
         date: t.Optional(t.Union([t.String(), t.Null()])),
+        datePrecision: t.Optional(t.Union([t.String(), t.Null()])),
       }),
     },
   )
@@ -1961,7 +2032,7 @@ export const portfolio = new Elysia({ prefix: "/portfolio" })
       }
       let updateData: Prisma.AchievementUpdateManyMutationInput;
       try {
-        const { date, ...rest } = ctx.body;
+        const { date, datePrecision: _datePrecision, ...rest } = ctx.body;
         updateData = { ...rest };
         if (ctx.body.title !== undefined) {
           updateData.title = normalizeRequiredLabel(
@@ -1974,6 +2045,10 @@ export const portfolio = new Elysia({ prefix: "/portfolio" })
           updateData.date = date
             ? resumeDateOrThrow(date)
             : null;
+          updateData.datePrecision = normalizeDatePrecision(
+            ctx.body.datePrecision,
+            date,
+          );
         }
       } catch (error) {
         ctx.set.status = 400;
@@ -2005,6 +2080,7 @@ export const portfolio = new Elysia({ prefix: "/portfolio" })
             maxLength: MAX_ACHIEVEMENT_TITLE_CHARS,
           }),
           date: t.Union([t.String(), t.Null()]),
+          datePrecision: t.Union([t.String(), t.Null()]),
           sortOrder: t.Number(),
         }),
       ),

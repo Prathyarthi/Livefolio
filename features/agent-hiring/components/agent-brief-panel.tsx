@@ -3,7 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Panel } from "@/features/organization/components/workspace-ui";
+import { Card, CardContent } from "@/components/ui/card";
 import { BRIEF_MAX, BRIEF_MIN } from "@/features/agent-hiring/lib/brief";
 
 const EXAMPLES = [
@@ -34,7 +34,8 @@ export function AgentBriefPanel({
   const tooShort = brief.trim().length < BRIEF_MIN;
 
   return (
-    <Panel className="space-y-4 p-4 md:p-6" as="section">
+    <Card>
+      <CardContent className="flex flex-col gap-4">
       <div className="space-y-1">
         <Label htmlFor="brief">Tell the agent who you need</Label>
         <p className="text-body-sm text-text-secondary">
@@ -88,6 +89,7 @@ export function AgentBriefPanel({
               : "Press Command or Control + Enter to draft"}
         </p>
       </div>
-    </Panel>
+    </CardContent>
+    </Card>
   );
 }

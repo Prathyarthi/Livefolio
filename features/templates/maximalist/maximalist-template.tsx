@@ -8,6 +8,7 @@ import {
   formatDate,
   formatDateRange,
   groupSkillsByCategory,
+  isOngoing,
   sortExperiencesNewestFirst,
 } from "../utils";
 import type { PortfolioData } from "@/features/templates/types";
@@ -232,8 +233,8 @@ export function MaximalistTemplate({ data: initialData }: AppProps) {
               buttonClassName="mt-8 w-full py-3 bg-black border-4 border-white font-mono text-xs font-black uppercase text-white hover:bg-[var(--lf-accent)] hover:text-black transition-colors neo-shadow"
             >
               {experiences.map((exp, index) => {
-                const isCurrent = Boolean(exp.startDate) && exp.endDate === null;
-                const dateRange = formatDateRange(exp.startDate, exp.endDate);
+                const isCurrent = isOngoing(exp.startDate, exp.endDate, exp.startDatePrecision, exp.endDatePrecision);
+                const dateRange = formatDateRange(exp.startDate, exp.endDate, exp.startDatePrecision, exp.endDatePrecision);
 
                 const cardStyle = index === 0
                   ? 'bg-white text-black sm:rotate-[-1deg] hover:rotate-0 transition-transform duration-300 border-4 border-black neo-shadow-white'
@@ -457,7 +458,7 @@ export function MaximalistTemplate({ data: initialData }: AppProps) {
                   <p className="font-mono text-sm font-bold text-slate-300"><RichText text={edu.institution} /></p>
                   {(edu.startDate || edu.endDate) && (
                     <p className="inline-block bg-[var(--lf-accent)] text-black px-2 py-1 font-mono text-xs font-black uppercase">
-                      {formatDateRange(edu.startDate, edu.endDate)}
+                      {formatDateRange(edu.startDate, edu.endDate, edu.startDatePrecision, edu.endDatePrecision)}
                     </p>
                   )}
                   {edu.gpa && <p className="font-mono text-xs font-bold text-slate-400">{edu.gpa}</p>}
@@ -1050,7 +1051,7 @@ function CertificationsSectionComponent({
                 </div>
 
                 <div className="text-xs font-mono text-slate-300 font-bold flex items-center justify-between">
-                  {cert.issueDate && <span>ISSUED: {displayDate(cert.issueDate)}</span>}
+                  {cert.issueDate && <span>ISSUED: {formatDate(cert.issueDate, cert.issueDatePrecision)}</span>}
                   {cert.url && (
                     <a
                       href={cert.url}
@@ -1140,8 +1141,8 @@ function TerminalContactModal({ data, onClose }: { data: PortfolioData; onClose:
             {sortExperiencesNewestFirst(data.experiences).map((exp) => (
               <div key={exp.id} className="border-l-2 border-[var(--lf-accent)] pl-2">
                 <div className="font-bold text-[var(--lf-accent)]"><RichText text={exp.company} /> — <RichText text={exp.role} /></div>
-                {formatDateRange(exp.startDate, exp.endDate) && (
-                  <div className="text-slate-400 text-[11px]">{formatDateRange(exp.startDate, exp.endDate)}</div>
+                {formatDateRange(exp.startDate, exp.endDate, exp.startDatePrecision, exp.endDatePrecision) && (
+                  <div className="text-slate-400 text-[11px]">{formatDateRange(exp.startDate, exp.endDate, exp.startDatePrecision, exp.endDatePrecision)}</div>
                 )}
                 <div className="text-slate-300 mt-1 text-[11px] whitespace-pre-line">{exp.description}</div>
               </div>

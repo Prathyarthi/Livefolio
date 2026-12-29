@@ -23,18 +23,57 @@ const FIELD_WEIGHTS = {
   all: 0.25,
 } as const;
 
+const MAX_TERM_REPEATS = 2;
+
+function uniquePreserve<T>(values: T[], keyOf: (value: T) => string): T[] {
+  const seen = new Set<string>();
+  const out: T[] = [];
+  for (const value of values) {
+    const key = keyOf(value);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(value);
+  }
+  return out;
+}
+
+/** Collapse keyword stuffing so a repeated token cannot keep adding score. */
+export function capRepeatedTerms(text: string, maxRepeats = MAX_TERM_REPEATS): string {
+  const counts = new Map<string, number>();
+  return text
+    .split(/(\s+)/)
+    .map((token) => {
+      if (/^\s+$/.test(token) || !token) return token;
+      const key = token.toLowerCase();
+      const next = (counts.get(key) ?? 0) + 1;
+      counts.set(key, next);
+      return next <= maxRepeats ? token : "";
+    })
+    .join("")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
 export function joinText(parts: Array<string | null | undefined>): string {
-  return normalizeSearchText(parts.filter(Boolean).join(" | "));
+  return capRepeatedTerms(normalizeSearchText(parts.filter(Boolean).join(" | ")));
 }
 
 export function fieldBlobs(
   snapshot: ApplicationSnapshotData | null | undefined,
   extras?: { name?: string; email?: string; coverNote?: string | null },
 ): FieldBlobs {
+  const skills = uniquePreserve(snapshot?.skills ?? [], (skill) =>
+    skill.name.trim().toLowerCase(),
+  );
+  const certifications = uniquePreserve(
+    snapshot?.certifications ?? [],
+    (cert) => cert.name.trim().toLowerCase(),
+  );
+
   return {
     skills: joinText([
-      ...(snapshot?.skills ?? []).flatMap((s) => [s.name, s.category]),
-      ...(snapshot?.certifications ?? []).map((c) => c.name),
+      ...skills.flatMap((s) => [s.name, s.category]),
+      ...certifications.map((c) => c.name),
     ]),
     work: joinText([
       ...(snapshot?.projects ?? []).flatMap((p) => [
@@ -103,10 +142,14 @@ export function matchedTerms(
   terms: string[],
   semanticScores?: Record<string, number> | null,
 ): MatchedTermsResult {
-  if (terms.length === 0) {
+  const uniqueTerms = uniquePreserve(
+    terms.map((term) => term.trim()).filter(Boolean),
+    (term) => term.toLowerCase(),
+  );
+  if (uniqueTerms.length === 0) {
     return { hits: [], semanticHits: [], score: 0, best: 0 };
   }
-  const weights = terms.map((term) => {
+  const weights = uniqueTerms.map((term) => {
     const literal = termFieldWeight(blobs, term);
     if (literal > 0) {
       return { term, weight: literal, semantic: false };
@@ -118,7 +161,7 @@ export function matchedTerms(
   const semanticHits = weights
     .filter((row) => row.semantic && row.weight > 0)
     .map((row) => row.term);
-  const score = weights.reduce((sum, row) => sum + row.weight, 0) / terms.length;
+  const score = weights.reduce((sum, row) => sum + row.weight, 0) / uniqueTerms.length;
   const best = Math.max(0, ...weights.map((row) => row.weight));
   return { hits, semanticHits, score, best };
 }

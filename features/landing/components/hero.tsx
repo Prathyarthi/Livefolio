@@ -18,9 +18,9 @@ export function Hero() {
           <p className="eyebrow uppercase">Resume → portfolio</p>
 
           <h1 className="studio-hero-title mt-4 text-text-primary">
-            <span className="block">Your resume becomes</span>
+            <span className="block">Give recruiters</span>
             <span className="block">
-              a <span className="studio-hero-highlight">living portfolio.</span>
+              <span className="studio-hero-highlight">more</span> than your resume.
             </span>
           </h1>
 

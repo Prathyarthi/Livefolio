@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { CandidateJobBody } from "@/features/jobs/components/public-job-view";
 import type { Job, JobOrganization } from "@/features/jobs/api/use-jobs";
+import { parseJobFieldDefs, publicJobFields } from "@/features/jobs/lib/job-fields";
 import {
   formStateToJobInput,
   type JobRoleFormState,
@@ -23,13 +24,16 @@ type PreviewOrg = Pick<
   | "verified"
 >;
 
-function formToPreviewJob(form: JobRoleFormState, org: PreviewOrg): Job {
+function formToPreviewJob(form: JobRoleFormState, org: PreviewOrg, fieldDefs: unknown): Job {
   const input = formStateToJobInput(form);
   const now = new Date().toISOString();
   return {
     id: "preview",
     organizationId: org.id,
     workspaceId: "preview",
+    stageId: null,
+    priority: "none",
+    lastActivityAt: now,
     title: input.title || "Role title",
     slug: "preview",
     description: input.description || "",
@@ -42,7 +46,7 @@ function formToPreviewJob(form: JobRoleFormState, org: PreviewOrg): Job {
     salaryMin: input.salaryMin ?? null,
     salaryMax: input.salaryMax ?? null,
     salaryCurrency: input.salaryCurrency ?? "USD",
-    customFields: input.customFields ?? [],
+    customFields: publicJobFields(parseJobFieldDefs(fieldDefs), input.customFields),
     screeningQuestions: input.screeningQuestions ?? [],
     responsibilities: input.responsibilities ?? null,
     qualifications: input.qualifications ?? null,
@@ -71,23 +75,26 @@ function formToPreviewJob(form: JobRoleFormState, org: PreviewOrg): Job {
 export function JobCandidatePreview({
   form,
   organization,
+  fieldDefs,
   compact = true,
 }: {
   form: JobRoleFormState;
   organization: PreviewOrg;
+  /** The workspace's job fields, so team-only ones stay out. */
+  fieldDefs: unknown;
   compact?: boolean;
 }) {
-  const job = formToPreviewJob(form, organization);
+  const job = formToPreviewJob(form, organization, fieldDefs);
   const hasTitle = Boolean(stripRichTextToPlain(form.title));
 
   return (
-    <aside className="overflow-hidden rounded-[20px] border border-border-default bg-surface-raised">
+    <aside className="candidate-preview overflow-hidden rounded-[20px] border border-border-default bg-surface-raised">
       <div className="px-5 pb-4 pt-5">
-        <p className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-brand-secondary">
+        <p className="text-sm font-semibold text-text-primary">
           Candidate view
         </p>
-        <p className="mt-1.5 text-sm text-text-secondary">
-          Live preview of the public job page. Changes appear as you type.
+        <p className="mt-0.5 text-sm text-text-secondary">
+          The public job page, updated as you type.
         </p>
       </div>
       <CandidateJobBody

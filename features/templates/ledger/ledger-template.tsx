@@ -6,7 +6,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
 import { TemplateProjectPreview } from "@/components/template-project-preview";
 import { cn } from "@/lib/utils";
-import { formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "@/features/templates/utils";
+import { formatDate, formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "@/features/templates/utils";
 import type { PortfolioData } from "@/features/templates/types";
 import { resolveAccentColor, accentRootStyle } from "@/features/templates/template-accent-palettes";
 import {
@@ -73,13 +73,6 @@ interface AppProps {
 }
 
 // ---- helpers -------------------------------------------------------------
-
-function displayYear(date: string | null): string {
-  if (!date) return "";
-  const parsed = new Date(date);
-  if (!Number.isNaN(parsed.getTime())) return String(parsed.getFullYear());
-  return date.slice(0, 4) || "";
-}
 
 /** Initials from the first two words of a display name (e.g. "Akshai Kumar" → "AK"). */
 function getInitials(title: string): string {
@@ -293,11 +286,11 @@ export function LedgerTemplate({ data }: AppProps) {
                           <h3 className="min-w-0 flex-1 text-base @sm:text-lg font-mono font-bold uppercase break-words">
                             <span style={{ color: primaryColor }}><RichText text={exp.role} /></span>
                           </h3>
-                          {formatDateRange(exp.startDate, exp.endDate) && (
+                          {formatDateRange(exp.startDate, exp.endDate, exp.startDatePrecision, exp.endDatePrecision) && (
                             <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-none bg-slate-900 border border-slate-800 text-xs text-slate-400 font-mono shrink-0">
                               <Calendar className="w-3.5 h-3.5" style={{ color: primaryColor }} />
                               <span className="whitespace-nowrap">
-                                {formatDateRange(exp.startDate, exp.endDate)?.toUpperCase()}
+                                {formatDateRange(exp.startDate, exp.endDate, exp.startDatePrecision, exp.endDatePrecision)?.toUpperCase()}
                               </span>
                             </div>
                           )}
@@ -605,7 +598,7 @@ export function LedgerTemplate({ data }: AppProps) {
                           </h4>
                           {achievement.date && (
                             <span className="text-[10px] font-mono text-slate-500 uppercase">
-                              {achievement.date}
+                              {formatDate(achievement.date, achievement.datePrecision)}
                             </span>
                           )}
                         </div>
@@ -653,7 +646,7 @@ export function LedgerTemplate({ data }: AppProps) {
                             {cert.issueDate && (
                               <>
                                 <span className="text-slate-700">•</span>
-                                <span>Issued {cert.issueDate}</span>
+                                <span>Issued {formatDate(cert.issueDate, cert.issueDatePrecision)}</span>
                               </>
                             )}
                           </div>
@@ -772,9 +765,9 @@ export function LedgerTemplate({ data }: AppProps) {
                       </div>
 
                       <div className="flex items-center justify-between flex-wrap gap-2 pt-2 border-t border-slate-800/60 text-xs font-mono text-slate-500 uppercase">
-                        {displayYear(edu.endDate || edu.startDate) ? (
+                        {formatDateRange(edu.startDate, edu.endDate, edu.startDatePrecision, edu.endDatePrecision) ? (
                           <span>
-                            {displayYear(edu.endDate || edu.startDate)}
+                            {formatDateRange(edu.startDate, edu.endDate, edu.startDatePrecision, edu.endDatePrecision)}
                           </span>
                         ) : (
                           <span />

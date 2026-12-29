@@ -36,7 +36,7 @@ import {
   hasNonHeroSocialProfiles,
 } from "../shared";
 import type { PortfolioData } from "../types";
-import { formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
+import { formatDate, formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
 
 /**
  * Paper — letterpress sheet
@@ -60,7 +60,17 @@ const hairline = "border-[#25231f]/14";
 const moreBtn =
   "mt-6 self-start rounded-none border border-[#25231f]/18 bg-transparent px-3 py-1.5 text-sm text-[#6d685f] shadow-none hover:bg-[#25231f]/[0.035] hover:text-[#25231f]";
 
-export function PaperTemplate({ data }: { data: PortfolioData }) {
+export function PaperTemplate({
+  data,
+  afterHeader,
+  plain = false,
+}: {
+  data: PortfolioData;
+  /** White page and sheet instead of the cotton off-white. */
+  plain?: boolean;
+  /** Extra content between the header and the sections (a connected portfolio site). */
+  afterHeader?: React.ReactNode;
+}) {
   const {
     portfolio,
     experiences: experiencesRaw,
@@ -207,7 +217,7 @@ export function PaperTemplate({ data }: { data: PortfolioData }) {
               )}
             >
               <p className={cn("pt-1 text-sm tabular-nums", mute)}>
-                {formatDateRange(exp.startDate, exp.endDate) || "—"}
+                {formatDateRange(exp.startDate, exp.endDate, exp.startDatePrecision, exp.endDatePrecision) || "—"}
               </p>
               <div className="min-w-0">
                 <h3 className={cn("font-[family-name:var(--font-paper-display)] text-xl font-semibold", ink)}>
@@ -311,7 +321,7 @@ export function PaperTemplate({ data }: { data: PortfolioData }) {
               className={cn("grid grid-cols-1 gap-2 border-t py-6 first:border-t-0 first:pt-0 @md:grid-cols-[8.5rem_minmax(0,1fr)] @md:gap-10", hairline)}
             >
               <p className={cn("pt-1 text-sm tabular-nums", mute)}>
-                {formatDateRange(edu.startDate, edu.endDate) || "—"}
+                {formatDateRange(edu.startDate, edu.endDate, edu.startDatePrecision, edu.endDatePrecision) || "—"}
               </p>
               <div>
                 <h3 className={cn("font-[family-name:var(--font-paper-display)] text-lg font-semibold", ink)}>
@@ -352,10 +362,7 @@ export function PaperTemplate({ data }: { data: PortfolioData }) {
               <p className={cn("mt-1 text-sm", mute)}>
                 {cert.issuer}
                 {cert.issueDate
-                  ? ` / ${new Date(cert.issueDate).toLocaleDateString("en-US", {
-                      month: "short",
-                      year: "numeric",
-                    })}`
+                  ? ` / ${formatDate(cert.issueDate, cert.issueDatePrecision)}`
                   : null}
               </p>
             </article>
@@ -375,10 +382,7 @@ export function PaperTemplate({ data }: { data: PortfolioData }) {
               </p>
               {ach.date && (
                 <p className={cn("mt-1 text-xs", mute)}>
-                  {new Date(ach.date).toLocaleDateString("en-US", {
-                    month: "short",
-                    year: "numeric",
-                  })}
+                  {formatDate(ach.date, ach.datePrecision)}
                 </p>
               )}
             </article>
@@ -425,13 +429,19 @@ export function PaperTemplate({ data }: { data: PortfolioData }) {
         TEMPLATE_CONTAINER,
         sourceSerif.variable,
         sourceSans.variable,
-        "min-h-screen bg-[#f1efe6] font-[family-name:var(--font-paper-sans)] antialiased selection:bg-[var(--lf-accent)] selection:text-[#fbfaf4]",
+        "min-h-screen font-[family-name:var(--font-paper-sans)] antialiased selection:bg-[var(--lf-accent)] selection:text-[#fbfaf4]",
+        plain ? "bg-white" : "bg-[#f1efe6]",
         ink,
       )}
       style={accentRootStyle(primaryColor)}
     >
       <div className="px-3 py-3 @md:px-6 @md:py-6">
-        <main className="mx-auto min-w-0 max-w-6xl overflow-x-clip border border-[#25231f]/12 bg-[#fbfaf4] px-5 pb-16 pt-10 shadow-[0_1px_0_rgba(37,35,31,0.05),0_22px_70px_rgba(37,35,31,0.08)] @sm:px-7 @md:px-10 @md:pb-24 @md:pt-14">
+        <main
+          className={cn(
+            "mx-auto min-w-0 max-w-6xl overflow-x-clip border border-[#25231f]/12 px-5 pb-16 pt-10 shadow-[0_1px_0_rgba(37,35,31,0.05),0_22px_70px_rgba(37,35,31,0.08)] @sm:px-7 @md:px-10 @md:pb-24 @md:pt-14",
+            plain ? "bg-white" : "bg-[#fbfaf4]",
+          )}
+        >
           <header className="min-w-0">
             <div className={cn("mb-8 border-b pb-5", hairline)}>
               <p className={cn("max-w-[16rem] text-sm leading-6", mute)}>
@@ -472,6 +482,8 @@ export function PaperTemplate({ data }: { data: PortfolioData }) {
               )}
             </div>
           </header>
+
+          {afterHeader}
 
           {navbarEnabled && (
             <div className="mt-8">

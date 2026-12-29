@@ -27,8 +27,8 @@ export type AgentSession = {
   invites: Record<string, AgentInvite>;
 };
 
-export function agentSessionKey(orgSlug: string, workspaceSlug: string) {
-  return `livefolio.agentHiring.${orgSlug}.${workspaceSlug}`;
+export function agentSessionKey(orgSlug: string, workspaceId: string) {
+  return `livefolio.agentHiring.${orgSlug}.${workspaceId}`;
 }
 
 const JOB_STATUSES = new Set(["draft", "published", "paused", "closed"]);

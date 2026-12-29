@@ -11,7 +11,8 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Panel } from "@/features/organization/components/workspace-ui";
+import { Card, CardContent } from "@/components/ui/card";
+import { jobPath, orgPath } from "@/features/organization/lib/paths";
 import { ProofBadges, ReferencesToggle } from "@/features/search/components/search-refiners";
 import { NamedReferences } from "@/features/vouches/components/named-references";
 import { candidateKey, type ShortlistCandidate } from "@/features/agent-hiring/lib/shortlist";
@@ -37,7 +38,6 @@ function CandidateCard({
   invite,
   job,
   orgSlug,
-  workspaceSlug,
   sending,
   onSelect,
   onInviteChange,
@@ -49,7 +49,6 @@ function CandidateCard({
   invite?: AgentInvite;
   job: AgentJobRef;
   orgSlug: string;
-  workspaceSlug: string;
   sending: boolean;
   onSelect: (value: boolean) => void;
   onInviteChange: (invite: AgentInvite) => void;
@@ -57,6 +56,8 @@ function CandidateCard({
 }) {
   const [open, setOpen] = useState(false);
   const vouches = candidate.vouches ?? [];
+  const portfolioUrl = candidate.portfolioSiteUrl || candidate.livefolioUrl;
+  const portfolioName = candidate.portfolioSiteUrl ? "portfolio" : "Livefolio";
 
   return (
     <li className="space-y-3 rounded-[var(--radius-md)] border border-border-default p-3 md:p-4">
@@ -124,14 +125,14 @@ function CandidateCard({
             {candidate.source === "applicant" && candidate.appliedJobId ? (
               <Link
                 className="underline"
-                href={`/company/${orgSlug}/${workspaceSlug}/jobs/${candidate.appliedJobId}/applicants/${candidate.ref}`}
+                href={jobPath(orgSlug, candidate.appliedJobId, "applicants", candidate.ref)}
               >
                 View application
               </Link>
             ) : null}
-            {candidate.livefolioUrl ? (
-              <a className="underline" href={candidate.livefolioUrl} target="_blank" rel="noreferrer">
-                View Livefolio
+            {portfolioUrl ? (
+              <a className="underline" href={portfolioUrl} target="_blank" rel="noreferrer">
+                View {portfolioName}
               </a>
             ) : null}
           </div>
@@ -146,7 +147,7 @@ function CandidateCard({
                 </div>
               ) : (
                 <p className="text-body-sm text-text-secondary">
-                  Open the Livefolio to inspect projects, experience, and shipped work.
+                  Open the {portfolioName} to inspect projects, experience, and shipped work.
                 </p>
               )}
               {vouches.length > 0 ? (
@@ -158,11 +159,11 @@ function CandidateCard({
               ) : (
                 <p className="text-body-sm text-text-muted">No completed references yet.</p>
               )}
-              {candidate.livefolioUrl ? (
+              {portfolioUrl ? (
                 <Button size="sm" variant="outline" asChild>
-                  <a href={candidate.livefolioUrl} target="_blank" rel="noreferrer">
+                  <a href={portfolioUrl} target="_blank" rel="noreferrer">
                     <ExternalLink className="size-3.5" />
-                    Open Livefolio
+                    Open {portfolioName}
                   </a>
                 </Button>
               ) : null}
@@ -229,7 +230,6 @@ export function AgentShortlistPanel({
   result,
   job,
   orgSlug,
-  workspaceSlug,
   selected,
   invites,
   includeReferences,
@@ -245,7 +245,6 @@ export function AgentShortlistPanel({
   result: ShortlistResponse;
   job: AgentJobRef;
   orgSlug: string;
-  workspaceSlug: string;
   selected: Record<string, boolean>;
   invites: Record<string, AgentInvite>;
   includeReferences: boolean;
@@ -263,7 +262,8 @@ export function AgentShortlistPanel({
   const sourcedCount = result.candidates.filter((c) => c.source === "sourced").length;
 
   return (
-    <Panel className="space-y-4 p-4 md:p-6" as="section">
+    <Card>
+      <CardContent className="flex flex-col gap-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
           <p className="font-medium text-text-primary">Shortlist</p>
@@ -322,7 +322,7 @@ export function AgentShortlistPanel({
             Try widening the requirements, or search talent directly if you already know the skills.
           </p>
           <Button className="mt-4" variant="outline" asChild>
-            <Link href={`/company/${orgSlug}/${workspaceSlug}/talent?jobId=${job.id}`}>
+            <Link href={`${orgPath(orgSlug, "talent")}?jobId=${encodeURIComponent(job.id)}`}>
               Open talent search
             </Link>
           </Button>
@@ -341,7 +341,6 @@ export function AgentShortlistPanel({
               invite={invites[key]}
               job={job}
               orgSlug={orgSlug}
-              workspaceSlug={workspaceSlug}
               sending={sending}
               onSelect={(value) => onSelect(candidate, value)}
               onInviteChange={(invite) => onInviteChange(candidate, invite)}
@@ -350,6 +349,7 @@ export function AgentShortlistPanel({
           );
         })}
       </ul>
-    </Panel>
+    </CardContent>
+    </Card>
   );
 }

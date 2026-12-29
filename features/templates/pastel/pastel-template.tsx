@@ -28,7 +28,7 @@ import {
 } from "../shared";
 import { PastelNavbar } from "./pastel-navbar";
 import { CollapsibleList } from "../collapsible-list";
-import { formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
+import { formatDate, formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
 import { TemplateProjectPreview } from "@/components/template-project-preview";
 import { getTemplateSectionLayout } from "../section-layouts";
 import {
@@ -208,7 +208,7 @@ export function PastelTemplate({ data }: { data: PortfolioData }) {
         <CollapsibleList initial={4} wrapperClassName="flex flex-col" buttonClassName={moreBtn}>
           {experiences.map((exp) => (
             <article key={exp.id} className={cn("grid grid-cols-1 gap-3 border-t py-7 first:border-t-0 first:pt-0 @md:grid-cols-[10rem_minmax(0,1fr)] @md:gap-8", hairline)}>
-              <p className={cn("pt-1 text-sm tabular-nums", mute)}>{formatDateRange(exp.startDate, exp.endDate) || "Present"}</p>
+              <p className={cn("pt-1 text-sm tabular-nums", mute)}>{formatDateRange(exp.startDate, exp.endDate, exp.startDatePrecision, exp.endDatePrecision) || "—"}</p>
               <div className="min-w-0">
                 <h3 className={cn("font-[family-name:var(--font-pastel-display)] text-xl font-semibold", ink)}><RichText text={exp.role} /></h3>
                 <p className="mt-1 text-sm text-[var(--lf-accent)]">
@@ -256,7 +256,7 @@ export function PastelTemplate({ data }: { data: PortfolioData }) {
         <CollapsibleList initial={3} wrapperClassName="flex flex-col" buttonClassName={moreBtn}>
           {educations.map((edu) => (
             <article key={edu.id} className={cn("grid grid-cols-1 gap-3 border-t py-6 first:border-t-0 first:pt-0 @md:grid-cols-[10rem_minmax(0,1fr)] @md:gap-8", hairline)}>
-              <p className={cn("pt-1 text-sm tabular-nums", mute)}>{formatDateRange(edu.startDate, edu.endDate) || "—"}</p>
+              <p className={cn("pt-1 text-sm tabular-nums", mute)}>{formatDateRange(edu.startDate, edu.endDate, edu.startDatePrecision, edu.endDatePrecision) || "—"}</p>
               <div>
                 <h3 className={cn("font-[family-name:var(--font-pastel-display)] text-lg font-semibold", ink)}>
                   <RichText text={edu.degree} />{edu.field ? <> in <RichText text={edu.field} /></> : null}
@@ -279,7 +279,7 @@ export function PastelTemplate({ data }: { data: PortfolioData }) {
               <h3 className={cn("text-base font-medium", ink)}>
                 {cert.url ? <a href={cert.url} target="_blank" rel="noopener noreferrer" className="underline-offset-4 hover:underline">{cert.name}</a> : cert.name}
               </h3>
-              <p className={cn("mt-1 text-sm", mute)}>{cert.issuer}{cert.issueDate ? ` / ${new Date(cert.issueDate).getFullYear()}` : null}</p>
+              <p className={cn("mt-1 text-sm", mute)}>{cert.issuer}{cert.issueDate ? ` / ${formatDate(cert.issueDate, cert.issueDatePrecision)}` : null}</p>
             </article>
           ))}
         </CollapsibleList>
@@ -295,7 +295,7 @@ export function PastelTemplate({ data }: { data: PortfolioData }) {
               <span className="mt-2 size-2 shrink-0 rounded-full bg-[var(--lf-accent)]" />
               <div className="min-w-0">
                 <h3 className={cn("text-sm leading-6", ink)}><RichText text={ach.title} /></h3>
-                {ach.date && <p className={cn("mt-1 text-xs", mute)}>{new Date(ach.date).toLocaleDateString("en-US", { month: "short", year: "numeric" })}</p>}
+                {ach.date && <p className={cn("mt-1 text-xs", mute)}>{formatDate(ach.date, ach.datePrecision)}</p>}
               </div>
             </article>
           ))}

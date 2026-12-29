@@ -13,7 +13,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { JobStatusBadge, Panel } from "@/features/organization/components/workspace-ui";
+import { Card, CardContent } from "@/components/ui/card";
+import { JobStatusBadge } from "@/features/organization/components/workspace-ui";
+import { jobPath } from "@/features/organization/lib/paths";
 import type { DraftJob } from "@/features/agent-hiring/lib/brief";
 import type { AgentJobRef } from "@/features/agent-hiring/lib/session";
 import {
@@ -25,7 +27,6 @@ export function AgentDraftPanel({
   draft,
   job,
   orgSlug,
-  workspaceSlug,
   busy,
   onPatch,
   onApprove,
@@ -36,7 +37,6 @@ export function AgentDraftPanel({
   draft: DraftJob;
   job: AgentJobRef | null;
   orgSlug: string;
-  workspaceSlug: string;
   busy: boolean;
   onPatch: (patch: Partial<DraftJob>) => void;
   onApprove: (publish: boolean) => void;
@@ -47,7 +47,8 @@ export function AgentDraftPanel({
   const locked = Boolean(job);
 
   return (
-    <Panel className="space-y-4 p-4 md:p-6" as="section">
+    <Card>
+      <CardContent className="flex flex-col gap-4">
       <div className="space-y-1">
         <p className="font-medium text-text-primary">Review the draft job</p>
         <p className="text-body-sm text-text-secondary">
@@ -243,7 +244,7 @@ export function AgentDraftPanel({
           <JobStatusBadge status={job.status} label={JOB_STATUS_LABELS[job.status] ?? job.status} />
           <Link
             className="text-body-sm underline"
-            href={`/company/${orgSlug}/${workspaceSlug}/jobs/${job.id}`}
+            href={jobPath(orgSlug, job.id)}
           >
             Open {job.title}
           </Link>
@@ -257,6 +258,7 @@ export function AgentDraftPanel({
           </Button>
         </div>
       )}
-    </Panel>
+    </CardContent>
+    </Card>
   );
 }
