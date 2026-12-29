@@ -16,6 +16,11 @@ export const FAQ_ITEMS = [
       "Yes. When you publish, you choose a subdomain like yourname.livefolio.me. You can change it from the dashboard before or after going live.",
   },
   {
+    question: "I already have a portfolio site. Can I use it?",
+    answer:
+      "Yes. Paste its address in your dashboard, then confirm it's yours by linking to your Livefolio from it or adding one line to its code. Press “Read my site” so your experience and projects count when you apply, and make it your primary portfolio. Recruiters then open your site from your applications. You can switch back at any time.",
+  },
+  {
     question: "What file types can I import for my resume?",
     answer:
       "Resume import supports PDF files up to 10 MB. We extract experience, education, skills, projects, and more into editable portfolio sections.",

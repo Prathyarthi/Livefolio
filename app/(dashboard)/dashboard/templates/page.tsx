@@ -86,6 +86,7 @@ export default function TemplatesPage() {
       return;
     }
 
+    const changed = templateId !== currentTemplate;
     setIsApplying(true);
     try {
       await updateTemplate.mutateAsync(templateId);
@@ -96,6 +97,7 @@ export default function TemplatesPage() {
         },
       });
       toast.success(`Template changed to ${templateId}`);
+      if (changed) router.push("/dashboard/preview");
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Failed to change template",

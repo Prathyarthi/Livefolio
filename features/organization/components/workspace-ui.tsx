@@ -30,24 +30,13 @@ export function BackLink({
   );
 }
 
-/** Monospace eyebrow label, matching the recruiters landing page. */
-export function Eyebrow({ children, className }: { children: ReactNode; className?: string }) {
-  return (
-    <p className={cn("font-mono text-xs uppercase tracking-wider text-text-secondary", className)}>
-      {children}
-    </p>
-  );
-}
-
-/** Page header: eyebrow, tight heading, short description and optional actions. */
+/** Page header: heading, short description and optional actions. */
 export function PageHeader({
-  eyebrow,
   title,
   description,
   actions,
   className,
 }: {
-  eyebrow?: ReactNode;
   title: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
@@ -55,39 +44,16 @@ export function PageHeader({
 }) {
   return (
     <header className={cn("flex flex-wrap items-end justify-between gap-4", className)}>
-      <div className="min-w-0 space-y-1.5">
-        {eyebrow ? <Eyebrow>{eyebrow}</Eyebrow> : null}
-        <h1 className="text-balance text-2xl font-semibold tracking-tight text-text-primary md:text-3xl">
+      <div className="flex min-w-0 flex-col gap-1">
+        <h1 className="text-balance text-xl font-semibold tracking-tight text-text-primary">
           {title}
         </h1>
         {description ? (
-          <p className="max-w-2xl text-body-sm text-text-secondary">{description}</p>
+          <p className="max-w-2xl text-sm text-text-secondary">{description}</p>
         ) : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </header>
-  );
-}
-
-/** Flat bordered panel without a card shadow. */
-export function Panel({
-  children,
-  className,
-  as: Tag = "div",
-}: {
-  children: ReactNode;
-  className?: string;
-  as?: "div" | "section";
-}) {
-  return (
-    <Tag
-      className={cn(
-        "rounded-[var(--radius-lg)] border border-border-default bg-surface-raised",
-        className,
-      )}
-    >
-      {children}
-    </Tag>
   );
 }
 

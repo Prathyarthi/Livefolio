@@ -43,3 +43,16 @@ export function statusForStage(stage: PipelineStage): string {
       return "rejected";
   }
 }
+
+export type StageCounts = Partial<Record<PipelineStage, number>>;
+
+/** Stages a candidate moves through. Rejected is a way out, not a step. */
+export const TRACK_STAGES = PIPELINE_STAGES.filter((stage) => stage !== "rejected");
+
+/** What the track shows, in words. */
+export function describeTrack(counts: StageCounts): string {
+  const parts = TRACK_STAGES.filter((stage) => counts[stage]).map(
+    (stage) => `${counts[stage]} ${PIPELINE_STAGE_LABELS[stage].toLowerCase()}`,
+  );
+  return parts.length > 0 ? parts.join(", ") : "No candidates in progress";
+}

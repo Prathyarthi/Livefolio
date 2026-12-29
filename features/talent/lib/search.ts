@@ -87,6 +87,13 @@ export function talentTextSearchOr(
         },
       },
     },
+    {
+      connectedPortfolio: {
+        is: {
+          OR: [{ title: contains(q) }, { description: contains(q) }],
+        },
+      },
+    },
   ];
 
   if (extraIds.length > 0) {
@@ -96,9 +103,25 @@ export function talentTextSearchOr(
   return clauses;
 }
 
+/** Location recall: the Livefolio's location, or the one read from a primary connected site. */
+export function talentLocationWhere(location: string): Prisma.PortfolioWhereInput {
+  return {
+    OR: [
+      { location: contains(location) },
+      {
+        connectedPortfolio: {
+          is: { isPrimary: true, siteProfile: { is: { location: contains(location) } } },
+        },
+      },
+    ],
+  };
+}
+
 /**
  * Custom section `items` are JSON, and project tech / article tags are
- * string arrays — Prisma `contains` does not cover those. Match them in SQL.
+ * string arrays — Prisma `contains` does not cover those. Match them in SQL,
+ * along with the details read from a connected portfolio site. Recall is
+ * deliberately wide; exact matching runs afterwards on the snapshot recruiters see.
  */
 export async function talentIdsMatchingJsonAndArrays(q: string): Promise<string[]> {
   const pattern = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
@@ -126,6 +149,20 @@ export async function talentIdsMatchingJsonAndArrays(q: string): Promise<string[
           FROM articles art
           WHERE art."portfolioId" = p.id
             AND array_to_string(art.tags, ' ') ILIKE ${pattern}
+        )
+        OR EXISTS (
+          SELECT 1
+          FROM connected_portfolios cp
+          JOIN site_profiles sp ON sp."connectedPortfolioId" = cp.id
+          WHERE cp."portfolioId" = p.id
+            AND cp."isPrimary" = true
+            AND sp."readAt" IS NOT NULL
+            AND concat_ws(
+              ' ',
+              sp.name, sp.headline, sp.summary, sp.location,
+              sp.experiences::text, sp.educations::text, sp.skills::text, sp.projects::text,
+              sp.certifications::text, sp.achievements::text, sp."customSections"::text
+            ) ILIKE ${pattern}
         )
       )
   `;

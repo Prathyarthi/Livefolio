@@ -5,6 +5,7 @@ import { absoluteUrl } from "@/lib/seo";
 
 const ROLE_LABELS: Record<string, string> = {
   admin: "an admin",
+  recruitment_lead: "a recruitment lead",
   recruiter: "a recruiter",
   hiring_manager: "a hiring manager",
 };

@@ -1,5 +1,8 @@
 import { cn } from "@/lib/utils";
 import { RecruiterSection } from "@/features/landing/components/recruiter-section";
+import { PLAN_LIMITS } from "@/lib/hiring-plans";
+
+const { pro, business } = PLAN_LIMITS;
 
 /** Visible /recruiters FAQ. Also the source for the FAQPage JSON-LD, so the markup always matches the page. */
 export const RECRUITER_FAQS = [
@@ -16,8 +19,16 @@ export const RECRUITER_FAQS = [
     a: "No. You search the applicants for each job, plus people who opted in to Talent search. Opting in is not shown on anyone’s public Livefolio.",
   },
   {
+    q: "What can agents do without asking me?",
+    a: `Read and suggest. An agent can propose new wording for a job, a task or a message, and you decide what to use. It can’t edit a job, contact anyone, or move or reject a candidate by itself, and it never sees candidates’ contact details. Pro includes ${pro.maxAgentRunsPerDay} agent runs a day, Business ${business.maxAgentRunsPerDay}.`,
+  },
+  {
+    q: "Does it work with Slack?",
+    a: "Yes. Add a Slack channel or a webhook in Settings, then use it as a step in any workflow. Workflows are on Pro and Business. Slack messages link straight to the job, and to the candidate when there is one.",
+  },
+  {
     q: "What’s on Free, Pro and Business?",
-    a: "Every plan has proof-based ranking with reasons, references you can switch on, compare, the pool gap report, pipeline and shortlist. Free is 1 seat, 1 open job and 1 workspace. Pro and Business are priced per seat and start from 1 seat. Pro adds Talent search (candidates who opted in), up to 5 workspaces with up to 5 open jobs per workspace (drafts are unlimited), teammate invites and priority support. Business adds unlimited workspaces and open jobs, priority verified-company review, onboarding help and invoice billing on request."
+    a: `Every plan has proof-based ranking with reasons, references you can switch on, compare, the pool gap report, pipeline and shortlist, plus the job board and tasks. Free is 1 seat, 1 open job and 1 workspace. Pro and Business are priced per seat and start from 1 seat. Pro adds Talent search (candidates who opted in), up to 5 workspaces with up to 5 open jobs per workspace (drafts are unlimited), reports, ${pro.maxWorkflows} workflows, ${pro.maxAgents} agents, teammate invites and priority support. Business adds unlimited workspaces and open jobs, up to ${business.maxWorkflows} workflows and ${business.maxAgents} agents, priority verified-company review, onboarding help and invoice billing on request.`,
   },
   {
     q: "Is this the same as personal Livefolio Pro?",
@@ -25,7 +36,7 @@ export const RECRUITER_FAQS = [
   },
   {
     q: "Do you offer Enterprise plans?",
-    a: "Yes. Enterprise is custom-priced for larger teams: custom seat volume, contract and invoicing, a dedicated support contact, guided onboarding, and SSO or a security review on request. Email team@livefolio.me and we’ll scope it with you.",
+    a: "Yes. Enterprise is custom-priced for larger teams: custom seat volume, contract and invoicing, a dedicated support contact and guided onboarding. Email team@livefolio.me and we’ll scope it with you.",
   },
   {
     q: "What counts as a seat?",
@@ -82,7 +93,7 @@ export function RecruiterFAQ() {
       id="faq"
       label="FAQ"
       title="Questions, answered"
-      body="How ranking, references, and hiring plans work."
+      body="How ranking, references, agents and hiring plans work."
     >
       <div className="flex flex-col gap-3 sm:hidden">
         {RECRUITER_FAQS.map((item) => (

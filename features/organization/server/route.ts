@@ -1,9 +1,10 @@
 import Elysia, { t } from "elysia";
+import { checkJobFieldDefs } from "@/features/jobs/lib/job-fields";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
+import { createDefaultJobStages } from "@/features/jobs/server/job-stages";
 import {
   isValidOrgSlug,
-  isValidWorkspaceSlug,
   sanitizeHiringSlug,
 } from "@/features/jobs/lib/slug";
 import {
@@ -15,6 +16,8 @@ import {
 } from "@/features/organization/lib/org-access";
 import {
   canManageJobs,
+  canManageWorkflows,
+  canViewReports,
   canManageOrganization,
   isAssignableOrgRole,
 } from "@/features/organization/lib/permissions";
@@ -37,10 +40,6 @@ import { sendOrgInviteEmail } from "@/features/organization/lib/invite-email";
 import { deleteOrgBrandFiles } from "@/features/uploads/server/stored-files";
 import { normalizeCompanySocialLinks } from "@/features/organization/lib/company-profile";
 import { getPublicCompany } from "@/features/organization/lib/public-company";
-import {
-  PIPELINE_STAGES,
-  type PipelineStage,
-} from "@/features/applications/lib/pipeline";
 
 function optionalTrim(value?: string | null) {
   if (value == null) return null;
@@ -55,6 +54,31 @@ function isUniqueConstraintError(error: unknown) {
     "code" in error &&
     (error as { code: unknown }).code === "P2002"
   );
+}
+
+class WorkspaceNameTakenError extends Error {
+  constructor() {
+    super("A workspace with this name already exists");
+    this.name = "WorkspaceNameTakenError";
+  }
+}
+
+/** Names are how people tell workspaces apart, so they stay unique per company. */
+async function workspaceNameTaken(
+  db: Pick<typeof prisma, "workspace">,
+  organizationId: string,
+  name: string,
+  excludeId?: string,
+) {
+  const existing = await db.workspace.findFirst({
+    where: {
+      organizationId,
+      name: { equals: name, mode: "insensitive" },
+      ...(excludeId ? { id: { not: excludeId } } : {}),
+    },
+    select: { id: true },
+  });
+  return existing !== null;
 }
 
 const memberUserSelect = {
@@ -269,7 +293,6 @@ export const organization = new Elysia({ prefix: "/organizations" })
               select: {
                 id: true,
                 name: true,
-                slug: true,
                 description: true,
                 members: {
                   where: { userId: session.userId },
@@ -371,6 +394,7 @@ export const organization = new Elysia({ prefix: "/organizations" })
             select: { id: true },
           });
 
+          await createDefaultJobStages(tx, created.id);
           await tx.organizationMember.create({
             data: {
               organizationId: created.id,
@@ -388,7 +412,7 @@ export const organization = new Elysia({ prefix: "/organizations" })
           include: {
             _count: { select: { jobs: true, members: true, workspaces: true } },
             workspaces: {
-              select: { id: true, name: true, slug: true },
+              select: { id: true, name: true },
               orderBy: { createdAt: "asc" },
             },
           },
@@ -528,6 +552,8 @@ export const organization = new Elysia({ prefix: "/organizations" })
       permissions: {
         manageOrganization: canManageOrganization(access.role),
         manageJobs: canManageJobs(access.role),
+        manageWorkflows: canManageWorkflows(access.role),
+        viewReports: canViewReports(access.role),
       },
       jobCounts: counts,
       planTier: billingProfile ? orgPlanTier(billingProfile) : ("free" as const),
@@ -540,7 +566,6 @@ export const organization = new Elysia({ prefix: "/organizations" })
         return {
           id: ws.id,
           name: ws.name,
-          slug: ws.slug,
           description: ws.description,
           customJobFields: ws.customJobFields,
           publishedJobs: stats.published,
@@ -692,7 +717,7 @@ export const organization = new Elysia({ prefix: "/organizations" })
     },
   )
 
-  .get("/:slug/workspaces/:workspaceSlug", async (ctx) => {
+  .get("/:slug/workspaces/:workspaceId", async (ctx) => {
     const session = await getSession(ctx.request);
     if (!session) {
       ctx.set.status = 401;
@@ -710,7 +735,7 @@ export const organization = new Elysia({ prefix: "/organizations" })
 
     const access = await requireWorkspaceAccess(
       org.id,
-      ctx.params.workspaceSlug,
+      ctx.params.workspaceId,
       session.userId,
     );
     if (!access) {
@@ -741,7 +766,6 @@ export const organization = new Elysia({ prefix: "/organizations" })
     return {
       id: access.workspace.id,
       name: access.workspace.name,
-      slug: access.workspace.slug,
       description: access.workspace.description,
       customJobFields: access.workspace.customJobFields,
       organization: org,
@@ -761,440 +785,6 @@ export const organization = new Elysia({ prefix: "/organizations" })
       return { error: "Organization not found" };
     }
     return company;
-  })
-
-  .get("/:slug/dashboard", async (ctx) => {
-    const session = await getSession(ctx.request);
-    if (!session) {
-      ctx.set.status = 401;
-      return { error: "Unauthorized" };
-    }
-
-    const access = await getMembershipByOrgSlug(ctx.params.slug, session.userId);
-    if (!access) {
-      ctx.set.status = 404;
-      return { error: "Organization not found" };
-    }
-
-    const workspaces = await listAccessibleWorkspaces(
-      access.organization.id,
-      session.userId,
-      access.role,
-    );
-    const workspaceIds = workspaces.map((ws) => ws.id);
-
-    const greetingUser = await prisma.user.findUnique({
-      where: { id: session.userId },
-      select: { name: true },
-    });
-    const greetingName =
-      (greetingUser?.name || session.name || "")
-        .trim()
-        .split(/\s+/)[0] || null;
-
-    const permissions = {
-      manageOrganization: canManageOrganization(access.role),
-    };
-    const organization = {
-      id: access.organization.id,
-      name: access.organization.name,
-      slug: access.organization.slug,
-    };
-
-    const emptyMetrics = {
-      workspaces: workspaceIds.length,
-      openRoles: 0,
-      totalJobs: 0,
-      applicants: 0,
-      hired: 0,
-    };
-
-    if (workspaceIds.length === 0) {
-      return {
-        greetingName,
-        organization,
-        metrics: emptyMetrics,
-        workspaces: [],
-        permissions,
-      };
-    }
-
-    const jobWhere = {
-      organizationId: access.organization.id,
-      workspaceId: { in: workspaceIds },
-    };
-
-    const [allJobsForStats, newStageByJob, hiredCount] = await Promise.all([
-      prisma.job.findMany({
-        where: jobWhere,
-        select: {
-          id: true,
-          workspaceId: true,
-          status: true,
-          _count: { select: { applications: true } },
-        },
-      }),
-      prisma.application.groupBy({
-        by: ["jobId"],
-        where: { job: jobWhere, stage: "new" },
-        _count: { _all: true },
-      }),
-      prisma.application.count({
-        where: { job: jobWhere, stage: "hired" },
-      }),
-    ]);
-
-    const workspaceStats = new Map<
-      string,
-      {
-        published: number;
-        totalJobs: number;
-        applicants: number;
-        needsReview: number;
-      }
-    >();
-    for (const id of workspaceIds) {
-      workspaceStats.set(id, {
-        published: 0,
-        totalJobs: 0,
-        applicants: 0,
-        needsReview: 0,
-      });
-    }
-    const jobWorkspaceId = new Map(
-      allJobsForStats.map((job) => [job.id, job.workspaceId]),
-    );
-    for (const job of allJobsForStats) {
-      const stats = workspaceStats.get(job.workspaceId);
-      if (!stats) continue;
-      stats.totalJobs += 1;
-      stats.applicants += job._count.applications;
-      if (job.status === "published") stats.published += 1;
-    }
-    for (const row of newStageByJob) {
-      const wsId = jobWorkspaceId.get(row.jobId);
-      if (!wsId) continue;
-      const stats = workspaceStats.get(wsId);
-      if (stats) stats.needsReview += row._count._all;
-    }
-
-    const workspaceRows = workspaces.map((ws) => {
-      const stats = workspaceStats.get(ws.id) ?? {
-        published: 0,
-        totalJobs: 0,
-        applicants: 0,
-        needsReview: 0,
-      };
-      return {
-        id: ws.id,
-        name: ws.name,
-        slug: ws.slug,
-        description: ws.description,
-        publishedJobs: stats.published,
-        totalJobs: stats.totalJobs,
-        applicants: stats.applicants,
-        needsReview: stats.needsReview,
-      };
-    });
-
-    const metrics = workspaceRows.reduce(
-      (acc, ws) => {
-        acc.openRoles += ws.publishedJobs;
-        acc.totalJobs += ws.totalJobs;
-        acc.applicants += ws.applicants;
-        return acc;
-      },
-      { ...emptyMetrics, hired: hiredCount },
-    );
-
-    return {
-      greetingName,
-      organization,
-      metrics,
-      workspaces: workspaceRows,
-      permissions,
-    };
-  })
-
-  .get("/:slug/workspaces/:workspaceSlug/dashboard", async (ctx) => {
-    const session = await getSession(ctx.request);
-    if (!session) {
-      ctx.set.status = 401;
-      return { error: "Unauthorized" };
-    }
-
-    const org = await prisma.organization.findUnique({
-      where: { slug: ctx.params.slug },
-      select: { id: true, slug: true, name: true },
-    });
-    if (!org) {
-      ctx.set.status = 404;
-      return { error: "Organization not found" };
-    }
-
-    const access = await requireWorkspaceAccess(
-      org.id,
-      ctx.params.workspaceSlug,
-      session.userId,
-    );
-    if (!access) {
-      ctx.set.status = 404;
-      return { error: "Workspace not found" };
-    }
-
-    const workspaceId = access.workspace.id;
-    const now = new Date();
-    const startOfTodayUtc = new Date(
-      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
-    );
-    const fourteenDaysAgo = new Date(startOfTodayUtc);
-    fourteenDaysAgo.setUTCDate(fourteenDaysAgo.getUTCDate() - 13);
-    const sevenDaysAgo = new Date(startOfTodayUtc);
-    sevenDaysAgo.setUTCDate(sevenDaysAgo.getUTCDate() - 6);
-    const previousWeekStart = new Date(startOfTodayUtc);
-    previousWeekStart.setUTCDate(previousWeekStart.getUTCDate() - 13);
-    const previousWeekEnd = new Date(startOfTodayUtc);
-    previousWeekEnd.setUTCDate(previousWeekEnd.getUTCDate() - 6);
-
-    const jobWhere = { workspaceId };
-    const appWhere = { job: { workspaceId } };
-
-    const [
-      stageGroups,
-      recentApps,
-      thisWeekCount,
-      lastWeekCount,
-      newThisWeek,
-      newLastWeek,
-      newestNewApplicants,
-      jobs,
-      jobStageGroups,
-      greetingUser,
-    ] = await Promise.all([
-      prisma.application.groupBy({
-        by: ["stage"],
-        where: appWhere,
-        _count: { _all: true },
-      }),
-      prisma.application.findMany({
-        where: {
-          ...appWhere,
-          submittedAt: { gte: fourteenDaysAgo },
-        },
-        select: { submittedAt: true },
-      }),
-      prisma.application.count({
-        where: {
-          ...appWhere,
-          submittedAt: { gte: sevenDaysAgo },
-        },
-      }),
-      prisma.application.count({
-        where: {
-          ...appWhere,
-          submittedAt: {
-            gte: previousWeekStart,
-            lt: previousWeekEnd,
-          },
-        },
-      }),
-      prisma.application.count({
-        where: {
-          ...appWhere,
-          stage: "new",
-          submittedAt: { gte: sevenDaysAgo },
-        },
-      }),
-      prisma.application.count({
-        where: {
-          ...appWhere,
-          stage: "new",
-          submittedAt: {
-            gte: previousWeekStart,
-            lt: previousWeekEnd,
-          },
-        },
-      }),
-      prisma.application.findMany({
-        where: { ...appWhere, stage: "new" },
-        orderBy: { submittedAt: "desc" },
-        take: 6,
-        select: {
-          id: true,
-          submittedAt: true,
-          jobId: true,
-          job: { select: { id: true, title: true } },
-          user: { select: { name: true } },
-        },
-      }),
-      prisma.job.findMany({
-        where: jobWhere,
-        orderBy: [{ updatedAt: "desc" }],
-        take: 20,
-        select: {
-          id: true,
-          title: true,
-          status: true,
-          updatedAt: true,
-          publishedAt: true,
-          _count: { select: { applications: true } },
-        },
-      }),
-      prisma.application.groupBy({
-        by: ["jobId", "stage"],
-        where: {
-          job: { workspaceId, status: "published" },
-        },
-        _count: { _all: true },
-      }),
-      prisma.user.findUnique({
-        where: { id: session.userId },
-        select: { name: true },
-      }),
-    ]);
-
-    const pipeline: Record<PipelineStage, number> = {
-      new: 0,
-      reviewing: 0,
-      shortlisted: 0,
-      interview: 0,
-      offer: 0,
-      hired: 0,
-      rejected: 0,
-    };
-    let totalApplicants = 0;
-    for (const row of stageGroups) {
-      const n = row._count._all;
-      totalApplicants += n;
-      if ((PIPELINE_STAGES as readonly string[]).includes(row.stage)) {
-        pipeline[row.stage as PipelineStage] = n;
-      }
-    }
-
-    const needsReview = pipeline.new;
-    const inPipeline =
-      pipeline.reviewing + pipeline.shortlisted + pipeline.interview;
-    const offersHired = pipeline.offer + pipeline.hired;
-
-    function deltaPct(current: number, previous: number): number | null {
-      if (previous === 0) return current > 0 ? 100 : null;
-      return Math.round(((current - previous) / previous) * 100);
-    }
-
-    const trendMap = new Map<string, number>();
-    for (let i = 0; i < 14; i++) {
-      const d = new Date(fourteenDaysAgo);
-      d.setUTCDate(fourteenDaysAgo.getUTCDate() + i);
-      const key = d.toISOString().slice(0, 10);
-      trendMap.set(key, 0);
-    }
-    for (const app of recentApps) {
-      const key = app.submittedAt.toISOString().slice(0, 10);
-      if (trendMap.has(key)) {
-        trendMap.set(key, (trendMap.get(key) ?? 0) + 1);
-      }
-    }
-    const trend = Array.from(trendMap.entries()).map(([date, count]) => ({
-      date,
-      count,
-    }));
-
-    type AttentionItem = {
-      id: string;
-      kind: "new_applicant" | "quiet_job";
-      title: string;
-      subtitle: string;
-      href: string;
-      submittedAt?: string;
-    };
-
-    const workspaceSlug = access.workspace.slug;
-    const orgSlug = org.slug;
-    const attention: AttentionItem[] = [];
-
-    for (const app of newestNewApplicants) {
-      attention.push({
-        id: `app-${app.id}`,
-        kind: "new_applicant",
-        title: app.user.name,
-        subtitle: app.job.title,
-        href: `/company/${orgSlug}/${workspaceSlug}/jobs/${app.jobId}/applicants/${app.id}`,
-        submittedAt: app.submittedAt.toISOString(),
-      });
-    }
-
-    const stagesByJob = new Map<string, Map<string, number>>();
-    for (const row of jobStageGroups) {
-      let stages = stagesByJob.get(row.jobId);
-      if (!stages) {
-        stages = new Map();
-        stagesByJob.set(row.jobId, stages);
-      }
-      stages.set(row.stage, row._count._all);
-    }
-
-    const quietJobs = jobs
-      .filter((job) => job.status === "published")
-      .filter((job) => {
-        if (job._count.applications === 0) return true;
-        const stages = stagesByJob.get(job.id);
-        if (!stages) return true;
-        const nonNew = [...stages.entries()].some(
-          ([stage, count]) => stage !== "new" && count > 0,
-        );
-        return !nonNew;
-      })
-      .slice(0, 4);
-
-    for (const job of quietJobs) {
-      if (attention.length >= 8) break;
-      const empty = job._count.applications === 0;
-      attention.push({
-        id: `job-${job.id}`,
-        kind: "quiet_job",
-        title: job.title,
-        subtitle: empty
-          ? "Published · no applicants yet"
-          : `All ${job._count.applications} still in Needs review`,
-        href: `/company/${orgSlug}/${workspaceSlug}/jobs/${job.id}/applicants`,
-      });
-    }
-
-    const dashboardJobs = jobs.slice(0, 6).map((job) => ({
-      id: job.id,
-      title: job.title,
-      status: job.status,
-      applicantCount: job._count.applications,
-      updatedAt: job.updatedAt.toISOString(),
-      publishedAt: job.publishedAt?.toISOString() ?? null,
-    }));
-
-    const greetingName =
-      (greetingUser?.name || session.name || "")
-        .trim()
-        .split(/\s+/)[0] || null;
-
-    return {
-      greetingName,
-      workspace: {
-        id: access.workspace.id,
-        name: access.workspace.name,
-        slug: access.workspace.slug,
-        description: access.workspace.description,
-      },
-      metrics: {
-        totalApplicants,
-        needsReview,
-        inPipeline,
-        offersHired,
-        applicantsDeltaPct: deltaPct(thisWeekCount, lastWeekCount),
-        needsReviewDeltaPct: deltaPct(newThisWeek, newLastWeek),
-      },
-      trend,
-      pipeline,
-      attention: attention.slice(0, 8),
-      jobs: dashboardJobs,
-    };
   })
 
   .post(
@@ -1235,14 +825,6 @@ export const organization = new Elysia({ prefix: "/organizations" })
         return { error: "Workspace name is required" };
       }
 
-      const requestedSlug = ctx.body.slug
-        ? sanitizeHiringSlug(ctx.body.slug)
-        : sanitizeHiringSlug(name);
-      if (!isValidWorkspaceSlug(requestedSlug)) {
-        ctx.set.status = 400;
-        return { error: "Invalid workspace slug" };
-      }
-
       const ownersAndAdmins = await prisma.organizationMember.findMany({
         where: {
           organizationId: org.id,
@@ -1261,31 +843,20 @@ export const organization = new Elysia({ prefix: "/organizations" })
             throw new OrgPlanLimitError("workspace", org.slug, entitlement.tier);
           }
 
-          const slugTaken = await tx.workspace.findUnique({
-            where: {
-              organizationId_slug: {
-                organizationId: org.id,
-                slug: requestedSlug,
-              },
-            },
-            select: { id: true },
-          });
-          if (slugTaken) {
-            const error = new Error("WORKSPACE_SLUG_TAKEN");
-            error.name = "WORKSPACE_SLUG_TAKEN";
-            throw error;
+          if (await workspaceNameTaken(tx, org.id, name)) {
+            throw new WorkspaceNameTakenError();
           }
 
           return tx.workspace.create({
             data: {
               organizationId: org.id,
               name,
-              slug: requestedSlug,
               description: optionalTrim(ctx.body.description),
               members: {
                 create: ownersAndAdmins.map((row) => ({ userId: row.userId })),
               },
             },
+            select: { id: true, name: true, description: true },
           });
         });
       } catch (error) {
@@ -1293,12 +864,9 @@ export const organization = new Elysia({ prefix: "/organizations" })
           ctx.set.status = error.status;
           return error.toBody();
         }
-        if (
-          isUniqueConstraintError(error) ||
-          (error instanceof Error && error.name === "WORKSPACE_SLUG_TAKEN")
-        ) {
+        if (error instanceof WorkspaceNameTakenError) {
           ctx.set.status = 409;
-          return { error: "This workspace slug is already in use" };
+          return { error: error.message };
         }
         throw error;
       }
@@ -1306,14 +874,13 @@ export const organization = new Elysia({ prefix: "/organizations" })
     {
       body: t.Object({
         name: t.String({ minLength: 1, maxLength: 120 }),
-        slug: t.Optional(t.String({ maxLength: 60 })),
         description: t.Optional(t.String({ maxLength: 5000 })),
       }),
     },
   )
 
   .patch(
-    "/:slug/workspaces/:workspaceSlug",
+    "/:slug/workspaces/:workspaceId",
     async (ctx) => {
       const session = await getSession(ctx.request);
       if (!session) {
@@ -1336,83 +903,60 @@ export const organization = new Elysia({ prefix: "/organizations" })
         return { error: "Forbidden" };
       }
 
-      const workspace = await prisma.workspace.findUnique({
-        where: {
-          organizationId_slug: {
-            organizationId: org.id,
-            slug: ctx.params.workspaceSlug,
-          },
-        },
+      const workspace = await prisma.workspace.findFirst({
+        where: { id: ctx.params.workspaceId, organizationId: org.id },
       });
       if (!workspace) {
         ctx.set.status = 404;
         return { error: "Workspace not found" };
       }
 
-      const nextSlug =
-        ctx.body.slug !== undefined
-          ? sanitizeHiringSlug(ctx.body.slug)
-          : undefined;
-      if (nextSlug !== undefined && !isValidWorkspaceSlug(nextSlug)) {
+      const nextName = ctx.body.name?.trim();
+      if (nextName !== undefined && !nextName) {
         ctx.set.status = 400;
-        return { error: "Invalid workspace slug" };
+        return { error: "Workspace name is required" };
+      }
+      if (
+        nextName &&
+        nextName !== workspace.name &&
+        (await workspaceNameTaken(prisma, org.id, nextName, workspace.id))
+      ) {
+        ctx.set.status = 409;
+        return { error: new WorkspaceNameTakenError().message };
       }
 
-      if (nextSlug !== undefined && nextSlug !== workspace.slug) {
-        const slugTaken = await prisma.workspace.findUnique({
-          where: {
-            organizationId_slug: {
-              organizationId: org.id,
-              slug: nextSlug,
-            },
-          },
-          select: { id: true },
-        });
-        if (slugTaken) {
-          ctx.set.status = 409;
-          return { error: "This workspace slug is already in use" };
-        }
+      const jobFields =
+        ctx.body.customJobFields === undefined
+          ? null
+          : checkJobFieldDefs(workspace.customJobFields, ctx.body.customJobFields);
+      if (jobFields && !jobFields.ok) {
+        ctx.set.status = 400;
+        return { error: jobFields.error };
       }
 
-      try {
-        const updated = await prisma.workspace.update({
-          where: { id: workspace.id },
-          data: {
-            ...(ctx.body.name !== undefined
-              ? { name: ctx.body.name.trim() }
-              : {}),
-            ...(ctx.body.description !== undefined
-              ? { description: optionalTrim(ctx.body.description) }
-              : {}),
-            ...(nextSlug && nextSlug !== workspace.slug
-              ? { slug: nextSlug }
-              : {}),
-            ...(ctx.body.customJobFields !== undefined
-              ? { customJobFields: ctx.body.customJobFields }
-              : {}),
-          },
-        });
-
-        return updated;
-      } catch (error) {
-        if (isUniqueConstraintError(error)) {
-          ctx.set.status = 409;
-          return { error: "This workspace slug is already in use" };
-        }
-        throw error;
-      }
+      const updated = await prisma.workspace.update({
+        where: { id: workspace.id },
+        data: {
+          ...(nextName ? { name: nextName } : {}),
+          ...(ctx.body.description !== undefined
+            ? { description: optionalTrim(ctx.body.description) }
+            : {}),
+          ...(jobFields ? { customJobFields: jobFields.fields } : {}),
+        },
+        select: { id: true, name: true, description: true, customJobFields: true },
+      });
+      return updated;
     },
     {
       body: t.Object({
         name: t.Optional(t.String({ minLength: 1, maxLength: 120 })),
-        slug: t.Optional(t.String({ maxLength: 60 })),
         description: t.Optional(t.Nullable(t.String({ maxLength: 5000 }))),
         customJobFields: t.Optional(t.Any()),
       }),
     },
   )
 
-  .get("/:slug/workspaces/:workspaceSlug/members", async (ctx) => {
+  .get("/:slug/workspaces/:workspaceId/members", async (ctx) => {
     const session = await getSession(ctx.request);
     if (!session) {
       ctx.set.status = 401;
@@ -1430,7 +974,7 @@ export const organization = new Elysia({ prefix: "/organizations" })
 
     const access = await requireWorkspaceAccess(
       org.id,
-      ctx.params.workspaceSlug,
+      ctx.params.workspaceId,
       session.userId,
     );
     if (!access) {
@@ -1471,7 +1015,7 @@ export const organization = new Elysia({ prefix: "/organizations" })
   })
 
   .post(
-    "/:slug/workspaces/:workspaceSlug/members",
+    "/:slug/workspaces/:workspaceId/members",
     async (ctx) => {
       const session = await getSession(ctx.request);
       if (!session) {
@@ -1494,13 +1038,8 @@ export const organization = new Elysia({ prefix: "/organizations" })
         return { error: "Forbidden" };
       }
 
-      const workspace = await prisma.workspace.findUnique({
-        where: {
-          organizationId_slug: {
-            organizationId: org.id,
-            slug: ctx.params.workspaceSlug,
-          },
-        },
+      const workspace = await prisma.workspace.findFirst({
+        where: { id: ctx.params.workspaceId, organizationId: org.id },
         select: { id: true },
       });
       if (!workspace) {
@@ -1599,7 +1138,7 @@ export const organization = new Elysia({ prefix: "/organizations" })
   )
 
   .delete(
-    "/:slug/workspaces/:workspaceSlug/members/:memberId",
+    "/:slug/workspaces/:workspaceId/members/:memberId",
     async (ctx) => {
       const session = await getSession(ctx.request);
       if (!session) {
@@ -1622,13 +1161,8 @@ export const organization = new Elysia({ prefix: "/organizations" })
         return { error: "Forbidden" };
       }
 
-      const workspace = await prisma.workspace.findUnique({
-        where: {
-          organizationId_slug: {
-            organizationId: org.id,
-            slug: ctx.params.workspaceSlug,
-          },
-        },
+      const workspace = await prisma.workspace.findFirst({
+        where: { id: ctx.params.workspaceId, organizationId: org.id },
         select: { id: true },
       });
       if (!workspace) {

@@ -20,6 +20,11 @@ describe("repairLegacyEmphasis", () => {
   test("leaves balanced markers and code alone", () => {
     expect(repairLegacyEmphasis("**Hello** there")).toBe("**Hello** there");
     expect(repairLegacyEmphasis("**_Co-founder_**")).toBe("**_Co-founder_**");
+    expect(repairLegacyEmphasis("**What you will do**")).toBe("**What you will do**");
+    expect(repairLegacyEmphasis("a **b c** d **e f** g")).toBe("a **b c** d **e f** g");
+    expect(repairLegacyEmphasis("**run `npm i` first**")).toBe("**run `npm i` first**");
+    expect(repairLegacyEmphasis("Hello** and World** too")).toBe("**Hello** and **World** too");
+    expect(repairLegacyEmphasis("**one two**\nHello** there")).toBe("**one two**\n**Hello** there");
     expect(repairLegacyEmphasis("`Hello**` and Hello**")).toBe(
       "`Hello**` and **Hello**",
     );
