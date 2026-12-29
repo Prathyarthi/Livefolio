@@ -2,38 +2,24 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Copy, Lock, Mail, Plus, Sparkles, Trash2 } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
-import { Field, FieldLabel, FieldTitle } from "@/components/ui/field";
-import { Card, CardContent } from "@/components/ui/card";
-import { Spinner } from "@/components/ui/spinner";
+import { Field, FieldLabel } from "@/components/ui/field";
 import {
   PageHeader,
   PageSkeleton,
+  QueryError,
 } from "@/features/organization/components/workspace-ui";
 import {
   WorkspaceSelect,
   useWorkspaceParam,
 } from "@/features/organization/components/workspace-select";
-import { jobPath, newJobPath } from "@/features/organization/lib/paths";
+import { newJobPath } from "@/features/organization/lib/paths";
 import { useOrganization } from "@/features/organization/api/use-organization";
 import { useCurrent } from "@/features/auth/api/use-current";
-import { useCreateJob, type Job } from "@/features/jobs/api/use-jobs";
+import { useCreateJob, useUpdateJob, type Job } from "@/features/jobs/api/use-jobs";
 import {
   useAgentConfig,
   useDraftJob,
@@ -42,33 +28,50 @@ import {
   type ShortlistResponse,
 } from "@/features/agent-hiring/api/use-agent-hiring";
 import { draftToJobInput, type DraftJob } from "@/features/agent-hiring/lib/brief";
-import { draftInvite, type ShortlistCandidate } from "@/features/agent-hiring/lib/shortlist";
+import {
+  candidateKey,
+  draftInvite,
+  type ShortlistCandidate,
+} from "@/features/agent-hiring/lib/shortlist";
 import {
   agentSessionKey,
   clearAgentSession,
+  jobStillExists,
   readAgentSession,
   writeAgentSession,
   type AgentInvite,
   type AgentJobRef,
   type AgentSession,
 } from "@/features/agent-hiring/lib/session";
-
-type Invite = AgentInvite;
+import { AgentBriefPanel } from "@/features/agent-hiring/components/agent-brief-panel";
+import { AgentDraftPanel } from "@/features/agent-hiring/components/agent-draft-panel";
+import { AgentProgress } from "@/features/agent-hiring/components/agent-progress";
+import { AgentShortlistPanel } from "@/features/agent-hiring/components/agent-shortlist-panel";
 
 const EMPTY_SESSION: AgentSession = {
   brief: "",
   draft: null,
   job: null,
+  includeReferences: false,
   result: null,
   selected: {},
   invites: {},
 };
 
 function errorInfo(error: unknown) {
-  const e = error as { message?: string; upgradeRequired?: boolean; upgradeOrgSlug?: string };
+  const e = error as { message?: string; upgradeRequired?: boolean };
   return {
     message: e?.message ?? "Something went wrong",
     upgradeRequired: e?.upgradeRequired === true,
+  };
+}
+
+function rememberJob(created: Job): AgentJobRef {
+  return {
+    id: created.id,
+    title: created.title,
+    slug: created.slug,
+    status: created.status,
   };
 }
 
@@ -86,7 +89,7 @@ export function AgentHiringPage() {
     <div className="mx-auto w-full max-w-5xl space-y-6 p-4 md:p-8">
       <PageHeader
         title="Hiring agent"
-        description="Write what you need in plain words. The agent drafts the job for you to approve, then finds people who opted in to be found for this role, and drafts invites you send yourself."
+        description="Write what you need. The agent drafts the job, ranks people on proof of work, and prepares invites for you to send yourself."
       />
       {workspaces.length === 0 ? (
         <p className="text-body-sm text-text-secondary">
@@ -130,17 +133,21 @@ function AgentHiringFlow({
   const config = useAgentConfig();
   const draftJob = useDraftJob(orgSlug, workspaceId);
   const createJob = useCreateJob(orgSlug);
+  const updateJob = useUpdateJob(orgSlug);
   const shortlist = useShortlist(orgSlug, workspaceId);
   const sendInvite = useSendInvite(orgSlug, workspaceId);
 
   const sessionKey = agentSessionKey(orgSlug, workspaceId);
+  const generation = useRef(0);
   const [ready, setReady] = useState(false);
   const [brief, setBrief] = useState("");
   const [draft, setDraft] = useState<DraftJob | null>(null);
   const [job, setJob] = useState<AgentJobRef | null>(null);
+  const [includeReferences, setIncludeReferences] = useState(false);
   const [result, setResult] = useState<ShortlistResponse | null>(null);
   const [selected, setSelected] = useState<Record<string, boolean>>({});
-  const [invites, setInvites] = useState<Record<string, Invite>>({});
+  const [invites, setInvites] = useState<Record<string, AgentInvite>>({});
+  const [searchError, setSearchError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -152,22 +159,16 @@ function AgentHiringFlow({
       }
 
       let jobRef = saved.job;
-      // Deleting the job elsewhere left the tab session locked on a dead job id.
       if (jobRef) {
-        try {
-          const res = await fetch(`/api/jobs/id/${jobRef.id}`, { cache: "no-store" });
-          if (!res.ok) {
-            jobRef = null;
-          }
-        } catch {
-          jobRef = null;
-        }
+        const exists = await jobStillExists(jobRef.id);
+        if (exists === "missing") jobRef = null;
       }
 
       if (cancelled) return;
       setBrief(saved.brief);
       setDraft(saved.draft);
       setJob(jobRef);
+      setIncludeReferences(saved.includeReferences);
       setResult(jobRef ? saved.result : null);
       setSelected(jobRef ? saved.selected : {});
       setInvites(jobRef ? saved.invites : {});
@@ -176,6 +177,7 @@ function AgentHiringFlow({
           brief: saved.brief,
           draft: saved.draft,
           job: null,
+          includeReferences: saved.includeReferences,
           result: null,
           selected: {},
           invites: {},
@@ -191,36 +193,68 @@ function AgentHiringFlow({
 
   useEffect(() => {
     if (!ready) return;
-    writeAgentSession(sessionKey, { brief, draft, job, result, selected, invites });
-  }, [ready, sessionKey, brief, draft, job, result, selected, invites]);
-
-  function rememberJob(created: Job): AgentJobRef {
-    return {
-      id: created.id,
-      title: created.title,
-      slug: created.slug,
-      status: created.status,
-    };
-  }
+    writeAgentSession(sessionKey, {
+      brief,
+      draft,
+      job,
+      includeReferences,
+      result,
+      selected,
+      invites,
+    });
+  }, [ready, sessionKey, brief, draft, job, includeReferences, result, selected, invites]);
 
   function startOver() {
+    generation.current += 1;
     clearAgentSession(sessionKey);
     setBrief(EMPTY_SESSION.brief);
     setDraft(EMPTY_SESSION.draft);
     setJob(EMPTY_SESSION.job);
+    setIncludeReferences(EMPTY_SESSION.includeReferences);
     setResult(EMPTY_SESSION.result);
     setSelected(EMPTY_SESSION.selected);
     setInvites(EMPTY_SESSION.invites);
+    setSearchError(null);
   }
 
   const llmOff = config.data ? !config.data.llmConfigured : false;
+  const finding = createJob.isPending || shortlist.isPending;
 
   async function handleDraft() {
+    const token = generation.current;
     try {
       const res = await draftJob.mutateAsync(brief);
+      if (token !== generation.current) return;
       setDraft(res.draft);
     } catch (error) {
+      if (token !== generation.current) return;
       toast.error(errorInfo(error).message);
+    }
+  }
+
+  async function runShortlist(jobId: string, references = includeReferences) {
+    const token = generation.current;
+    setSearchError(null);
+    try {
+      const res = await shortlist.mutateAsync({
+        jobId,
+        includeReferences: references,
+      });
+      if (token !== generation.current) return;
+      setResult(res);
+      setSelected((prev) => {
+        const next: Record<string, boolean> = {};
+        for (const candidate of res.candidates) {
+          const key = candidateKey(candidate);
+          if (prev[key]) next[key] = true;
+        }
+        return next;
+      });
+    } catch (error) {
+      if (token !== generation.current) return;
+      const message = errorInfo(error).message;
+      setSearchError(message);
+      toast.error(message);
     }
   }
 
@@ -230,6 +264,7 @@ function AgentHiringFlow({
       toast.error("Add a title and a summary first.");
       return;
     }
+    const token = generation.current;
     try {
       const created = await createJob.mutateAsync({
         ...draftToJobInput({
@@ -239,10 +274,31 @@ function AgentHiringFlow({
         workspaceId,
         status: publish ? "published" : "draft",
       });
+      if (token !== generation.current) return;
       setJob(rememberJob(created));
       toast.success(publish ? "Job published" : "Draft saved");
-      const res = await shortlist.mutateAsync(created.id);
-      setResult(res);
+      await runShortlist(created.id);
+    } catch (error) {
+      if (token !== generation.current) return;
+      const info = errorInfo(error);
+      toast.error(
+        info.message,
+        info.upgradeRequired
+          ? { action: { label: "Upgrade", onClick: () => router.push(`/company/${orgSlug}/billing`) } }
+          : undefined,
+      );
+    }
+  }
+
+  async function handlePublish() {
+    if (!job) return;
+    try {
+      const updated = await updateJob.mutateAsync({
+        id: job.id,
+        data: { status: "published" },
+      });
+      setJob(rememberJob(updated));
+      toast.success("Job published");
     } catch (error) {
       const info = errorInfo(error);
       toast.error(
@@ -254,60 +310,67 @@ function AgentHiringFlow({
     }
   }
 
-  function key(c: ShortlistCandidate) {
-    return `${c.source}:${c.ref}`;
+  function makeInvite(candidate: ShortlistCandidate): AgentInvite | null {
+    if (!job) return null;
+    return draftInvite({
+      candidateName: candidate.name,
+      source: candidate.source,
+      jobTitle: job.title,
+      orgName: org?.name ?? "our team",
+      jobUrl: `${window.location.origin}/jobs/${job.slug}`,
+      reasons: candidate.reasons,
+      senderName: user?.name ?? "",
+    });
   }
 
-  function draftInvites() {
-    if (!result || !job) return;
-    const next: Record<string, Invite> = { ...invites };
-    for (const c of result.candidates) {
-      const k = key(c);
-      if (!selected[k] || next[k]) continue;
-      next[k] = draftInvite({
-        candidateName: c.name,
-        source: c.source,
-        jobTitle: job.title,
-        orgName: org?.name ?? "our team",
-        jobUrl: `${window.location.origin}/jobs/${job.slug}`,
-        reasons: c.reasons,
-        senderName: user?.name ?? "",
-      });
-    }
-    setInvites(next);
+  function handleSelect(candidate: ShortlistCandidate, value: boolean) {
+    const key = candidateKey(candidate);
+    setSelected((prev) => ({ ...prev, [key]: value }));
+    if (!value) return;
+    setInvites((prev) => {
+      if (prev[key]) return prev;
+      const invite = makeInvite(candidate);
+      return invite ? { ...prev, [key]: invite } : prev;
+    });
   }
 
-  async function send(c: ShortlistCandidate) {
+  async function send(candidate: ShortlistCandidate) {
     if (!job) return;
-    const inv = invites[key(c)];
+    const key = candidateKey(candidate);
+    const inv = invites[key];
+    if (!inv) {
+      toast.error("Draft the invite before sending.");
+      return;
+    }
     try {
       await sendInvite.mutateAsync({
         jobId: job.id,
-        source: c.source,
-        ref: c.ref,
+        source: candidate.source,
+        ref: candidate.ref,
         subject: inv.subject,
         body: inv.body,
       });
-      setInvites((prev) => ({ ...prev, [key(c)]: { ...inv, sent: true } }));
-      toast.success(`Invite sent to ${c.name}`);
+      setInvites((prev) => ({ ...prev, [key]: { ...inv, sent: true } }));
+      toast.success(`Invite sent to ${candidate.name}`);
     } catch (error) {
       toast.error(errorInfo(error).message);
     }
   }
 
-  function patchDraft(patch: Partial<DraftJob>) {
-    setDraft((prev) => (prev ? { ...prev, ...patch } : prev));
-  }
-
-  const selectedCount = Object.values(selected).filter(Boolean).length;
-
   if (!ready) return <PageSkeleton />;
 
   return (
     <>
+      {config.isError ? (
+        <QueryError
+          error={config.error}
+          fallback="Could not check whether the hiring agent is ready."
+          onRetry={() => void config.refetch()}
+        />
+      ) : null}
+
       {llmOff ? (
         <Alert>
-          <Sparkles className="size-4" />
           <AlertTitle>Hiring agent is not configured</AlertTitle>
           <AlertDescription>
             <p>
@@ -321,346 +384,89 @@ function AgentHiringFlow({
         </Alert>
       ) : null}
 
-      {/* Step 1: describe */}
-      <Card>
-        <CardContent className="flex flex-col gap-3">
-          <Label htmlFor="brief">1. What do you need?</Label>
-          <Textarea
-            id="brief"
-            rows={4}
-            value={brief}
-            maxLength={4000}
-            onChange={(e) => setBrief(e.target.value)}
-            placeholder="e.g. Need someone to fix our onboarding drop-off. Remote, mid-level."
-            disabled={llmOff || Boolean(job)}
-          />
-          <div className="flex flex-wrap items-center gap-3">
-          <Button
-            onClick={handleDraft}
-            disabled={llmOff || draftJob.isPending || brief.trim().length < 12 || Boolean(job)}
-          >
-            {draftJob.isPending ? "Drafting…" : draft ? "Redraft" : "Draft the job"}
+      <AgentBriefPanel
+        brief={brief}
+        onBrief={setBrief}
+        onDraft={() => void handleDraft()}
+        drafting={draftJob.isPending}
+        disabled={llmOff || config.isPending || config.isError}
+        locked={Boolean(job)}
+        canStartOver={Boolean(brief || draft || job || result)}
+        onStartOver={startOver}
+      />
+
+      {draftJob.isPending ? (
+        <AgentProgress
+          title="Drafting the role from your brief"
+          steps={["Read the brief", "Write the job title and description", "Pull out requirements"]}
+          activeIndex={1}
+        />
+      ) : null}
+
+      {draft && !draftJob.isPending ? (
+        <AgentDraftPanel
+          draft={draft}
+          job={job}
+          orgSlug={orgSlug}
+          busy={finding}
+          publishing={updateJob.isPending}
+          onPatch={(patch) => setDraft((prev) => (prev ? { ...prev, ...patch } : prev))}
+          onApprove={(publish) => void handleApprove(publish)}
+          onPublish={() => void handlePublish()}
+          onRerun={() => job && void runShortlist(job.id)}
+        />
+      ) : null}
+
+      {finding ? (
+        <AgentProgress
+          title={createJob.isPending ? "Saving the job, then ranking people" : "Ranking people for this role"}
+          steps={[
+            "Save the job and extract the search profile",
+            "Find applicants and people who opted in",
+            "Rank on skills, proof of work, and references",
+          ]}
+          activeIndex={createJob.isPending ? 0 : 1}
+        />
+      ) : null}
+
+      {job && searchError && !result && !finding ? (
+        <QueryError
+          error={new Error(searchError)}
+          fallback="Could not find people for this job."
+          onRetry={() => void runShortlist(job.id)}
+        />
+      ) : null}
+
+      {result && job && !finding ? (
+        <AgentShortlistPanel
+          result={result}
+          job={job}
+          orgSlug={orgSlug}
+          selected={selected}
+          invites={invites}
+          includeReferences={includeReferences}
+          searching={shortlist.isPending}
+          sending={sendInvite.isPending}
+          searchError={searchError}
+          onToggleReferences={(value) => {
+            setIncludeReferences(value);
+            void runShortlist(job.id, value);
+          }}
+          onRerun={() => void runShortlist(job.id)}
+          onSelect={handleSelect}
+          onInviteChange={(candidate, invite) =>
+            setInvites((prev) => ({ ...prev, [candidateKey(candidate)]: invite }))
+          }
+          onSend={(candidate) => void send(candidate)}
+        />
+      ) : null}
+
+      {job && !result && !finding && !searchError ? (
+        <div className="flex justify-start">
+          <Button variant="outline" onClick={() => void runShortlist(job.id)}>
+            Find people for this job
           </Button>
-          {brief || draft || job || result ? (
-            <Button variant="ghost" onClick={startOver}>
-              Start over
-            </Button>
-          ) : null}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Step 2: review draft */}
-      {draft ? (
-        <Card>
-          <CardContent className="flex flex-col gap-4">
-            <p className="font-medium text-text-primary">2. Review the draft</p>
-            <div className="grid gap-4 md:grid-cols-2">
-              <Field className="md:col-span-2">
-                <FieldLabel htmlFor="title">Title</FieldLabel>
-                <Input
-                  id="title"
-                  value={draft.title}
-                  disabled={Boolean(job)}
-                  onChange={(e) => patchDraft({ title: e.target.value })}
-                />
-              </Field>
-              <Field className="md:col-span-2">
-                <FieldLabel htmlFor="summary">Summary</FieldLabel>
-                <Textarea
-                  id="summary"
-                  rows={5}
-                  value={draft.summary}
-                  disabled={Boolean(job)}
-                  onChange={(e) => patchDraft({ summary: e.target.value })}
-                />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="workplace">Workplace</FieldLabel>
-                <Select
-                  value={draft.workplaceType ?? "unset"}
-                  disabled={Boolean(job)}
-                  onValueChange={(v) =>
-                    patchDraft({ workplaceType: v === "unset" ? null : (v as DraftJob["workplaceType"]) })
-                  }
-                >
-                  <SelectTrigger id="workplace">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="unset">Not set</SelectItem>
-                    <SelectItem value="remote">Remote</SelectItem>
-                    <SelectItem value="hybrid">Hybrid</SelectItem>
-                    <SelectItem value="on_site">On-site</SelectItem>
-                  </SelectContent>
-                </Select>
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="years">Minimum years</FieldLabel>
-                <Input
-                  id="years"
-                  type="number"
-                  min={0}
-                  max={50}
-                  value={draft.experienceMin ?? ""}
-                  disabled={Boolean(job)}
-                  onChange={(e) =>
-                    patchDraft({ experienceMin: e.target.value === "" ? null : Number(e.target.value) })
-                  }
-                />
-              </Field>
-              <Field className="md:col-span-2">
-                <FieldLabel htmlFor="location">Location</FieldLabel>
-                <Input
-                  id="location"
-                  value={draft.location ?? ""}
-                  disabled={Boolean(job)}
-                  onChange={(e) => patchDraft({ location: e.target.value || null })}
-                />
-              </Field>
-            </div>
-            <Field>
-              <FieldTitle>Requirements</FieldTitle>
-              {draft.requirements.map((r, i) => (
-                <div key={i} className="flex items-center gap-2">
-                  <Select
-                    value={r.type}
-                    disabled={Boolean(job)}
-                    onValueChange={(v) =>
-                      patchDraft({
-                        requirements: draft.requirements.map((x, j) =>
-                          j === i ? { ...x, type: v as "required" | "preferred" } : x,
-                        ),
-                      })
-                    }
-                  >
-                    <SelectTrigger className="w-36">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="required">Required</SelectItem>
-                      <SelectItem value="preferred">Preferred</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <Input
-                    value={r.label}
-                    disabled={Boolean(job)}
-                    onChange={(e) =>
-                      patchDraft({
-                        requirements: draft.requirements.map((x, j) =>
-                          j === i ? { ...x, label: e.target.value } : x,
-                        ),
-                      })
-                    }
-                  />
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label="Remove requirement"
-                    disabled={Boolean(job)}
-                    onClick={() =>
-                      patchDraft({ requirements: draft.requirements.filter((_, j) => j !== i) })
-                    }
-                  >
-                    <Trash2 className="size-4" />
-                  </Button>
-                </div>
-              ))}
-              {!job ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() =>
-                    patchDraft({
-                      requirements: [
-                        ...draft.requirements,
-                        { type: "required", category: "skill", label: "" },
-                      ],
-                    })
-                  }
-                >
-                  <Plus className="size-4" /> Add requirement
-                </Button>
-              ) : null}
-            </Field>
-            {!job ? (
-              <div className="flex flex-wrap gap-3 border-t border-border-default pt-4">
-                <Button
-                  onClick={() => handleApprove(true)}
-                  disabled={createJob.isPending || shortlist.isPending}
-                >
-                  Approve, publish and find candidates
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => handleApprove(false)}
-                  disabled={createJob.isPending || shortlist.isPending}
-                >
-                  Save as draft and find candidates
-                </Button>
-              </div>
-            ) : (
-              <p className="text-body-sm text-text-secondary">
-                Saved as{" "}
-                <Link
-                  className="underline"
-                  href={jobPath(orgSlug, job.id)}
-                >
-                  {job.title}
-                </Link>{" "}
-                ({job.status}).
-              </p>
-            )}
-          </CardContent>
-        </Card>
-      ) : null}
-
-      {/* Step 3: shortlist */}
-      {shortlist.isPending ? (
-        <p role="status" className="flex items-center gap-2 text-sm text-text-secondary">
-          <Spinner aria-hidden />
-          Searching people who opted in to be found…
-        </p>
-      ) : null}
-      {result ? (
-        <Card>
-          <CardContent className="flex flex-col gap-4">
-            <div className="flex flex-wrap items-end justify-between gap-2">
-              <div>
-                <p className="font-medium text-text-primary">3. Shortlist</p>
-                <p className="text-body-sm text-text-secondary">
-                  {result.talentSearch
-                    ? `Found ${result.candidates.length} people who match this role.`
-                    : "Talent search is on Pro and above."}
-                </p>
-              </div>
-              <Button onClick={draftInvites} disabled={selectedCount === 0} variant="outline">
-                <Mail className="size-4" /> Draft invites ({selectedCount})
-              </Button>
-            </div>
-            {!result.talentSearch ? (
-              <Alert>
-                <Lock className="size-4" />
-                <AlertTitle>Talent search is on Pro and above</AlertTitle>
-                <AlertDescription>
-                  <p>
-                    The hiring agent only looks for people who opted in to be found.{" "}
-                    <Link className="underline" href={`/company/${orgSlug}/billing`}>
-                      Upgrade in Billing
-                    </Link>
-                    .
-                  </p>
-                </AlertDescription>
-              </Alert>
-            ) : null}
-            {result.talentSearch && result.candidates.length === 0 ? (
-              <p className="text-body-sm text-text-secondary">
-                No one open to work matched this role.
-              </p>
-            ) : null}
-            <ul className="space-y-3">
-              {result.candidates.map((c) => {
-                const k = key(c);
-                const inv = invites[k];
-                return (
-                  <li key={k} className="space-y-3 rounded-[var(--radius-md)] border border-border-default p-3">
-                    <div className="flex items-start gap-3">
-                      <Checkbox
-                        checked={Boolean(selected[k])}
-                        onCheckedChange={(v) => setSelected((prev) => ({ ...prev, [k]: v === true }))}
-                        aria-label={`Select ${c.name}`}
-                      />
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-medium text-text-primary">{c.name}</span>
-                          <Badge variant={c.source === "applicant" ? "default" : "secondary"}>
-                            {c.label}
-                          </Badge>
-                          {c.appliedTo ? (
-                            <span className="text-xs text-text-secondary">applied to {c.appliedTo}</span>
-                          ) : null}
-                        </div>
-                        {c.headline ? (
-                          <p className="truncate text-body-sm text-text-secondary">{c.headline}</p>
-                        ) : null}
-                        {c.reasons.length ? (
-                          <ul className="list-disc pl-5 text-body-sm text-text-secondary">
-                            {c.reasons.slice(0, 4).map((r) => (
-                              <li key={r}>{r}</li>
-                            ))}
-                          </ul>
-                        ) : null}
-                        <div className="flex gap-3 text-xs">
-                          {c.source === "applicant" && c.appliedJobId ? (
-                            <Link
-                              className="underline"
-                              href={jobPath(orgSlug, c.appliedJobId, "applicants", c.ref)}
-                            >
-                              View application
-                            </Link>
-                          ) : null}
-                          {c.portfolioSiteUrl ? (
-                            <a className="underline" href={c.portfolioSiteUrl} target="_blank" rel="noreferrer">
-                              View portfolio
-                            </a>
-                          ) : c.livefolioUrl ? (
-                            <a className="underline" href={c.livefolioUrl} target="_blank" rel="noreferrer">
-                              View Livefolio
-                            </a>
-                          ) : null}
-                        </div>
-                      </div>
-                      <span className="text-xl font-semibold tabular-nums text-text-primary">{c.score}</span>
-                    </div>
-                    {inv ? (
-                      <div className="space-y-2 border-t border-border-default pt-3">
-                        <Input
-                          aria-label="Subject"
-                          value={inv.subject}
-                          onChange={(e) =>
-                            setInvites((prev) => ({ ...prev, [k]: { ...inv, subject: e.target.value } }))
-                          }
-                        />
-                        <Textarea
-                          aria-label="Message"
-                          rows={8}
-                          value={inv.body}
-                          onChange={(e) =>
-                            setInvites((prev) => ({ ...prev, [k]: { ...inv, body: e.target.value } }))
-                          }
-                        />
-                        <div className="flex flex-wrap gap-2">
-                          <Button
-                            size="sm"
-                            onClick={() => send(c)}
-                            disabled={inv.sent || sendInvite.isPending || job?.status !== "published"}
-                          >
-                            <Mail className="size-4" /> {inv.sent ? "Sent" : "Send"}
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={async () => {
-                              await navigator.clipboard.writeText(`${inv.subject}\n\n${inv.body}`);
-                              toast.success("Copied");
-                            }}
-                          >
-                            <Copy className="size-4" /> Copy
-                          </Button>
-                          {job?.status !== "published" ? (
-                            <span className="self-center text-xs text-text-secondary">
-                              Publish the job to send from Livefolio.
-                            </span>
-                          ) : null}
-                        </div>
-                      </div>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ul>
-          </CardContent>
-        </Card>
+        </div>
       ) : null}
     </>
   );
