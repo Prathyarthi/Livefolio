@@ -22,7 +22,7 @@ export function RecruiterHowItWorks() {
     <RecruiterSection
       id="how-it-works"
       index="3.0"
-      label="Workflow"
+      label="Hiring"
       title={
         <>
           From job post

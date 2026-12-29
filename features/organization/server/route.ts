@@ -17,6 +17,7 @@ import {
 import {
   canManageJobs,
   canManageWorkflows,
+  canViewReports,
   canManageOrganization,
   isAssignableOrgRole,
 } from "@/features/organization/lib/permissions";
@@ -552,6 +553,7 @@ export const organization = new Elysia({ prefix: "/organizations" })
         manageOrganization: canManageOrganization(access.role),
         manageJobs: canManageJobs(access.role),
         manageWorkflows: canManageWorkflows(access.role),
+        viewReports: canViewReports(access.role),
       },
       jobCounts: counts,
       planTier: billingProfile ? orgPlanTier(billingProfile) : ("free" as const),

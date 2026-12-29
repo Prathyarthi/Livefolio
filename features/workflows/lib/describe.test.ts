@@ -15,6 +15,7 @@ test("every template can be saved once a Slack channel is chosen", () => {
     personIds: new Set<string>(),
     fields: [],
     integrations: new Map([["channel", "slack"]]),
+    agentIds: new Set<string>(),
   };
   const templates = workflowTemplates(stages);
   expect(templates).toHaveLength(4);

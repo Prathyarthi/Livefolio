@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   checkDefinition,
   matchesCondition,
+  usesAgent,
   usesIntegration,
   usesStage,
   type ConditionJob,
@@ -23,6 +24,7 @@ const context = {
   personIds: new Set(["u-1"]),
   fields: [],
   integrations: new Map([["i-slack", "slack"], ["i-hook", "webhook"]]),
+  agentIds: new Set(["a-1"]),
 };
 
 const example: WorkflowDefinition = {
@@ -74,6 +76,14 @@ describe("checkDefinition", () => {
   test("needs at least one step", () => {
     expect(checkDefinition({ ...example, steps: [] }, context).ok).toBe(false);
   });
+});
+
+test("an agent step needs an agent the workflow can use", () => {
+  const withAgent = (agentId: string) => ({ ...example, steps: [{ type: "agent", agentId }] });
+  expect(checkDefinition(withAgent("a-1"), context).ok).toBe(true);
+  expect(checkDefinition(withAgent("a-2"), context).ok).toBe(false);
+  expect(usesAgent(withAgent("a-1"), "a-1")).toBe(true);
+  expect(usesAgent(example, "a-1")).toBe(false);
 });
 
 test("usesStage finds triggers and moves", () => {

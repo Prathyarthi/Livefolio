@@ -1,18 +1,17 @@
 import type { Prisma } from "@/db/generated/prisma/client";
+import { planIncludes } from "@/lib/hiring-plans";
 import { prisma } from "@/lib/prisma";
 import { ServiceError } from "@/lib/service-error";
+import { parseConfig } from "@/features/agents/lib/agent";
 import { parseJobFieldDefs } from "@/features/jobs/lib/job-fields";
 import {
   canManageJobs,
   canManageOrganization,
   canManageWorkflows,
 } from "@/features/organization/lib/permissions";
+import { assertPlanHasRoom, assertPlanIncludes } from "@/features/organization/server/plan";
 import type { CompanyScope } from "@/features/organization/server/scope";
-import {
-  MAX_WORKFLOWS,
-  checkDefinition,
-  parseDefinition,
-} from "@/features/workflows/lib/definition";
+import { checkDefinition, parseDefinition } from "@/features/workflows/lib/definition";
 import {
   CONDITION_SELECT,
   passesConditions,
@@ -36,6 +35,7 @@ const RUN_SELECT = {
 
 function assertManager(scope: CompanyScope) {
   if (!canManageWorkflows(scope.role)) throw new ServiceError(403, "Forbidden");
+  assertPlanIncludes(scope.plan, "workflows");
 }
 
 /** Leads work inside their workspaces. Only owners and admins reach all of them. */
@@ -90,13 +90,16 @@ export async function listWorkflows(scope: CompanyScope) {
   ]);
   const total = new Map(totals.map((row) => [row.workflowId, row]));
   const failed = new Map(failures.map((row) => [row.workflowId, row._count._all]));
-  return workflows.map((item) => ({
+  const list = workflows.map((item) => ({
     ...item,
     canEdit: canEdit(scope, item.workspace?.id ?? null),
     runs: total.get(item.id)?._count._all ?? 0,
     failures: failed.get(item.id) ?? 0,
     lastRunAt: total.get(item.id)?._max.createdAt ?? null,
   }));
+  // Counts the ones this person can't see too, as the plan does.
+  const used = await prisma.workflow.count({ where: { organizationId: scope.organizationId } });
+  return { workflows: list, used };
 }
 
 export async function getWorkflow(scope: CompanyScope, id: string) {
@@ -132,7 +135,7 @@ export async function saveWorkflow(scope: CompanyScope, input: WorkflowInput, id
   }
 
   const { organizationId } = scope;
-  const [stages, members, assigned, workspace, integrations] = await Promise.all([
+  const [stages, members, assigned, workspace, integrations, agents] = await Promise.all([
     prisma.jobStage.findMany({ where: { organizationId }, select: { id: true } }),
     prisma.organizationMember.findMany({
       where: { organizationId },
@@ -155,6 +158,13 @@ export async function saveWorkflow(scope: CompanyScope, input: WorkflowInput, id
       },
       select: { id: true, kind: true },
     }),
+    prisma.agent.findMany({
+      where: {
+        organizationId,
+        OR: [{ workspaceId: null }, ...(workspaceId ? [{ workspaceId }] : [])],
+      },
+      select: { id: true, config: true },
+    }),
   ]);
   const inWorkspace = assigned && new Set(assigned.map((row) => row.userId));
   const checked = checkDefinition(input.definition, {
@@ -168,6 +178,11 @@ export async function saveWorkflow(scope: CompanyScope, input: WorkflowInput, id
     ),
     fields: parseJobFieldDefs(workspace?.customJobFields),
     integrations: new Map(integrations.map((item) => [item.id, item.kind])),
+    agentIds: new Set(
+      agents
+        .filter((agent) => parseConfig(agent.config)?.target === "job")
+        .map((agent) => agent.id),
+    ),
   });
   if (!checked.ok) throw new ServiceError(400, checked.error);
 
@@ -182,9 +197,8 @@ export async function saveWorkflow(scope: CompanyScope, input: WorkflowInput, id
     await prisma.workflow.update({ where: { id }, data });
     return id;
   }
-  if ((await prisma.workflow.count({ where: { organizationId } })) >= MAX_WORKFLOWS) {
-    throw new ServiceError(400, `You can have up to ${MAX_WORKFLOWS} workflows`);
-  }
+  const used = await prisma.workflow.count({ where: { organizationId } });
+  assertPlanHasRoom(scope.plan, "workflow_count", used);
   return (await prisma.workflow.create({ data: { ...data, organizationId } })).id;
 }
 
@@ -223,7 +237,7 @@ export async function getJobWorkflows(scope: CompanyScope, jobId: string) {
       orderBy: { createdAt: "desc" },
       take: 30,
     }),
-    canManageJobs(scope.role)
+    canManageJobs(scope.role) && planIncludes(scope.plan.tier, "workflows")
       ? prisma.workflow.findMany({
           where: {
             organizationId: scope.organizationId,
@@ -251,6 +265,7 @@ export async function getJobWorkflows(scope: CompanyScope, jobId: string) {
 
 export async function startWorkflow(scope: CompanyScope, jobId: string, workflowId: string) {
   if (!canManageJobs(scope.role)) throw new ServiceError(403, "Forbidden");
+  assertPlanIncludes(scope.plan, "workflows");
   const job = await loadJob(scope, jobId);
   const workflow = await prisma.workflow.findFirst({
     where: {

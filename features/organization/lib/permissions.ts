@@ -58,6 +58,11 @@ export function canManageWorkflows(role: string): boolean {
   return canManageOrganization(role) || role === "recruitment_lead";
 }
 
+/** Can see how hiring runs, including who has overdue tasks. */
+export function canViewReports(role: string): boolean {
+  return canManageOrganization(role) || role === "recruitment_lead";
+}
+
 /** Can view applicants for jobs in the org. */
 export function canViewApplicants(role: string): boolean {
   return (

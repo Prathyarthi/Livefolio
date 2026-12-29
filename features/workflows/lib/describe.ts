@@ -28,6 +28,7 @@ export const STEP_LABELS: Record<WorkflowStep["type"], string> = {
   email: "Send an email",
   slack: "Post in Slack",
   webhook: "Send to a webhook",
+  agent: "Run an agent",
 };
 
 export const RUN_STATUS_LABELS: Record<RunStatus, string> = {

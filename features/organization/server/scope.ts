@@ -1,3 +1,4 @@
+import { ORG_BILLING_SELECT, orgPlanTier } from "@/lib/org-entitlements";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/session";
 import { ServiceError } from "@/lib/service-error";
@@ -18,11 +19,12 @@ export async function loadCompanyScope(
 ) {
   const session = await getSession(request);
   if (!session) throw new ServiceError(401, "Unauthorized");
-  const organization = await prisma.organization.findUnique({
+  const found = await prisma.organization.findUnique({
     where: { slug: orgSlug },
-    select: { id: true, slug: true, name: true },
+    select: { ...ORG_BILLING_SELECT, name: true },
   });
-  if (!organization) throw new ServiceError(404, "Organization not found");
+  if (!found) throw new ServiceError(404, "Organization not found");
+  const organization = { id: found.id, slug: found.slug, name: found.name };
   const membership = await requireOrgMember(organization.id, session.userId);
   if (!membership) throw new ServiceError(403, "Forbidden");
 
@@ -42,6 +44,8 @@ export async function loadCompanyScope(
     role: membership.role as OrgRole,
     organization,
     organizationId: organization.id,
+    /** The company and what it pays for, as the plan checks take it. */
+    plan: { slug: organization.slug, tier: orgPlanTier(found) },
     workspaceIds,
   };
 }

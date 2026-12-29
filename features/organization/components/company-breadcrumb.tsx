@@ -14,6 +14,7 @@ import {
 import { useJob } from "@/features/jobs/api/use-jobs";
 import { useOrganization } from "@/features/organization/api/use-organization";
 import {
+  agentsPath,
   orgDashboardPath,
   orgJobsPath,
   orgPath,
@@ -77,12 +78,15 @@ const SECTION_LABELS: Record<string, string> = {
   billing: "Billing",
   talent: "Talent",
   agent: "Hiring agent",
+  agents: "Agents",
   workflows: "Workflows",
+  reports: "Reports",
 };
 
 const JOB_SECTION_LABELS: Record<string, string> = {
   tasks: "Tasks",
   activity: "Activity",
+  agents: "Agents",
   workflows: "Workflows",
   edit: "Edit",
 };
@@ -159,6 +163,18 @@ export function buildHiringCrumbs({
       ...items,
       { label: "Workflows", href: workflowPath(orgSlug) },
       { label: parts[1] === "new" ? "New" : "Edit" },
+    ];
+  }
+
+  if (first === "agents" && parts[1]) {
+    const agents = { label: "Agents", href: agentsPath(orgSlug) };
+    if (parts[1] === "new") return [...items, agents, { label: "New" }];
+    if (!parts[2]) return [...items, agents, { label: "Agent" }];
+    return [
+      ...items,
+      agents,
+      { label: "Agent", href: agentsPath(orgSlug, parts[1]) },
+      { label: "Edit" },
     ];
   }
 
