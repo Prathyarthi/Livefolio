@@ -73,7 +73,6 @@ export type TalentSearchOptions = {
 
 export function useTalentSearch(
   orgSlug: string | undefined,
-  workspaceSlug: string | undefined,
   options?: TalentSearchOptions,
 ) {
   const {
@@ -95,7 +94,6 @@ export function useTalentSearch(
     queryKey: [
       "talent",
       orgSlug,
-      workspaceSlug,
       q ?? "",
       location ?? "",
       skill ?? "",
@@ -108,7 +106,7 @@ export function useTalentSearch(
       page,
       pageSize,
     ],
-    enabled: enabled && Boolean(orgSlug && workspaceSlug),
+    enabled: enabled && Boolean(orgSlug),
     retry: (count, error) =>
       !(error as { upgradeRequired?: boolean }).upgradeRequired && count < 3,
     queryFn: async () => {
@@ -126,7 +124,7 @@ export function useTalentSearch(
       params.set("pageSize", String(pageSize));
       const qs = params.toString();
       const res = await fetch(
-        `/api/talent/org/${orgSlug}/workspace/${workspaceSlug}${qs ? `?${qs}` : ""}`,
+        `/api/talent/org/${orgSlug}${qs ? `?${qs}` : ""}`,
         { cache: "no-store" },
       );
       if (!res.ok) await throwApiError(res, "Failed to load talent");

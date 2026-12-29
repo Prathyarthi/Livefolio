@@ -35,6 +35,7 @@ export type SafeFetchDeps = {
       method?: string;
       redirect?: "manual" | "follow" | "error";
       headers?: Record<string, string>;
+      body?: string;
       signal?: AbortSignal;
       dispatcher?: unknown;
     },
@@ -315,6 +316,8 @@ export type SafeFetchResult = {
 export async function safeFetch(
   rawUrl: string,
   options: {
+    /** Sends a POST with this body. Never follows a redirect with it. */
+    body?: string;
     headers?: Record<string, string>;
     timeoutMs?: number;
     maxBytes?: number;
@@ -324,7 +327,7 @@ export async function safeFetch(
 ): Promise<SafeFetchResult> {
   const timeoutMs = options.timeoutMs ?? SAFE_FETCH_DEFAULT_TIMEOUT_MS;
   const maxBytes = options.maxBytes ?? SAFE_FETCH_DEFAULT_MAX_BYTES;
-  const maxRedirects = options.maxRedirects ?? SAFE_FETCH_MAX_REDIRECTS;
+  const maxRedirects = options.body !== undefined ? 0 : (options.maxRedirects ?? SAFE_FETCH_MAX_REDIRECTS);
   const fetchImpl = deps.fetch ?? undiciFetch;
 
   let current = parseHttpsUrl(rawUrl);
@@ -336,9 +339,10 @@ export async function safeFetch(
     const dispatcher = pinnedDispatcher(pinned);
     try {
       const response = await fetchImpl(current, {
-        method: "GET",
+        method: options.body === undefined ? "GET" : "POST",
         redirect: "manual",
         headers: options.headers,
+        body: options.body,
         signal: abort.signal,
         dispatcher,
       });

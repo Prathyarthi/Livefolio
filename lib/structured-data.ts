@@ -74,6 +74,7 @@ export function getSoftwareApplicationSchema() {
       "LeetCode stats import",
       "Multiple portfolio templates",
       "Custom subdomain publishing",
+      "Bring your own portfolio site and make it the one recruiters open",
       "Live portfolio preview",
     ],
   };
@@ -105,6 +106,10 @@ export function getRecruiterSoftwareApplicationSchema() {
       "Compare applicants side by side",
       "Pool gap report",
       "Pipeline and shortlist",
+      "Job board with custom stages and tasks",
+      "Workflows that send email, post to Slack, create tasks and call webhooks (paid plans)",
+      "Agents that review job descriptions and draft follow-ups; a person accepts every suggestion (paid plans)",
+      "Reports on time in stage, stuck jobs and overdue tasks (paid plans)",
       "Talent search across people who opted in (paid plans)",
       "Frozen apply-time snapshots and job-scoped applicant pools",
     ],

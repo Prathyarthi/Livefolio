@@ -38,16 +38,37 @@ export type PlanLimits = {
   includedSeats: number | null;
   /** Talent search (opted-in candidates). Pro and above. */
   talentSearch: boolean;
+  /** Time in stage, stuck jobs and overdue tasks. Pro and above. */
+  reports: boolean;
+  /** Per organization. 0 = not on this plan. */
+  maxWorkflows: number;
+  maxAgents: number;
+  /** Per organization, over the last 24 hours. */
+  maxAgentRunsPerDay: number;
 };
 
 export const PLAN_LIMITS: Record<OrgPlanTier, PlanLimits> = {
-  free: { maxOpenJobs: 1, maxOpenJobsPerWorkspace: null, maxWorkspaces: 1, includedSeats: 1, talentSearch: false },
+  free: {
+    maxOpenJobs: 1,
+    maxOpenJobsPerWorkspace: null,
+    maxWorkspaces: 1,
+    includedSeats: 1,
+    talentSearch: false,
+    reports: false,
+    maxWorkflows: 0,
+    maxAgents: 0,
+    maxAgentRunsPerDay: 0,
+  },
   pro: {
     maxOpenJobs: null,
     maxOpenJobsPerWorkspace: PRO_OPEN_JOBS_PER_WORKSPACE,
     maxWorkspaces: PRO_MAX_WORKSPACES,
     includedSeats: null,
     talentSearch: true,
+    reports: true,
+    maxWorkflows: 10,
+    maxAgents: 5,
+    maxAgentRunsPerDay: 25,
   },
   business: {
     maxOpenJobs: null,
@@ -55,12 +76,24 @@ export const PLAN_LIMITS: Record<OrgPlanTier, PlanLimits> = {
     maxWorkspaces: null,
     includedSeats: null,
     talentSearch: true,
+    reports: true,
+    maxWorkflows: 50,
+    maxAgents: 50,
+    maxAgentRunsPerDay: 100,
   },
 };
 
 /** Talent search is Pro and above (Enterprise is a Business org with a custom contract). */
 export function canUseTalentSearch(tier: OrgPlanTier): boolean {
   return PLAN_LIMITS[tier].talentSearch;
+}
+
+export type PlanFeature = "workflows" | "agents" | "reports";
+
+export function planIncludes(tier: OrgPlanTier, feature: PlanFeature): boolean {
+  const limits = PLAN_LIMITS[tier];
+  if (feature === "reports") return limits.reports;
+  return (feature === "workflows" ? limits.maxWorkflows : limits.maxAgents) > 0;
 }
 
 /** Both paid plans start from 1 seat. */
@@ -156,6 +189,7 @@ export const HIRING_CORE_FEATURES: HiringPlanFeature[] = [
   { label: "Compare candidates side by side" },
   { label: "Pool gap report" },
   { label: "Pipeline stages and shortlist" },
+  { label: "Job board with your own stages and tasks" },
 ];
 
 export type HiringDisplayPlan = HiringPlanSlug | "enterprise";
@@ -218,6 +252,11 @@ export const HIRING_PLAN_DISPLAY: Record<HiringDisplayPlan, HiringPlanDisplay> =
     featuresHeading: "Everything in Free, plus",
     features: [
       { label: "Talent search (candidates who opted in)" },
+      { label: `${PLAN_LIMITS.pro.maxWorkflows} workflows with email, Slack and webhooks` },
+      {
+        label: `${PLAN_LIMITS.pro.maxAgents} agents, ready-made or your own (${PLAN_LIMITS.pro.maxAgentRunsPerDay} runs a day)`,
+      },
+      { label: "Reports on stuck jobs and overdue tasks" },
       { label: "Invite teammates to share the pipeline" },
       { label: "Priority support" },
     ],
@@ -228,6 +267,9 @@ export const HIRING_PLAN_DISPLAY: Record<HiringDisplayPlan, HiringPlanDisplay> =
     cta: "Start hiring",
     featuresHeading: "Everything in Pro, plus",
     features: [
+      {
+        label: `${PLAN_LIMITS.business.maxWorkflows} workflows and ${PLAN_LIMITS.business.maxAgents} agents (${PLAN_LIMITS.business.maxAgentRunsPerDay} runs a day)`,
+      },
       { label: "Priority verified-company review" },
       { label: "Onboarding help" },
       { label: "Invoice billing on request" },
@@ -242,7 +284,6 @@ export const HIRING_PLAN_DISPLAY: Record<HiringDisplayPlan, HiringPlanDisplay> =
       { label: "Custom contract and invoicing" },
       { label: "Dedicated support contact" },
       { label: "Guided onboarding for your team" },
-      { label: "SSO and security review on request" },
     ],
   },
 };
@@ -264,7 +305,7 @@ export const ENTERPRISE_PLAN = {
 export function enterpriseContactHref(email: string): string {
   const subject = encodeURIComponent("Livefolio Hiring — Enterprise enquiry");
   const body = encodeURIComponent(
-    "Company:\nApprox. number of recruiters / hiring managers:\nWhat you need (seats, SSO, invoicing, onboarding):\n",
+    "Company:\nApprox. number of recruiters / hiring managers:\nWhat you need (seats, invoicing, onboarding):\n",
   );
   return `mailto:${email}?subject=${subject}&body=${body}`;
 }

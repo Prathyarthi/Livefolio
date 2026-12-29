@@ -472,7 +472,8 @@ export function RichTextEditor({
 
   useEffect(() => {
     if (!editor) return;
-    editor.setEditable(!disabled);
+    // No update event: opening a form is not an edit.
+    editor.setEditable(!disabled, false);
   }, [editor, disabled]);
 
   if (!editor) {
@@ -489,6 +490,7 @@ export function RichTextEditor({
 
   return (
     <div
+      data-single-line={singleLine || undefined}
       className={cn(
         "relative rounded-md border border-input bg-transparent shadow-xs transition-[color,box-shadow]",
         "focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50",

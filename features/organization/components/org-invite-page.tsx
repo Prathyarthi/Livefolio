@@ -1,22 +1,17 @@
 "use client";
 
+import { orgRoleLabel } from "@/features/organization/lib/permissions";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/logo";
+import { Spinner } from "@/components/ui/spinner";
 import { OAuthSignInButtons } from "@/features/auth/components/oauth-sign-in-buttons";
 import { safeCallbackPath } from "@/lib/auth-callback";
-
-const ROLE_LABELS: Record<string, string> = {
-  admin: "Admin",
-  recruiter: "Recruiter",
-  hiring_manager: "Hiring manager",
-};
 
 type InviteDetails = {
   status: "pending" | "accepted";
@@ -97,7 +92,7 @@ export function OrgInvitePage({
 
       {isLoading ? (
         <div className="flex justify-center py-16">
-          <Loader2 className="h-8 w-8 animate-spin text-brand-primary" />
+          <Spinner className="size-8 text-brand-primary" />
         </div>
       ) : error || !data ? (
         <div className="rounded-[var(--radius-lg)] border border-border-default bg-surface-raised p-6 text-center">
@@ -116,7 +111,7 @@ export function OrgInvitePage({
               Join {data.organizationName}
             </h1>
             <p className="mt-2 text-body-sm text-text-secondary">
-              You&apos;ll join as {ROLE_LABELS[data.role] ?? "a teammate"}. Use{" "}
+              You&apos;ll join as {orgRoleLabel(data.role)}. Use{" "}
               {data.email} to accept.
             </p>
           </div>
@@ -155,7 +150,7 @@ export function OrgInvitePage({
             </div>
           ) : status === "loading" ? (
             <div className="flex justify-center py-8">
-              <Loader2 className="h-6 w-6 animate-spin text-brand-primary" />
+              <Spinner className="size-6 text-brand-primary" />
             </div>
           ) : !matches ? (
             <div className="rounded-[var(--radius-lg)] border border-border-default bg-surface-raised p-6">
@@ -180,7 +175,7 @@ export function OrgInvitePage({
                 onClick={() => void accept()}
               >
                 {accepting ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  <Spinner data-icon="inline-start" />
                 ) : null}
                 Accept invite
               </Button>

@@ -147,7 +147,7 @@ export function ContactSalesDialog({
                 name="message"
                 rows={3}
                 maxLength={2000}
-                placeholder="Seats, SSO, invoicing, onboarding…"
+                placeholder="Seats, invoicing, onboarding…"
               />
             </div>
             <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />

@@ -479,6 +479,7 @@ export function useUpdateApplicationStage(jobId: string) {
       qc.invalidateQueries({ queryKey: ["applications", "job", jobId] });
     },
     onSuccess: (_data, vars) => {
+      void qc.invalidateQueries({ queryKey: ["hiring"] });
       qc.invalidateQueries({ queryKey: ["applications", "job", jobId] });
       qc.invalidateQueries({
         queryKey: ["applications", "job", jobId, vars.applicationId],
@@ -517,6 +518,7 @@ export function useToggleShortlist(jobId: string) {
       qc.invalidateQueries({ queryKey: ["applications", "job", jobId] });
     },
     onSuccess: (_data, vars) => {
+      void qc.invalidateQueries({ queryKey: ["hiring"] });
       qc.invalidateQueries({ queryKey: ["applications", "job", jobId] });
       qc.invalidateQueries({
         queryKey: ["applications", "job", jobId, vars.applicationId],
@@ -541,6 +543,7 @@ export function useAddRecruiterNote(jobId: string, applicationId: string) {
       return res.json() as Promise<RecruiterNote>;
     },
     onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["hiring"] });
       qc.invalidateQueries({
         queryKey: ["applications", "job", jobId, applicationId],
       });
@@ -561,6 +564,7 @@ export function useDeleteRecruiterNote(jobId: string, applicationId: string) {
       return res.json();
     },
     onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["hiring"] });
       qc.invalidateQueries({
         queryKey: ["applications", "job", jobId, applicationId],
       });

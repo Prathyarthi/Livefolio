@@ -364,6 +364,30 @@ export function orgInviteEmailHtml(input: {
   };
 }
 
+/** An email a company's workflow sends, in the company's own words. */
+export function workflowEmailHtml(input: {
+  subject: string;
+  message: string;
+  organizationName: string;
+  jobTitle: string;
+  /** Left out for a candidate, who can't open the job's page. */
+  jobUrl: string | null;
+}): string {
+  const paragraphs = input.message.split(/\n{2,}/);
+  const why = input.jobUrl
+    ? `A workflow of ${escapeHtml(input.organizationName)} sent this about ${escapeHtml(input.jobTitle)}.`
+    : `You're receiving this because you applied for ${escapeHtml(input.jobTitle)} at ${escapeHtml(input.organizationName)} on ${siteConfig.name}.`;
+  return emailShell({
+    title: input.subject,
+    preheader: input.message.slice(0, 120),
+    bodyHtml: `
+      ${paragraphs.map((text, index) => paragraph(escapeHtml(text).replace(/\n/g, "<br />"), index === paragraphs.length - 1)).join("")}
+      ${input.jobUrl ? ctaButton(input.jobUrl, "Open job") : ""}
+    `,
+    footerHtml: `<p style="font-size:12px;color:${brand.muted};margin:0;">${why}</p>`,
+  });
+}
+
 export type AutomatedEmailDemo = {
   id:
     | "welcome"

@@ -10,37 +10,35 @@ import {
 } from "@/components/ui/accordion";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
+import { jobPath } from "@/features/organization/lib/paths";
 import type { PoolGapReport } from "@/features/applications/lib/pool-gaps";
 import { stripRichTextToPlain } from "@/lib/rich-text";
 
 export function ApplicantPoolGapReport({
   report,
   orgSlug,
-  workspaceSlug,
   jobId,
+  canEditJob,
   caption,
 }: {
   report: PoolGapReport;
   orgSlug: string;
-  workspaceSlug: string;
   jobId: string;
+  canEditJob: boolean;
   caption: string;
 }) {
   if (report.rows.length === 0) {
+    if (!canEditJob) return null;
     return (
-      <section className="rounded-[var(--radius-lg)] border border-dashed border-border-default px-5 py-4">
-        <h2 className="text-h3 text-text-primary">Pool coverage</h2>
-        <p className="mt-1 text-body-sm text-text-secondary">
-          Add structured requirements on this job to see which must-haves nobody
-          in the pool can prove.{" "}
-          <Link
-            href={`/company/${orgSlug}/${workspaceSlug}/jobs/${jobId}`}
-            className="underline underline-offset-2"
-          >
-            Edit job
-          </Link>
-        </p>
-      </section>
+      <p className="text-sm text-text-secondary">
+        <Link
+          href={jobPath(orgSlug, jobId, "edit")}
+          className="text-text-primary underline underline-offset-4"
+        >
+          Add requirements
+        </Link>{" "}
+        to see which ones nobody here can show evidence for.
+      </p>
     );
   }
 
@@ -77,7 +75,7 @@ export function ApplicantPoolGapReport({
       <AccordionItem value="coverage" className="border-b-0">
         <AccordionTrigger className="px-4 py-3 hover:no-underline">
           <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-1 text-left">
-            <span className="font-mono text-xs uppercase tracking-wider text-text-secondary">
+            <span className="text-sm font-medium text-text-primary">
               Pool coverage
             </span>
             <span
@@ -100,11 +98,11 @@ export function ApplicantPoolGapReport({
                     <span className="font-medium">
                       <RichText as="span" text={row.label} />
                     </span>
-                    <span className="ml-2 font-mono text-[11px] uppercase tracking-wider text-text-muted">
+                    <span className="ml-2 text-[13px] font-medium text-text-secondary">
                       {row.type === "required" ? "Required" : "Preferred"}
                     </span>
                   </p>
-                  <p className="font-mono text-xs tabular-nums text-text-secondary">
+                  <p className="text-xs tabular-nums text-text-secondary">
                     {row.matchedCount}/{row.poolSize} · {row.coveragePercent}%
                   </p>
                 </div>

@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { RichText } from "@/components/rich-text";
 import { Badge } from "@/components/ui/badge";
-import type { Job } from "@/features/jobs/api/use-jobs";
+import type { PublicJob } from "@/features/jobs/api/use-jobs";
 import type { CustomFieldDraft } from "@/features/jobs/lib/role-fields";
 import {
   EMPLOYMENT_TYPE_LABELS,
@@ -83,7 +83,7 @@ export function CandidateJobBody({
   paused = false,
   footer,
 }: {
-  job: Job;
+  job: PublicJob;
   compact?: boolean;
   framed?: boolean;
   titlePlaceholder?: boolean;
