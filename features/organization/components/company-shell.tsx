@@ -63,6 +63,7 @@ import { WorkspaceSwitcher } from "@/features/organization/components/workspace-
 import { OrgLogo } from "@/features/organization/components/org-logo";
 import {
   agentPath,
+  agentsPath,
   jobPath,
   newJobPath,
   orgDashboardPath,
@@ -143,6 +144,7 @@ function CompanySidebar({
   }
 
   const orgHome = orgDashboardPath(orgSlug, workspaceId);
+  const paidOnly = org?.planTier === "free" ? "Pro" : undefined;
   const nav: NavItem[] = [
     { title: "Overview", href: orgHome, icon: LayoutDashboard },
     ...(hasWorkspace
@@ -156,17 +158,16 @@ function CompanySidebar({
             title: "Talent",
             href: orgPath(orgSlug, "talent"),
             icon: Users,
-            badge: org?.planTier === "free" ? "Pro" : undefined,
+            badge: paidOnly,
           },
-          {
-            title: "Hiring agent",
-            href: agentPath(orgSlug, workspaceId),
-            icon: Bot,
-          },
+          // The hiring agent is listed on the agents page, which not everyone can open.
+          org?.permissions.manageJobs
+            ? { title: "Agents", href: agentsPath(orgSlug), icon: Bot, badge: paidOnly }
+            : { title: "Hiring agent", href: agentPath(orgSlug, workspaceId), icon: Bot },
         ]
       : []),
     ...(hasWorkspace && org?.permissions.manageWorkflows
-      ? [{ title: "Workflows", href: workflowPath(orgSlug), icon: Workflow }]
+      ? [{ title: "Workflows", href: workflowPath(orgSlug), icon: Workflow, badge: paidOnly }]
       : []),
     ...(hasWorkspace && org?.permissions.viewReports
       ? [
@@ -174,6 +175,7 @@ function CompanySidebar({
             title: "Reports",
             href: reportsPath(orgSlug, workspaceId),
             icon: ChartNoAxesColumn,
+            badge: paidOnly,
           },
         ]
       : []),
@@ -295,7 +297,9 @@ function CompanySidebar({
               {nav.map(({ title, href, icon: Icon, badge }) => {
                 const path = href.split("?")[0];
                 const active =
-                  pathname === path || pathname.startsWith(`${path}/`);
+                  pathname === path ||
+                  pathname.startsWith(`${path}/`) ||
+                  (path === agentsPath(orgSlug) && pathname === agentPath(orgSlug));
                 return (
                   <SidebarMenuItem key={title}>
                     <SidebarMenuButton asChild isActive={active} tooltip={title}>

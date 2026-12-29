@@ -33,7 +33,7 @@ export const workflows = new Elysia({ prefix: "/workflows" })
 
   .get("/org/:orgSlug", async ({ request, params }) => {
     const scope = await loadCompanyScope(request, params.orgSlug);
-    return { workflows: await listWorkflows(scope) };
+    return listWorkflows(scope);
   })
 
   .post(

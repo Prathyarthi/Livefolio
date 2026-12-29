@@ -54,7 +54,7 @@ export function useWorkflows(orgSlug: string) {
   return useQuery({
     queryKey: hiringKey(orgSlug, "workflows"),
     queryFn: () =>
-      apiRequest<{ workflows: WorkflowSummary[] }>(base(orgSlug), {
+      apiRequest<{ workflows: WorkflowSummary[]; used: number }>(base(orgSlug), {
         fallback: "Failed to load workflows",
       }),
   });

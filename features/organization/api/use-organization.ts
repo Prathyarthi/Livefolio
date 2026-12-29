@@ -56,7 +56,7 @@ export type OrganizationDetail = Omit<OrganizationSummary, "workspaces"> & {
     manageWorkflows: boolean;
     viewReports: boolean;
   };
-  /** Hiring plan tier; Free has no Talent search. */
+  /** Hiring plan tier. PLAN_LIMITS says what each one includes. */
   planTier?: "free" | "pro" | "business";
   jobCounts: {
     draft: number;

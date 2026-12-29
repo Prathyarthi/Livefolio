@@ -6,6 +6,7 @@ import { absoluteUrl } from "@/lib/seo";
 import { toErrorResponse, ServiceError } from "@/lib/service-error";
 import { stripRichTextToPlain } from "@/lib/rich-text";
 import type { WorkflowSource } from "@/features/activity/server/record";
+import { queueAgentRun } from "@/features/agents/server/start";
 import { slackText } from "@/features/integrations/lib/integrations";
 import { sendFromWorkflow } from "@/features/integrations/server/integration-service";
 import { parseJobFieldDefs } from "@/features/jobs/lib/job-fields";
@@ -278,6 +279,18 @@ async function runStep(run: Run, step: WorkflowStep, index: number): Promise<str
         },
       });
       return `Sent to ${name}`;
+    }
+    case "agent": {
+      const name = await queueAgentRun({
+        organizationId: run.organizationId,
+        agentId: step.agentId,
+        workspaceId: job.workspaceId,
+        jobId: job.id,
+        applicationId: run.application?.id,
+        startedById: ownerId,
+        workflowKey: `${run.id}-${index}`,
+      });
+      return `Started ${name}`;
     }
   }
 }

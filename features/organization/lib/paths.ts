@@ -36,10 +36,16 @@ export function workflowPath(orgSlug: string, id?: string) {
   return orgPath(orgSlug, "workflows", ...(id ? [id] : []));
 }
 
+/** The list of agents, or one of them. */
+export function agentsPath(orgSlug: string, id?: string, ...rest: string[]) {
+  return orgPath(orgSlug, "agents", ...(id ? [id, ...rest] : []));
+}
+
 export function reportsPath(orgSlug: string, workspaceId?: string | null) {
   return withWorkspace(orgPath(orgSlug, "reports"), workspaceId);
 }
 
+/** The hiring agent: from a brief to a shortlist. */
 export function agentPath(orgSlug: string, workspaceId?: string | null) {
   return withWorkspace(orgPath(orgSlug, "agent"), workspaceId);
 }

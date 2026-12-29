@@ -48,6 +48,8 @@ export function newStep(type: WorkflowStep["type"]): WorkflowStep {
       return { type, integrationId: "", message: "" };
     case "webhook":
       return { type, integrationId: "" };
+    case "agent":
+      return { type, agentId: "" };
   }
 }
 
@@ -171,6 +173,7 @@ export function StepFields({
   people,
   stages,
   integrations,
+  agents,
   settingsHref,
   hasCandidate,
   onChange,
@@ -180,6 +183,8 @@ export function StepFields({
   stages: Option[];
   /** The ones this workflow's jobs can use. */
   integrations: Integration[];
+  /** The agents this workflow's jobs can use. */
+  agents: Option[];
   /** Where to connect more. Null for someone who can't. */
   settingsHref: string | null;
   /** Whether it starts with someone applying, so there is a candidate to email. */
@@ -344,6 +349,20 @@ export function StepFields({
           settingsHref={settingsHref}
           onChange={(integrationId) => onChange({ integrationId })}
         />
+      );
+    case "agent":
+      return agents.length > 0 ? (
+        <Choice
+          label="Agent"
+          placeholder="Choose an agent"
+          value={step.agentId}
+          options={agents}
+          onChange={(agentId) => onChange({ agentId })}
+        />
+      ) : (
+        <p className="text-sm text-text-secondary">
+          No agent looks at one job yet. Set one up under Agents first.
+        </p>
       );
   }
 }

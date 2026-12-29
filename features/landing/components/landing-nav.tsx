@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 
 const CANDIDATE_LINKS = [
   { label: "How it works", href: "/#features" },
+  { label: "Your own site", href: "/#your-site" },
   { label: "Integrations", href: "/#integrations" },
   { label: "Templates", href: "/#showcase" },
   { label: "Pricing", href: "/#pricing" },
@@ -23,6 +24,7 @@ const CANDIDATE_LINKS = [
 /** Inline desktop links — kept short to fit max-w-3xl (~768px) without overlap. */
 const CANDIDATE_PILL_LINKS = [
   { label: "How it works", href: "/#features" },
+  { label: "Your own site", href: "/#your-site" },
   { label: "Templates", href: "/#showcase" },
   { label: "Pricing", href: "/#pricing" },
   { label: "Blog", href: "/blog" },
@@ -30,6 +32,7 @@ const CANDIDATE_PILL_LINKS = [
 
 const CANDIDATE_PILL_MENU_LINKS = [
   { label: "How it works", href: "/#features" },
+  { label: "Your own site", href: "/#your-site" },
   { label: "Integrations", href: "/#integrations" },
   { label: "Templates", href: "/#showcase" },
   { label: "Pricing", href: "/#pricing" },
@@ -43,6 +46,7 @@ const CANDIDATE_PILL_MENU_LINKS = [
 const RECRUITER_PILL_LINKS = [
   { label: "How we rank", href: "#how-we-rank" },
   { label: "How it works", href: "#how-it-works" },
+  { label: "Agents", href: "#agents" },
   { label: "Pricing", href: "#pricing" },
 ];
 
@@ -50,6 +54,8 @@ const RECRUITER_PILL_MENU_LINKS = [
   { label: "How we rank", href: "#how-we-rank" },
   { label: "References", href: "#references" },
   { label: "How it works", href: "#how-it-works" },
+  { label: "Workflows", href: "#workflows" },
+  { label: "Agents", href: "#agents" },
   { label: "Pricing", href: "#pricing" },
   { label: "Integrations", href: "#integrations" },
   { label: "FAQ", href: "#faq" },
@@ -60,6 +66,8 @@ const RECRUITER_LINKS = [
   { label: "How we rank", href: "#how-we-rank" },
   { label: "References", href: "#references" },
   { label: "How it works", href: "#how-it-works" },
+  { label: "Workflows", href: "#workflows" },
+  { label: "Agents", href: "#agents" },
   { label: "Pricing", href: "#pricing" },
   { label: "Integrations", href: "#integrations" },
   { label: "FAQ", href: "#faq" },

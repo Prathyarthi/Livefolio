@@ -25,6 +25,7 @@ import {
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { useAgents, type AgentSummary } from "@/features/agents/api/use-agents";
 import {
   useIntegrations,
   type Integration,
@@ -111,8 +112,9 @@ export function WorkflowEditor({ orgSlug, id }: { orgSlug: string; id: string | 
   const options = useJobOptions(orgSlug);
   const members = useOrgMembers(orgSlug);
   const integrations = useIntegrations(orgSlug);
+  const agents = useAgents(orgSlug);
   const saved = useWorkflow(orgSlug, id);
-  const queries = [org, options, members, integrations, saved];
+  const queries = [org, options, members, integrations, agents, saved];
 
   if (queries.some((query) => query.isLoading)) {
     return <PageSkeleton />;
@@ -122,6 +124,7 @@ export function WorkflowEditor({ orgSlug, id }: { orgSlug: string; id: string | 
     !options.data ||
     !members.data ||
     !integrations.data ||
+    !agents.data ||
     (id && !saved.data)
   ) {
     const failed = queries.filter((query) => query.error);
@@ -161,6 +164,7 @@ export function WorkflowEditor({ orgSlug, id }: { orgSlug: string; id: string | 
       stages={options.data.stages}
       departments={options.data.departments}
       integrations={integrations.data.integrations}
+      agents={agents.data.agents}
     />
   );
 }
@@ -175,6 +179,7 @@ function EditorForm({
   stages,
   departments,
   integrations,
+  agents,
 }: {
   orgSlug: string;
   id: string | null;
@@ -185,6 +190,7 @@ function EditorForm({
   stages: JobStage[];
   departments: string[];
   integrations: Integration[];
+  agents: AgentSummary[];
 }) {
   const router = useRouter();
   const action = useWorkflowAction(orgSlug);
@@ -397,6 +403,13 @@ function EditorForm({
                           integrations={integrations.filter(
                             (item) => !item.workspace || item.workspace.id === draft.workspaceId,
                           )}
+                          agents={agents
+                            .filter(
+                              (item) =>
+                                item.target === "job" &&
+                                (!item.workspace || item.workspace.id === draft.workspaceId),
+                            )
+                            .map((item) => ({ value: item.id, label: item.name }))}
                           settingsHref={
                             org.permissions.manageOrganization
                               ? settingsPath(orgSlug, "integrations")

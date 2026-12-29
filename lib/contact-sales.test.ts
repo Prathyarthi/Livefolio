@@ -1,7 +1,7 @@
 import { describe, expect, mock, test } from "bun:test";
 import { buildContactSalesEmail, handleContactSales } from "@/lib/contact-sales";
 
-const valid = { name: "Asha", email: "Asha@Acme.com", company: "Acme", teamSize: "21-50", message: "Need SSO" };
+const valid = { name: "Asha", email: "Asha@Acme.com", company: "Acme", teamSize: "21-50", message: "Need 40 seats" };
 
 describe("contact sales", () => {
   test("rejects invalid input without sending", async () => {
