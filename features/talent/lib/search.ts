@@ -131,6 +131,7 @@ export async function talentIdsMatchingJsonAndArrays(q: string): Promise<string[
     WHERE p."openToWork" = true
       AND p."isPublished" = true
       AND p.slug IS NOT NULL
+      AND p."resumeReviewStatus" <> 'pending'
       AND (
         EXISTS (
           SELECT 1

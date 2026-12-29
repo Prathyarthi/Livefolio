@@ -192,6 +192,8 @@ function livefolioToSnapshot(portfolio: SnapshotPortfolio): ApplicationSnapshotD
       description: e.description,
       startDate: toIso(e.startDate),
       endDate: toIso(e.endDate),
+      startDatePrecision: e.startDatePrecision,
+      endDatePrecision: e.endDatePrecision,
       location: e.location,
     })),
     educations: portfolio.educations.map((e) => ({
@@ -201,6 +203,8 @@ function livefolioToSnapshot(portfolio: SnapshotPortfolio): ApplicationSnapshotD
       description: e.description,
       startDate: toIso(e.startDate),
       endDate: toIso(e.endDate),
+      startDatePrecision: e.startDatePrecision,
+      endDatePrecision: e.endDatePrecision,
     })),
     skills: portfolio.skills.map((s) => ({
       name: s.name,
@@ -226,11 +230,13 @@ function livefolioToSnapshot(portfolio: SnapshotPortfolio): ApplicationSnapshotD
       name: c.name,
       issuer: c.issuer,
       issueDate: toIso(c.issueDate),
+      issueDatePrecision: c.issueDatePrecision,
       url: c.url,
     })),
     achievements: portfolio.achievements.map((a) => ({
       title: a.title,
       date: toIso(a.date),
+      datePrecision: a.datePrecision,
     })),
     socialProfiles: portfolio.socialProfiles.map((s) => ({
       platform: s.platform,

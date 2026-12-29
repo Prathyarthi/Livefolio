@@ -14,6 +14,7 @@ import {
   sanitizeImportedStoredUrl,
   sanitizeImportedStringList,
 } from "@/lib/content-policy";
+import { normalizeDatePrecision, normalizeEndDatePrecision } from "@/lib/portfolio-date";
 import { MAX_SITE_PROJECTS } from "./site-text";
 
 /** Details read from a connected site, in the same shape recruiters see for a Livefolio. */
@@ -68,6 +69,22 @@ export function toIsoDate(value: unknown): string | null {
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
+function dateRange(entry: {
+  startDate: string | null;
+  endDate: string | null;
+  startDatePrecision?: string | null;
+  endDatePrecision?: string | null;
+}) {
+  const startDate = toIsoDate(entry.startDate);
+  const endDate = toIsoDate(entry.endDate);
+  return {
+    startDate,
+    endDate,
+    startDatePrecision: normalizeDatePrecision(entry.startDatePrecision, startDate),
+    endDatePrecision: normalizeEndDatePrecision(entry.endDatePrecision, endDate),
+  };
+}
+
 function label(value: unknown, maxChars?: number) {
   return sanitizeImportedLabel(value, maxChars);
 }
@@ -90,8 +107,7 @@ export function buildSiteProfile(parsed: ParsedResume): SiteProfile {
       company,
       role,
       description: sanitizeImportedLongText(e.description),
-      startDate: toIsoDate(e.startDate),
-      endDate: toIsoDate(e.endDate),
+      ...dateRange(e),
       location: optionalLabel(e.location),
     }];
   });
@@ -106,8 +122,7 @@ export function buildSiteProfile(parsed: ParsedResume): SiteProfile {
       degree,
       field: optionalLabel(e.field),
       description: gpa ? `GPA: ${gpa}` : null,
-      startDate: toIsoDate(e.startDate),
-      endDate: toIsoDate(e.endDate),
+      ...dateRange(e),
     }];
   });
 
@@ -142,10 +157,12 @@ export function buildSiteProfile(parsed: ParsedResume): SiteProfile {
   const certifications = parsed.certifications.slice(0, MAX_SECTION_ROWS).flatMap((c) => {
     const name = label(c.name);
     if (!name) return [];
+    const issueDate = toIsoDate(c.issueDate);
     return [{
       name,
       issuer: label(c.issuer),
-      issueDate: toIsoDate(c.issueDate),
+      issueDate,
+      issueDatePrecision: normalizeDatePrecision(c.issueDatePrecision, issueDate),
       url: sanitizeImportedStoredUrl(c.url, "Certification URL"),
     }];
   });

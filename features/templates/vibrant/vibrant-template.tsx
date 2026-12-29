@@ -32,7 +32,7 @@ import {
   getSectionLabels,
 } from "../shared";
 import { CollapsibleList } from "../collapsible-list";
-import { formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
+import { formatDate, formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
 import { TemplateProjectPreview } from "@/components/template-project-preview";
 import { getTemplateSectionLayout } from "../section-layouts";
 import {
@@ -241,7 +241,7 @@ export function VibrantTemplate({ data }: { data: PortfolioData }) {
                 className="absolute bottom-0 left-[4.5px] top-6 w-px bg-white/10"
               />
               <p className={cn("pt-0.5 text-sm tabular-nums", mute)}>
-                {formatDateRange(exp.startDate, exp.endDate) || "—"}
+                {formatDateRange(exp.startDate, exp.endDate, exp.startDatePrecision, exp.endDatePrecision) || "—"}
               </p>
               <div className="min-w-0">
                 <h3 className={cn(displayFont, "text-xl font-semibold tracking-tight", ink)}>
@@ -310,7 +310,7 @@ export function VibrantTemplate({ data }: { data: PortfolioData }) {
               )}
             >
               <p className={cn("pt-0.5 text-sm tabular-nums", mute)}>
-                {formatDateRange(edu.startDate, edu.endDate) || "—"}
+                {formatDateRange(edu.startDate, edu.endDate, edu.startDatePrecision, edu.endDatePrecision) || "—"}
               </p>
               <div className="min-w-0">
                 <h3 className={cn(displayFont, "text-lg font-semibold", ink)}>
@@ -364,7 +364,7 @@ export function VibrantTemplate({ data }: { data: PortfolioData }) {
               </div>
               {cert.issueDate && (
                 <p className="shrink-0 text-sm tabular-nums text-zinc-500">
-                  {formatMonthYear(cert.issueDate)}
+                  {formatDate(cert.issueDate, cert.issueDatePrecision)}
                 </p>
               )}
             </article>
@@ -391,7 +391,7 @@ export function VibrantTemplate({ data }: { data: PortfolioData }) {
                   <RichText text={ach.title} />
                 </p>
                 {ach.date && (
-                  <p className="mt-1 text-xs text-zinc-500">{formatMonthYear(ach.date)}</p>
+                  <p className="mt-1 text-xs text-zinc-500">{formatDate(ach.date, ach.datePrecision)}</p>
                 )}
               </div>
             </article>

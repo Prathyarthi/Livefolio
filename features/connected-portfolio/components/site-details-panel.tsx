@@ -21,11 +21,26 @@ import {
 } from "@/features/connected-portfolio/api/use-connected-portfolio";
 import { formatCheckedAt } from "@/features/connected-portfolio/lib/format";
 import type { SiteProfile } from "@/features/connected-portfolio/lib/site-profile";
+import { isOngoing } from "@/lib/portfolio-date";
 
-function yearRange(start: string | null, end: string | null): string | null {
+function yearRange({
+  startDate: start,
+  endDate: end,
+  startDatePrecision,
+  endDatePrecision,
+}: {
+  startDate: string | null;
+  endDate: string | null;
+  startDatePrecision?: string | null;
+  endDatePrecision?: string | null;
+}): string | null {
   const year = (iso: string | null) => (iso ? new Date(iso).getUTCFullYear().toString() : null);
   const from = year(start);
-  const to = end ? year(end) : from ? "Present" : null;
+  const to = end
+    ? year(end)
+    : isOngoing(start, end, startDatePrecision, endDatePrecision)
+      ? "Present"
+      : null;
   if (!from && !to) return null;
   return from === to ? from : [from, to].filter(Boolean).join(" – ");
 }
@@ -77,7 +92,7 @@ function DetailsBody({ details }: { details: SiteProfile }) {
               <Entry
                 key={`${e.company}-${e.role}-${i}`}
                 title={[e.role, e.company].filter(Boolean).join(" · ")}
-                meta={yearRange(e.startDate, e.endDate)}
+                meta={yearRange(e)}
                 body={e.description}
               />
             ))}
@@ -119,7 +134,7 @@ function DetailsBody({ details }: { details: SiteProfile }) {
               <Entry
                 key={`${e.institution}-${i}`}
                 title={e.institution}
-                meta={yearRange(e.startDate, e.endDate)}
+                meta={yearRange(e)}
                 body={[e.degree, e.field].filter(Boolean).join(", ") || null}
               />
             ))}

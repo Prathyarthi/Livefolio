@@ -30,7 +30,7 @@ import { ArticleSourceLabel, RichText,
   getSectionLabels,
 } from "../shared";
 import { CollapsibleList } from "../collapsible-list";
-import { formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
+import { formatDate, formatDateRange, groupSkillsByCategory, sortExperiencesNewestFirst } from "../utils";
 import { TemplateProjectPreview } from "@/components/template-project-preview";
 import { getTemplateSectionLayout } from "../section-layouts";
 import {
@@ -206,7 +206,7 @@ export function SynthwaveTemplate({ data }: { data: PortfolioData }) {
                     <p className="text-[var(--lf-accent)] font-bold text-lg mb-3 uppercase tracking-widest"><RichText text={exp.company} /></p>
                     {(exp.startDate || exp.endDate) && (
                       <div className="inline-block bg-[#0d0221] border border-[color-mix(in_srgb,var(--lf-accent)_50%,transparent)] text-[var(--lf-accent)] text-[10px] font-bold px-3 py-1 mb-4 uppercase tracking-widest">
-                        {formatDateRange(exp.startDate, exp.endDate)}
+                        {formatDateRange(exp.startDate, exp.endDate, exp.startDatePrecision, exp.endDatePrecision)}
                       </div>
                     )}
                     {exp.description && (
@@ -266,7 +266,7 @@ export function SynthwaveTemplate({ data }: { data: PortfolioData }) {
                       <p className="text-[var(--lf-accent)] text-sm font-bold mt-1 uppercase tracking-widest"><RichText text={edu.institution} /></p>
                       <div className="flex justify-between items-center mt-4 text-[10px] font-bold text-[#b0b0b0] uppercase tracking-widest">
                         {(edu.startDate || edu.endDate) && (
-                          <span className="bg-[#0d0221] px-2 py-1 border border-[#b0b0b0]/30">{formatDateRange(edu.startDate, edu.endDate)}</span>
+                          <span className="bg-[#0d0221] px-2 py-1 border border-[#b0b0b0]/30">{formatDateRange(edu.startDate, edu.endDate, edu.startDatePrecision, edu.endDatePrecision)}</span>
                         )}
                         {edu.gpa && <span className="text-[#ffbc00]">{edu.gpa}</span>}
                       </div>
@@ -301,7 +301,7 @@ export function SynthwaveTemplate({ data }: { data: PortfolioData }) {
                       </div>
                       {cert.issueDate && (
                         <span className="bg-[#0d0221] border border-[#ffbc00]/50 text-[#ffbc00] text-[10px] font-bold px-2 py-1 shrink-0">
-                          {new Date(cert.issueDate).getFullYear()}
+                          {formatDate(cert.issueDate, cert.issueDatePrecision)}
                         </span>
                       )}
                     </article>
@@ -328,7 +328,7 @@ export function SynthwaveTemplate({ data }: { data: PortfolioData }) {
                         <h3 className="text-sm font-black text-white uppercase tracking-wider leading-snug"><RichText text={ach.title} /></h3>
                         {ach.date && (
                           <p className="text-[10px] font-bold text-[var(--lf-accent)] mt-2 uppercase tracking-widest">
-                            {new Date(ach.date).toLocaleDateString("en-US", { month: "short", year: "numeric" })}
+                            {formatDate(ach.date, ach.datePrecision)}
                           </p>
                         )}
                       </div>

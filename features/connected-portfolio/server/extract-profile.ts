@@ -1,6 +1,6 @@
 import { structureResumeWithAi } from "@/lib/gemini";
 import { extractPageText } from "@/features/connected-portfolio/lib/html";
-import { buildSiteResumeText } from "@/features/connected-portfolio/lib/site-text";
+import { buildSiteResumeText, SITE_PARSER_RULES } from "@/features/connected-portfolio/lib/site-text";
 import {
   buildSiteProfile,
   siteProfileHasDetails,
@@ -36,6 +36,7 @@ export async function readSiteDetails(siteUrl: string, portfolioId: string): Pro
   try {
     const parsed = await structureResumeWithAi(buildSiteResumeText({ url: page.finalUrl, text }), {
       signal: AbortSignal.timeout(AI_TIMEOUT_MS),
+      extraRules: SITE_PARSER_RULES,
     });
     const profile = buildSiteProfile(parsed);
     return siteProfileHasDetails(profile) ? { ok: true, profile } : { ok: false, reason: "no_text" };

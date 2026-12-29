@@ -93,6 +93,8 @@ export function buildPrimarySiteTemplateData({
       field: e.field,
       startDate: e.startDate,
       endDate: e.endDate,
+      startDatePrecision: e.startDatePrecision ?? null,
+      endDatePrecision: e.endDatePrecision ?? null,
       gpa: null,
     })),
     skills: (site?.skills ?? []).map((s, i) => ({ id: `site-skill-${i}`, ...s })),

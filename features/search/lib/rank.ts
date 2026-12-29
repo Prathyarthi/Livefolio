@@ -61,7 +61,7 @@ export type RankExtras = {
 };
 
 /** Bump whenever weights or scoring change so logged results can be compared across versions. */
-export const RANKING_VERSION = "field-weighted-v9";
+export const RANKING_VERSION = "field-weighted-v10";
 
 const COMPONENT_WEIGHTS = {
   overlap: 0.45,

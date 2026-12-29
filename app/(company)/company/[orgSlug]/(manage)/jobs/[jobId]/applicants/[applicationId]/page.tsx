@@ -28,6 +28,7 @@ import {
   type PipelineStage,
 } from "@/features/jobs/constants/labels";
 import type { ApplicationSnapshotData } from "@/features/applications/lib/types";
+import { formatPortfolioDateRange } from "@/lib/portfolio-date";
 import { ApplicationStageSelect } from "@/features/applications/components/application-stage-select";
 import { ScreeningAnswersSection } from "@/features/applications/components/screening-answers-section";
 import {
@@ -434,7 +435,7 @@ function SnapshotSections({
         items={snapshot.experiences.map((e) => ({
           title: `${e.role} · ${e.company}`,
           body: e.description,
-          meta: [e.location, formatRange(e.startDate, e.endDate)]
+          meta: [e.location, formatPortfolioDateRange(e.startDate, e.endDate, e.startDatePrecision, e.endDatePrecision)]
             .filter(Boolean)
             .join(" · "),
         }))}
@@ -472,7 +473,7 @@ function SnapshotSections({
         items={snapshot.educations.map((e) => ({
           title: `${e.degree} · ${e.institution}`,
           body: e.description ?? undefined,
-          meta: formatRange(e.startDate, e.endDate) || undefined,
+          meta: formatPortfolioDateRange(e.startDate, e.endDate, e.startDatePrecision, e.endDatePrecision) || undefined,
         }))}
       />
 
@@ -549,17 +550,4 @@ function SectionList({
       </ul>
     </section>
   );
-}
-
-function formatRange(start: string | null, end: string | null) {
-  const fmt = (value: string | null) => {
-    if (!value) return null;
-    const d = new Date(value);
-    if (Number.isNaN(d.getTime())) return null;
-    return d.toLocaleDateString(undefined, { month: "short", year: "numeric" });
-  };
-  const a = fmt(start);
-  const b = end ? fmt(end) : "Present";
-  if (!a) return "";
-  return `${a} – ${b}`;
 }

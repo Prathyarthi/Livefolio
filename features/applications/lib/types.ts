@@ -17,6 +17,8 @@ export type ApplicationSnapshotData = {
     description: string;
     startDate: string | null;
     endDate: string | null;
+    startDatePrecision?: string | null;
+    endDatePrecision?: string | null;
     location: string | null;
   }>;
   educations: Array<{
@@ -26,6 +28,8 @@ export type ApplicationSnapshotData = {
     description: string | null;
     startDate: string | null;
     endDate: string | null;
+    startDatePrecision?: string | null;
+    endDatePrecision?: string | null;
   }>;
   skills: Array<{
     name: string;
@@ -51,11 +55,13 @@ export type ApplicationSnapshotData = {
     name: string;
     issuer: string;
     issueDate: string | null;
+    issueDatePrecision?: string | null;
     url: string | null;
   }>;
   achievements: Array<{
     title: string;
     date: string | null;
+    datePrecision?: string | null;
   }>;
   socialProfiles: Array<{
     platform: string;
